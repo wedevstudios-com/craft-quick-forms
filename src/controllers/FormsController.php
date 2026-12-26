@@ -191,6 +191,9 @@ final class FormsController extends BaseController
         if ($errors === [] && $plugin->getDocuments()->advancedChanges($form->document, $document) !== []) {
             $this->requirePermission(Permissions::EDIT_ADVANCED);
         }
+        if ($errors === [] && $plugin->getDocuments()->adminChanges($form->document, $document) !== []) {
+            $this->requireAdmin(false);
+        }
         if ($errors === []) {
             try {
                 $plugin->getForms()->save($document, Forms::SOURCE_CP, null, $this->user()->id, $attributes);
@@ -271,6 +274,10 @@ final class FormsController extends BaseController
         if (Plugin::getInstance()->getDocuments()->advancedChanges($form->document, $document) !== []) {
             $this->requirePermission(Permissions::EDIT_ADVANCED);
         }
+        // So is bringing back, or taking away, an integration that creates entries or users.
+        if (Plugin::getInstance()->getDocuments()->adminChanges($form->document, $document) !== []) {
+            $this->requireAdmin(false);
+        }
         try {
             Plugin::getInstance()->getForms()->restoreVersion($form, $num, $this->user()->id);
         } catch (InvalidFormException $e) {
@@ -299,7 +306,7 @@ final class FormsController extends BaseController
             return $this->asFailure(Craft::t('quick-forms', 'Choose a Quick Forms file of 2 MB at most.'));
         }
         try {
-            $outcome = Plugin::getInstance()->getFormFiles()->import($json, false, $this->user()->id);
+            $outcome = Plugin::getInstance()->getFormFiles()->import($json, false, $this->user()->id, $this->user()->admin);
         } catch (InvalidFormException $e) {
             return $this->asFailure(Craft::t('quick-forms', 'The file wasn’t imported: {errors}', ['errors' => $e->getMessage()]));
         }

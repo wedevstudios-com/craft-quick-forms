@@ -1,0 +1,264 @@
+{
+  "provider": "notion",
+  "source": "https://developers.notion.com/reference/retrieve-a-database and /post-page",
+  "env": {
+    "QF_FX_NOTION": "test-notion-token"
+  },
+  "settings": {
+    "token": "$QF_FX_NOTION",
+    "database": "668d797c76fa49349b05ad288df2d136"
+  },
+  "mapping": [
+    {
+      "to": "Name",
+      "from": "{field:firstName} {field:lastName}"
+    },
+    {
+      "to": "Email",
+      "from": "{field:email}"
+    },
+    {
+      "to": "Topic",
+      "from": "{field:topic}"
+    },
+    {
+      "to": "Message",
+      "from": "{field:message}"
+    }
+  ],
+  "cases": [
+    {
+      "name": "reads the database’s properties and adds a page with each as its type",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "GET",
+                "url": "https://api.notion.com/v1/databases/668d797c76fa49349b05ad288df2d136",
+                "headers": {
+                  "Authorization": "Bearer test-notion-token",
+                  "Notion-Version": "2022-06-28"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "object": "database",
+                  "id": "668d797c-76fa-4934-9b05-ad288df2d136",
+                  "title": [
+                    {
+                      "type": "text",
+                      "text": {
+                        "content": "Enquiries"
+                      },
+                      "plain_text": "Enquiries"
+                    }
+                  ],
+                  "properties": {
+                    "Name": {
+                      "id": "title",
+                      "name": "Name",
+                      "type": "title",
+                      "title": {}
+                    },
+                    "Email": {
+                      "id": "%3AtHb",
+                      "name": "Email",
+                      "type": "email",
+                      "email": {}
+                    },
+                    "Message": {
+                      "id": "VZ%3Ff",
+                      "name": "Message",
+                      "type": "rich_text",
+                      "rich_text": {}
+                    },
+                    "People": {
+                      "id": "p%40Lw",
+                      "name": "People",
+                      "type": "number",
+                      "number": {
+                        "format": "number"
+                      }
+                    },
+                    "Topic": {
+                      "id": "flsb",
+                      "name": "Topic",
+                      "type": "select",
+                      "select": {
+                        "options": [
+                          {
+                            "id": "5e8e7e8f-432e-4d8a-8166-1821e10225fc",
+                            "name": "Sales",
+                            "color": "blue"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.notion.com/v1/pages",
+                "headers": {
+                  "Authorization": "Bearer test-notion-token",
+                  "Notion-Version": "2022-06-28"
+                },
+                "json": {
+                  "parent": {
+                    "database_id": "668d797c76fa49349b05ad288df2d136"
+                  },
+                  "properties": {
+                    "Name": {
+                      "title": [
+                        {
+                          "text": {
+                            "content": "Ada Lovelace"
+                          }
+                        }
+                      ]
+                    },
+                    "Email": {
+                      "email": "ada@example.com"
+                    },
+                    "Topic": {
+                      "select": {
+                        "name": "Sales"
+                      }
+                    },
+                    "Message": {
+                      "rich_text": [
+                        {
+                          "text": {
+                            "content": "Hello there."
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "object": "page",
+                  "id": "59833787-2cf9-4fdf-8782-e53db20768a5",
+                  "created_time": "2026-12-26T10:00:00.000Z",
+                  "parent": {
+                    "type": "database_id",
+                    "database_id": "668d797c-76fa-4934-9b05-ad288df2d136"
+                  },
+                  "url": "https://www.notion.so/Ada-Lovelace-598337872cf94fdf8782e53db20768a5"
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Page created",
+          "progress": {
+            "id": "59833787-2cf9-4fdf-8782-e53db20768a5"
+          }
+        }
+      ]
+    },
+    {
+      "name": "fails on a property the database doesn’t have",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "GET",
+                "url": "https://api.notion.com/v1/databases/668d797c76fa49349b05ad288df2d136",
+                "headers": {
+                  "Authorization": "Bearer test-notion-token",
+                  "Notion-Version": "2022-06-28"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "object": "database",
+                  "id": "668d797c-76fa-4934-9b05-ad288df2d136",
+                  "title": [
+                    {
+                      "type": "text",
+                      "text": {
+                        "content": "Enquiries"
+                      },
+                      "plain_text": "Enquiries"
+                    }
+                  ],
+                  "properties": {
+                    "Name": {
+                      "id": "title",
+                      "name": "Name",
+                      "type": "title",
+                      "title": {}
+                    },
+                    "Email": {
+                      "id": "%3AtHb",
+                      "name": "Email",
+                      "type": "email",
+                      "email": {}
+                    },
+                    "Message": {
+                      "id": "VZ%3Ff",
+                      "name": "Message",
+                      "type": "rich_text",
+                      "rich_text": {}
+                    },
+                    "People": {
+                      "id": "p%40Lw",
+                      "name": "People",
+                      "type": "number",
+                      "number": {
+                        "format": "number"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "The Notion database has no property “Topic”."
+        }
+      ]
+    },
+    {
+      "name": "fails when the database isn’t shared with the integration",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "GET",
+                "url": "https://api.notion.com/v1/databases/668d797c76fa49349b05ad288df2d136",
+                "headers": {
+                  "Authorization": "Bearer test-notion-token",
+                  "Notion-Version": "2022-06-28"
+                }
+              },
+              "response": {
+                "status": 404,
+                "body": {
+                  "object": "error",
+                  "status": 404,
+                  "code": "object_not_found",
+                  "message": "Could not find database with ID: 668d797c-76fa-4934-9b05-ad288df2d136. Make sure the relevant pages and databases are shared with your integration."
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "Notion answered 404: Could not find database with ID: 668d797c-76fa-4934-9b05-ad288df2d136. Make sure the relevant pages and databases are shared with your integration."
+        }
+      ]
+    }
+  ]
+}

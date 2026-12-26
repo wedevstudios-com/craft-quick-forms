@@ -1,0 +1,170 @@
+{
+  "provider": "constantcontact",
+  "source": "https://developer.constantcontact.com/api_reference/index.html#!/Contacts/createOrUpdateContact and https://developer.constantcontact.com/api_guide/pkce_flow.html",
+  "env": {
+    "QF_FX_CC_ID": "f5e2c3b4-a1d0-4e9f-8c7b-6a5d4e3f2c1b",
+    "QF_FX_CC_REFRESH": "test-constantcontact-refresh-token"
+  },
+  "settings": {
+    "clientId": "$QF_FX_CC_ID",
+    "refreshToken": "$QF_FX_CC_REFRESH",
+    "lists": "04fe9a97-a579-43c5-bb1a-58ed29bf0a6a"
+  },
+  "mapping": [
+    {
+      "to": "email_address",
+      "from": "{field:email}"
+    },
+    {
+      "to": "first_name",
+      "from": "{field:firstName}"
+    },
+    {
+      "to": "last_name",
+      "from": "{field:lastName}"
+    }
+  ],
+  "cases": [
+    {
+      "name": "refreshes the token and signs the contact up",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://authz.constantcontact.com/oauth2/default/v1/token",
+                "form": {
+                  "grant_type": "refresh_token",
+                  "refresh_token": "test-constantcontact-refresh-token",
+                  "client_id": "f5e2c3b4-a1d0-4e9f-8c7b-6a5d4e3f2c1b"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "token_type": "Bearer",
+                  "expires_in": 86400,
+                  "access_token": "test-constantcontact-access-token",
+                  "scope": "contact_data offline_access",
+                  "refresh_token": "test-constantcontact-refresh-token"
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.cc.email/v3/contacts/sign_up_form",
+                "headers": {
+                  "Authorization": "Bearer test-constantcontact-access-token"
+                },
+                "json": {
+                  "email_address": "ada@example.com",
+                  "first_name": "Ada",
+                  "last_name": "Lovelace",
+                  "list_memberships": [
+                    "04fe9a97-a579-43c5-bb1a-58ed29bf0a6a"
+                  ]
+                }
+              },
+              "response": {
+                "status": 201,
+                "body": {
+                  "contact_id": "1618ae62-4752-11e9-9c8a-fa163e6b01c1",
+                  "action": "created"
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Contact created"
+        }
+      ]
+    },
+    {
+      "name": "updates the contact with that email",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://authz.constantcontact.com/oauth2/default/v1/token",
+                "form": {
+                  "grant_type": "refresh_token",
+                  "refresh_token": "test-constantcontact-refresh-token",
+                  "client_id": "f5e2c3b4-a1d0-4e9f-8c7b-6a5d4e3f2c1b"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "token_type": "Bearer",
+                  "expires_in": 86400,
+                  "access_token": "test-constantcontact-access-token",
+                  "scope": "contact_data offline_access",
+                  "refresh_token": "test-constantcontact-refresh-token"
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.cc.email/v3/contacts/sign_up_form",
+                "headers": {
+                  "Authorization": "Bearer test-constantcontact-access-token"
+                },
+                "json": {
+                  "email_address": "ada@example.com",
+                  "first_name": "Ada",
+                  "last_name": "Lovelace",
+                  "list_memberships": [
+                    "04fe9a97-a579-43c5-bb1a-58ed29bf0a6a"
+                  ]
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "contact_id": "1618ae62-4752-11e9-9c8a-fa163e6b01c1",
+                  "action": "updated"
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Contact updated"
+        }
+      ]
+    },
+    {
+      "name": "fails on a refresh token that expired",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://authz.constantcontact.com/oauth2/default/v1/token",
+                "form": {
+                  "grant_type": "refresh_token",
+                  "refresh_token": "test-constantcontact-refresh-token",
+                  "client_id": "f5e2c3b4-a1d0-4e9f-8c7b-6a5d4e3f2c1b"
+                }
+              },
+              "response": {
+                "status": 400,
+                "body": {
+                  "error": "invalid_grant",
+                  "error_description": "The refresh token is invalid or expired."
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "Constant Contact answered 400: The refresh token is invalid or expired."
+        }
+      ]
+    }
+  ]
+}

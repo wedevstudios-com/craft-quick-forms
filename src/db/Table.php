@@ -20,6 +20,8 @@ final class Table
     public const ACTIVITY = '{{%quickforms_activity}}';
     public const EXPORT_PROFILES = '{{%quickforms_exportprofiles}}';
     public const EXPORTS = '{{%quickforms_exports}}';
+    public const DELIVERIES = '{{%quickforms_deliveries}}';
+    public const INTEGRATION_STATE = '{{%quickforms_integrationstate}}';
 
     /**
      * Every table the plugin makes, in the order they can be dropped.
@@ -29,6 +31,8 @@ final class Table
     public static function all(): array
     {
         return [
+            self::INTEGRATION_STATE,
+            self::DELIVERIES,
             self::EXPORTS,
             self::EXPORT_PROFILES,
             self::ACTIVITY,

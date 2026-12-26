@@ -213,8 +213,9 @@ test('the bundle stays within its size budget', () => {
   const dist = path.join(root, 'src/web/assets/builder/dist');
   const js = readFileSync(path.join(dist, 'builder.js'));
   const css = readFileSync(path.join(dist, 'builder.css'));
-  // Phase 5 added conditions and the form's own evaluator (logic.js, which the builder checks formulas with).
-  assert.ok(js.length <= 110 * 1024, `builder.js is ${js.length} bytes, over 110 KB`);
-  assert.ok(gzipSync(js).length <= 32 * 1024, `builder.js is ${gzipSync(js).length} bytes gzipped, over 32 KB`);
+  // Phase 5 added conditions and the form's own evaluator (logic.js, which the builder checks formulas with);
+  // phase 9 the Integrations tab. It's a control panel script only.
+  assert.ok(js.length <= 135 * 1024, `builder.js is ${js.length} bytes, over 135 KB`);
+  assert.ok(gzipSync(js).length <= 40 * 1024, `builder.js is ${gzipSync(js).length} bytes gzipped, over 40 KB`);
   assert.ok(css.length <= 20 * 1024, `builder.css is ${css.length} bytes, over 20 KB`);
 });

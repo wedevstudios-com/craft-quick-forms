@@ -1,0 +1,236 @@
+{
+  "provider": "salesforce",
+  "source": "https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/dome_sobject_create.htm and the client credentials flow",
+  "env": {
+    "QF_FX_SF_ID": "test-salesforce-client-id",
+    "QF_FX_SF_SECRET": "test-salesforce-client-secret"
+  },
+  "settings": {
+    "domain": "acme.my.salesforce.com",
+    "clientId": "$QF_FX_SF_ID",
+    "clientSecret": "$QF_FX_SF_SECRET",
+    "object": "Lead"
+  },
+  "mapping": [
+    {
+      "to": "LastName",
+      "from": "{field:lastName}"
+    },
+    {
+      "to": "FirstName",
+      "from": "{field:firstName}"
+    },
+    {
+      "to": "Email",
+      "from": "{field:email}"
+    },
+    {
+      "to": "Company",
+      "from": "Website enquiry"
+    },
+    {
+      "to": "Description",
+      "from": "{field:message}"
+    }
+  ],
+  "cases": [
+    {
+      "name": "gets a token and creates a lead",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://acme.my.salesforce.com/services/oauth2/token",
+                "headers": {
+                  "Content-Type": "application/x-www-form-urlencoded"
+                },
+                "form": {
+                  "grant_type": "client_credentials",
+                  "client_id": "test-salesforce-client-id",
+                  "client_secret": "test-salesforce-client-secret"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "access_token": "test-salesforce-access-token",
+                  "signature": "jR1GPVYx0yRQ8pFKvKm/0fA4sX4rI0xSZ2c4l9pZkYg=",
+                  "scope": "api",
+                  "instance_url": "https://acme.my.salesforce.com",
+                  "id": "https://login.salesforce.com/id/00D5g000004AbCdEAK/0055g00000AbCdEAAX",
+                  "token_type": "Bearer",
+                  "issued_at": "1767088800000"
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://acme.my.salesforce.com/services/data/v64.0/sobjects/Lead/",
+                "headers": {
+                  "Authorization": "Bearer test-salesforce-access-token"
+                },
+                "json": {
+                  "LastName": "Lovelace",
+                  "FirstName": "Ada",
+                  "Email": "ada@example.com",
+                  "Company": "Website enquiry",
+                  "Description": "Hello there."
+                }
+              },
+              "response": {
+                "status": 201,
+                "body": {
+                  "id": "00Q5g00000AbCdEFGH",
+                  "success": true,
+                  "errors": []
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Lead created",
+          "progress": {
+            "id": "00Q5g00000AbCdEFGH"
+          }
+        }
+      ]
+    },
+    {
+      "name": "fails on credentials Salesforce refuses",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://acme.my.salesforce.com/services/oauth2/token",
+                "headers": {
+                  "Content-Type": "application/x-www-form-urlencoded"
+                },
+                "form": {
+                  "grant_type": "client_credentials",
+                  "client_id": "test-salesforce-client-id",
+                  "client_secret": "test-salesforce-client-secret"
+                }
+              },
+              "response": {
+                "status": 400,
+                "body": {
+                  "error": "invalid_client",
+                  "error_description": "invalid client credentials"
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "Salesforce answered 400: invalid client credentials"
+        }
+      ]
+    },
+    {
+      "name": "fails on a missing required field",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://acme.my.salesforce.com/services/oauth2/token",
+                "headers": {
+                  "Content-Type": "application/x-www-form-urlencoded"
+                },
+                "form": {
+                  "grant_type": "client_credentials",
+                  "client_id": "test-salesforce-client-id",
+                  "client_secret": "test-salesforce-client-secret"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "access_token": "test-salesforce-access-token",
+                  "signature": "jR1GPVYx0yRQ8pFKvKm/0fA4sX4rI0xSZ2c4l9pZkYg=",
+                  "scope": "api",
+                  "instance_url": "https://acme.my.salesforce.com",
+                  "id": "https://login.salesforce.com/id/00D5g000004AbCdEAK/0055g00000AbCdEAAX",
+                  "token_type": "Bearer",
+                  "issued_at": "1767088800000"
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://acme.my.salesforce.com/services/data/v64.0/sobjects/Lead/",
+                "headers": {
+                  "Authorization": "Bearer test-salesforce-access-token"
+                },
+                "json": {
+                  "LastName": "Lovelace",
+                  "FirstName": "Ada",
+                  "Email": "ada@example.com",
+                  "Company": "Website enquiry",
+                  "Description": "Hello there."
+                }
+              },
+              "response": {
+                "status": 400,
+                "body": [
+                  {
+                    "message": "Required fields are missing: [Company]",
+                    "errorCode": "REQUIRED_FIELD_MISSING",
+                    "fields": [
+                      "Company"
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "Salesforce answered 400: Required fields are missing: [Company]"
+        }
+      ]
+    },
+    {
+      "name": "refuses an instance that isn’t on my.salesforce.com",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://acme.my.salesforce.com/services/oauth2/token",
+                "headers": {
+                  "Content-Type": "application/x-www-form-urlencoded"
+                },
+                "form": {
+                  "grant_type": "client_credentials",
+                  "client_id": "test-salesforce-client-id",
+                  "client_secret": "test-salesforce-client-secret"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "access_token": "test-salesforce-access-token",
+                  "signature": "jR1GPVYx0yRQ8pFKvKm/0fA4sX4rI0xSZ2c4l9pZkYg=",
+                  "scope": "api",
+                  "instance_url": "https://login.example.com",
+                  "id": "https://login.salesforce.com/id/00D5g000004AbCdEAK/0055g00000AbCdEAAX",
+                  "token_type": "Bearer",
+                  "issued_at": "1767088800000"
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "Salesforce gave an instance that isn’t on my.salesforce.com."
+        }
+      ]
+    }
+  ]
+}

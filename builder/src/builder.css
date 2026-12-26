@@ -1055,3 +1055,115 @@
   background: var(--qfb-error-bg);
   color: var(--qfb-error);
 }
+
+/* A form's integrations: the notifications' layout, with status pills, a provider grid and the mapping table. */
+.qfb-pill {
+  display: inline-block;
+  padding: 0 7px;
+  border-radius: 9px;
+  background: var(--qfb-hair);
+  color: var(--qfb-text);
+  font-size: 0.8em;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.qfb-pill--working {
+  background: #d9f2e1;
+  color: #0e5a2a;
+}
+.qfb-pill--failing,
+.qfb-pill--stopped {
+  background: var(--qfb-error-bg);
+  color: var(--qfb-error);
+}
+.qfb-i-group + .qfb-i-group {
+  margin-top: 14px;
+}
+.qfb-i-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.qfb-i-provider {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 0 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 1px solid var(--qfb-hair);
+  border-radius: 6px;
+  background: var(--qfb-bg);
+  color: var(--qfb-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.qfb-i-provider:hover:not(:disabled),
+.qfb-i-provider:focus-visible {
+  border-color: var(--qfb-accent);
+}
+.qfb-i-provider:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.qfb-i-provider__mark {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  background: var(--qfb-hair);
+  font-weight: 700;
+}
+.qfb-i-provider__name {
+  font-weight: 600;
+}
+.qfb-i-provider__meta {
+  color: var(--qfb-light);
+  font-size: 0.85em;
+}
+.qfb-i-map td {
+  vertical-align: top;
+}
+.qfb-i-map td > .select + input {
+  margin-top: 4px;
+}
+.qfb-i-map td[aria-hidden="true"] {
+  padding-top: 8px;
+  color: var(--qfb-light);
+}
+.qfb-n-editor .qfb-hint a {
+  text-decoration: underline;
+}
+.qfb-i-where {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--qfb-soft, rgb(0 0 0 / 0.04));
+}
+.qfb-i-insert {
+  margin-top: 4px;
+}
+.qfb-i-log__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.qfb-i-summary {
+  display: block;
+  color: var(--qfb-light);
+  font-size: 0.9em;
+}
+.qfb-i-actions {
+  white-space: nowrap;
+}
+.qfb-i-actions .btn + .btn {
+  margin-left: 4px;
+}

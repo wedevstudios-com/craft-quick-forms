@@ -95,4 +95,17 @@
   jobs so a large export finishes and an interrupted one resumes. Cells that a spreadsheet would read as formulas
   are made safe. Export settings can be saved, run again and run daily, weekly or monthly, with an email to the
   people who should get the file.
+- Integrations: send a form's answers to Standard Webhooks (signed, with presets for Zapier, Make and n8n), Slack,
+  Microsoft Teams, HubSpot, Salesforce, Pipedrive, Zoho CRM, Dynamics 365, Mailchimp, Brevo, ActiveCampaign,
+  Klaviyo, Campaign Monitor, Constant Contact, MailerLite, Kit, Google Sheets, Airtable and Notion, or create an entry
+  or register a user on the site. Each integration maps answers or fixed text to the service's fields, can have
+  conditions, and says in one line where the answers go.
+- Each call is a queue job, so a slow or failing service never slows a visitor down. Failed calls are tried again
+  over three days, with a log of every call, "Try now", and sending again; a webhook that answers "410 Gone" stops
+  its integration until it's turned on again.
+- Secrets are environment variables only, never in the form, its export or project config, and never in the log.
+  Each service is called only at its own fixed address and API version; webhooks can't go to private network
+  addresses.
+- In the builder: an Integrations tab. In the control panel: an Integration status screen with each service's API
+  version and last good call, each form's integrations, and the calls.
 

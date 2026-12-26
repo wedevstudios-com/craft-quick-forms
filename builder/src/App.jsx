@@ -8,6 +8,7 @@ import {
   updateField, updateInner,
 } from './model.js';
 import { renameField } from './notifications.js';
+import { renameInIntegrations } from './integrations.js';
 import { pruneRules } from './rules.js';
 import { init, isDirty, reducer } from './state.js';
 import { Canvas } from './components/Canvas.jsx';
@@ -211,8 +212,9 @@ export function App({ config }) {
         return copy;
       });
     }
-    // Placeholders for the answer, in notifications, follow the handle.
-    next = renameField(next, fieldByUid(doc, uid)?.handle, fieldByUid(next, uid)?.handle);
+    // Placeholders for the answer, in notifications and integrations, follow the handle.
+    const [before, after] = [fieldByUid(doc, uid)?.handle, fieldByUid(next, uid)?.handle];
+    next = renameInIntegrations(renameField(next, before, after), before, after);
     edit(next, { key: `${uid}.${key}` });
     if (state.errors[`${uid}.${key}`]) {
       const errors = { ...state.errors };

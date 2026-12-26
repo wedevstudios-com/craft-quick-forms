@@ -314,6 +314,61 @@ class Install extends Migration
         $this->addForeignKey(null, Table::EMAILS, ['resendOf'], Table::EMAILS, ['id'], 'SET NULL');
         $this->addForeignKey(null, Table::EMAILS, ['userId'], CraftTable::USERS, ['id'], 'SET NULL');
 
+        // Each call to an integration: written when the form is sent, then sent by a queue job, tried again with
+        // longer and longer waits. The payload is what goes, already mapped; the response is a short summary.
+        $this->createTable(Table::DELIVERIES, [
+            'id' => $this->primaryKey(),
+            'formId' => $this->integer(),
+            'submissionId' => $this->integer(),
+            'integrationUid' => $this->string(36)->notNull(),
+            // The provider's handle, such as `hubspot` or `webhook`, and where the data goes, such as its host.
+            'provider' => $this->string(40)->notNull(),
+            'target' => $this->string(255)->notNull()->defaultValue(''),
+            // `queued`, `sending`, `retrying`, `done`, `failed`, `stopped` or `skipped`.
+            'state' => $this->string(10)->notNull(),
+            'payload' => $this->mediumText(),
+            'payloadHash' => $this->string(64),
+            // What the provider's calls have done so far, so a retry doesn't repeat them (such as a contact's ID).
+            'progress' => $this->text(),
+            'attempts' => $this->smallInteger()->notNull()->defaultValue(0),
+            'nextAttemptAt' => $this->dateTime(),
+            'responseCode' => $this->smallInteger(),
+            'summary' => $this->string(255),
+            'error' => $this->text(),
+            // Whether the payload goes once it's final, for forms that keep no answers.
+            'forget' => $this->boolean()->notNull()->defaultValue(false),
+            'resendOf' => $this->integer(),
+            'userId' => $this->integer(),
+            'dateDone' => $this->dateTime(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createIndex(null, Table::DELIVERIES, ['state', 'nextAttemptAt']);
+        $this->createIndex(null, Table::DELIVERIES, ['formId', 'integrationUid', 'dateCreated']);
+        $this->createIndex(null, Table::DELIVERIES, ['submissionId']);
+        $this->addForeignKey(null, Table::DELIVERIES, ['formId'], Table::FORMS, ['id'], 'CASCADE');
+        $this->addForeignKey(null, Table::DELIVERIES, ['submissionId'], Table::SUBMISSIONS, ['id'], 'CASCADE');
+        $this->addForeignKey(null, Table::DELIVERIES, ['resendOf'], Table::DELIVERIES, ['id'], 'SET NULL');
+        $this->addForeignKey(null, Table::DELIVERIES, ['userId'], CraftTable::USERS, ['id'], 'SET NULL');
+
+        // How each integration of each form is doing: its last good call and last failure, and whether it stopped
+        // because the receiver said it's gone (HTTP 410).
+        $this->createTable(Table::INTEGRATION_STATE, [
+            'id' => $this->primaryKey(),
+            'formId' => $this->integer()->notNull(),
+            'integrationUid' => $this->string(36)->notNull(),
+            'lastOkAt' => $this->dateTime(),
+            'lastErrorAt' => $this->dateTime(),
+            'lastError' => $this->string(255),
+            'stoppedAt' => $this->dateTime(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createIndex(null, Table::INTEGRATION_STATE, ['formId', 'integrationUid'], true);
+        $this->addForeignKey(null, Table::INTEGRATION_STATE, ['formId'], Table::FORMS, ['id'], 'CASCADE');
+
         // How far visitors get, counted per form and day without cookies: `view`, `start`, `page:<uid>`, `submit`.
         $this->createTable(Table::FUNNEL, [
             'id' => $this->primaryKey(),

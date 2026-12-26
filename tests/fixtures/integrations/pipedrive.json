@@ -1,0 +1,401 @@
+{
+  "provider": "pipedrive",
+  "source": "https://developers.pipedrive.com/docs/api/v1/Persons#searchPersons, #addPerson (v2) and https://developers.pipedrive.com/docs/api/v1/Leads#addLead",
+  "env": {
+    "QF_FX_PIPEDRIVE": "test-pipedrive-token"
+  },
+  "settings": {
+    "token": "$QF_FX_PIPEDRIVE",
+    "lead": true
+  },
+  "mapping": [
+    {
+      "to": "name",
+      "from": "{field:firstName} {field:lastName}"
+    },
+    {
+      "to": "email",
+      "from": "{field:email}"
+    },
+    {
+      "to": "leadTitle",
+      "from": "Enquiry from {field:firstName}"
+    }
+  ],
+  "cases": [
+    {
+      "name": "creates a person and a lead",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "GET",
+                "url": "https://api.pipedrive.com/api/v2/persons/search?term=ada%40example.com&fields=email&exact_match=true",
+                "headers": {
+                  "x-api-token": "test-pipedrive-token"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "success": true,
+                  "data": {
+                    "items": []
+                  },
+                  "additional_data": {
+                    "next_cursor": null
+                  }
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.pipedrive.com/api/v2/persons",
+                "headers": {
+                  "x-api-token": "test-pipedrive-token"
+                },
+                "json": {
+                  "name": "Ada Lovelace",
+                  "emails": [
+                    {
+                      "value": "ada@example.com",
+                      "primary": true,
+                      "label": "work"
+                    }
+                  ]
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "success": true,
+                  "data": {
+                    "id": 42,
+                    "name": "Ada Lovelace",
+                    "first_name": "Ada",
+                    "last_name": "Lovelace",
+                    "add_time": "2026-12-26T10:00:00Z",
+                    "update_time": "2026-12-26T10:00:00Z",
+                    "visible_to": 3,
+                    "owner_id": 1,
+                    "emails": [
+                      {
+                        "value": "ada@example.com",
+                        "primary": true,
+                        "label": "work"
+                      }
+                    ],
+                    "phones": []
+                  }
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.pipedrive.com/v1/leads",
+                "headers": {
+                  "x-api-token": "test-pipedrive-token"
+                },
+                "json": {
+                  "title": "Enquiry from Ada",
+                  "person_id": 42
+                }
+              },
+              "response": {
+                "status": 201,
+                "body": {
+                  "success": true,
+                  "data": {
+                    "id": "adf21080-0e10-11eb-879b-05d71fb426ec",
+                    "title": "Enquiry from Ada",
+                    "owner_id": 1,
+                    "creator_id": 1,
+                    "label_ids": [],
+                    "person_id": 42,
+                    "organization_id": null,
+                    "source_name": "API",
+                    "origin": "API",
+                    "is_archived": false,
+                    "was_seen": false,
+                    "add_time": "2026-12-26T10:00:00.000Z",
+                    "update_time": "2026-12-26T10:00:00.000Z"
+                  }
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Person and lead created",
+          "progress": {
+            "personId": 42,
+            "leadId": "adf21080-0e10-11eb-879b-05d71fb426ec"
+          }
+        }
+      ]
+    },
+    {
+      "name": "adds a lead to the person with that email",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "GET",
+                "url": "https://api.pipedrive.com/api/v2/persons/search?term=ada%40example.com&fields=email&exact_match=true",
+                "headers": {
+                  "x-api-token": "test-pipedrive-token"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "success": true,
+                  "data": {
+                    "items": [
+                      {
+                        "result_score": 0.29,
+                        "item": {
+                          "id": 7,
+                          "type": "person",
+                          "name": "Ada Lovelace",
+                          "phones": [],
+                          "emails": [
+                            "ada@example.com"
+                          ],
+                          "visible_to": 3,
+                          "owner": {
+                            "id": 1
+                          },
+                          "organization": null,
+                          "custom_fields": [],
+                          "notes": []
+                        }
+                      }
+                    ]
+                  },
+                  "additional_data": {
+                    "next_cursor": null
+                  }
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.pipedrive.com/v1/leads",
+                "headers": {
+                  "x-api-token": "test-pipedrive-token"
+                },
+                "json": {
+                  "title": "Enquiry from Ada",
+                  "person_id": 7
+                }
+              },
+              "response": {
+                "status": 201,
+                "body": {
+                  "success": true,
+                  "data": {
+                    "id": "adf21080-0e10-11eb-879b-05d71fb426ec",
+                    "title": "Enquiry from Ada",
+                    "owner_id": 1,
+                    "creator_id": 1,
+                    "label_ids": [],
+                    "person_id": 7,
+                    "organization_id": null,
+                    "source_name": "API",
+                    "origin": "API",
+                    "is_archived": false,
+                    "was_seen": false,
+                    "add_time": "2026-12-26T10:00:00.000Z",
+                    "update_time": "2026-12-26T10:00:00.000Z"
+                  }
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Lead added to an existing person",
+          "progress": {
+            "personId": 7,
+            "leadId": "adf21080-0e10-11eb-879b-05d71fb426ec"
+          }
+        }
+      ]
+    },
+    {
+      "name": "remembers the person when the lead fails, and doesn’t create them twice",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "GET",
+                "url": "https://api.pipedrive.com/api/v2/persons/search?term=ada%40example.com&fields=email&exact_match=true",
+                "headers": {
+                  "x-api-token": "test-pipedrive-token"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "success": true,
+                  "data": {
+                    "items": []
+                  },
+                  "additional_data": {
+                    "next_cursor": null
+                  }
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.pipedrive.com/api/v2/persons",
+                "headers": {
+                  "x-api-token": "test-pipedrive-token"
+                },
+                "json": {
+                  "name": "Ada Lovelace",
+                  "emails": [
+                    {
+                      "value": "ada@example.com",
+                      "primary": true,
+                      "label": "work"
+                    }
+                  ]
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "success": true,
+                  "data": {
+                    "id": 42,
+                    "name": "Ada Lovelace",
+                    "first_name": "Ada",
+                    "last_name": "Lovelace",
+                    "add_time": "2026-12-26T10:00:00Z",
+                    "update_time": "2026-12-26T10:00:00Z",
+                    "visible_to": 3,
+                    "owner_id": 1,
+                    "emails": [
+                      {
+                        "value": "ada@example.com",
+                        "primary": true,
+                        "label": "work"
+                      }
+                    ],
+                    "phones": []
+                  }
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.pipedrive.com/v1/leads",
+                "headers": {
+                  "x-api-token": "test-pipedrive-token"
+                },
+                "json": {
+                  "title": "Enquiry from Ada",
+                  "person_id": 42
+                }
+              },
+              "response": {
+                "status": 503,
+                "body": {
+                  "success": false,
+                  "error": "Service unavailable"
+                }
+              }
+            }
+          ],
+          "state": "retrying",
+          "summary": "Pipedrive answered 503: Service unavailable",
+          "progress": {
+            "personId": 42
+          }
+        },
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.pipedrive.com/v1/leads",
+                "headers": {
+                  "x-api-token": "test-pipedrive-token"
+                },
+                "json": {
+                  "title": "Enquiry from Ada",
+                  "person_id": 42
+                }
+              },
+              "response": {
+                "status": 201,
+                "body": {
+                  "success": true,
+                  "data": {
+                    "id": "adf21080-0e10-11eb-879b-05d71fb426ec",
+                    "title": "Enquiry from Ada",
+                    "owner_id": 1,
+                    "creator_id": 1,
+                    "label_ids": [],
+                    "person_id": 42,
+                    "organization_id": null,
+                    "source_name": "API",
+                    "origin": "API",
+                    "is_archived": false,
+                    "was_seen": false,
+                    "add_time": "2026-12-26T10:00:00.000Z",
+                    "update_time": "2026-12-26T10:00:00.000Z"
+                  }
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Lead added to an existing person",
+          "progress": {
+            "personId": 42,
+            "leadId": "adf21080-0e10-11eb-879b-05d71fb426ec"
+          }
+        }
+      ]
+    },
+    {
+      "name": "fails on a token Pipedrive doesn’t take",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "GET",
+                "url": "https://api.pipedrive.com/api/v2/persons/search?term=ada%40example.com&fields=email&exact_match=true",
+                "headers": {
+                  "x-api-token": "test-pipedrive-token"
+                }
+              },
+              "response": {
+                "status": 401,
+                "body": {
+                  "success": false,
+                  "error": "unauthorized access",
+                  "errorCode": 401,
+                  "error_info": "Please check developers.pipedrive.com for more information about Pipedrive API."
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "Pipedrive answered 401: unauthorized access"
+        }
+      ]
+    }
+  ]
+}

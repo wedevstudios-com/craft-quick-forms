@@ -1,0 +1,137 @@
+{
+  "provider": "mailchimp",
+  "source": "https://mailchimp.com/developer/marketing/api/list-members/add-or-update-list-member/ and /list-member-tags/",
+  "env": {
+    "QF_FX_MAILCHIMP": "test-mailchimp-key-us21"
+  },
+  "settings": {
+    "apiKey": "$QF_FX_MAILCHIMP",
+    "audience": "a1b2c3d4e5",
+    "doubleOptIn": true,
+    "tags": "website, enquiry"
+  },
+  "mapping": [
+    {
+      "to": "email",
+      "from": "{field:email}"
+    },
+    {
+      "to": "FNAME",
+      "from": "{field:firstName}"
+    },
+    {
+      "to": "LNAME",
+      "from": "{field:lastName}"
+    }
+  ],
+  "cases": [
+    {
+      "name": "adds a member who must confirm, and tags them",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "PUT",
+                "url": "https://us21.api.mailchimp.com/3.0/lists/a1b2c3d4e5/members/3e3417d7ef77d5932a6734b916515ed5",
+                "headers": {
+                  "Authorization": "Basic cXVpY2tmb3Jtczp0ZXN0LW1haWxjaGltcC1rZXktdXMyMQ=="
+                },
+                "json": {
+                  "email_address": "ada@example.com",
+                  "status_if_new": "pending",
+                  "merge_fields": {
+                    "FNAME": "Ada",
+                    "LNAME": "Lovelace"
+                  }
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "id": "3e3417d7ef77d5932a6734b916515ed5",
+                  "email_address": "ada@example.com",
+                  "unique_email_id": "882e9bec19",
+                  "contact_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+                  "full_name": "Ada Lovelace",
+                  "web_id": 123456789,
+                  "email_type": "html",
+                  "status": "pending",
+                  "merge_fields": {
+                    "FNAME": "Ada",
+                    "LNAME": "Lovelace"
+                  },
+                  "list_id": "a1b2c3d4e5"
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://us21.api.mailchimp.com/3.0/lists/a1b2c3d4e5/members/3e3417d7ef77d5932a6734b916515ed5/tags",
+                "headers": {
+                  "Authorization": "Basic cXVpY2tmb3Jtczp0ZXN0LW1haWxjaGltcC1rZXktdXMyMQ=="
+                },
+                "json": {
+                  "tags": [
+                    {
+                      "name": "website",
+                      "status": "active"
+                    },
+                    {
+                      "name": "enquiry",
+                      "status": "active"
+                    }
+                  ]
+                }
+              },
+              "response": {
+                "status": 204
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Member added; waiting for them to confirm"
+        }
+      ]
+    },
+    {
+      "name": "fails on an address Mailchimp takes for fake",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "PUT",
+                "url": "https://us21.api.mailchimp.com/3.0/lists/a1b2c3d4e5/members/3e3417d7ef77d5932a6734b916515ed5",
+                "headers": {
+                  "Authorization": "Basic cXVpY2tmb3Jtczp0ZXN0LW1haWxjaGltcC1rZXktdXMyMQ=="
+                },
+                "json": {
+                  "email_address": "ada@example.com",
+                  "status_if_new": "pending",
+                  "merge_fields": {
+                    "FNAME": "Ada",
+                    "LNAME": "Lovelace"
+                  }
+                }
+              },
+              "response": {
+                "status": 400,
+                "body": {
+                  "type": "https://mailchimp.com/developer/marketing/docs/errors/",
+                  "title": "Invalid Resource",
+                  "status": 400,
+                  "detail": "ada@example.com looks fake or invalid, please enter a real email address.",
+                  "instance": "2f4c1a7e-3b5d-4e6f-8a9b-0c1d2e3f4a5b"
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "Mailchimp answered 400: ada@example.com looks fake or invalid, please enter a real email address."
+        }
+      ]
+    }
+  ]
+}

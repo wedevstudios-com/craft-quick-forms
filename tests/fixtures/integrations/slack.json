@@ -1,0 +1,60 @@
+{
+  "provider": "slack",
+  "source": "https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/ (answers and errors)",
+  "env": {
+    "QF_FX_SLACK_URL": "https://hooks.slack.com/services/test/test/test-webhook"
+  },
+  "settings": {
+    "url": "$QF_FX_SLACK_URL",
+    "message": "New message from {field:firstName} <{field:email}>: {field:message}"
+  },
+  "cases": [
+    {
+      "name": "posts the message, escaped",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://hooks.slack.com/services/test/test/test-webhook",
+                "json": {
+                  "text": "New message from Ada &lt;ada@example.com&gt;: Hello there.",
+                  "unfurl_links": false,
+                  "unfurl_media": false
+                }
+              },
+              "response": {
+                "status": 200,
+                "text": "ok"
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Message posted"
+        }
+      ]
+    },
+    {
+      "name": "fails when the webhook was removed, without writing its address down",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://hooks.slack.com/services/test/test/test-webhook"
+              },
+              "response": {
+                "status": 404,
+                "text": "no_service"
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "Slack answered 404: no_service"
+        }
+      ]
+    }
+  ]
+}

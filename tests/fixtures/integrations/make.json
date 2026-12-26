@@ -1,0 +1,108 @@
+{
+  "provider": "make",
+  "source": "https://apps.make.com/gateway (custom webhook answers)",
+  "settings": {
+    "url": "https://hook.eu2.make.com/abcdefghijklmnopqrstuvwx12345678",
+    "secret": ""
+  },
+  "cases": [
+    {
+      "name": "delivers to a custom webhook",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://hook.eu2.make.com/abcdefghijklmnopqrstuvwx12345678",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "webhook-id": "*",
+                  "webhook-timestamp": "*"
+                },
+                "json": {
+                  "type": "form.submitted",
+                  "timestamp": "*",
+                  "data": {
+                    "form": {
+                      "uid": "*",
+                      "handle": "contact",
+                      "name": "Contact us"
+                    },
+                    "submission": "*",
+                    "site": "*",
+                    "answers": {
+                      "firstName": "Ada",
+                      "lastName": "Lovelace",
+                      "email": "ada@example.com",
+                      "topic": "sales",
+                      "message": "Hello there.",
+                      "people": null,
+                      "interests": null,
+                      "agree": true
+                    }
+                  }
+                }
+              },
+              "response": {
+                "status": 200,
+                "text": "Accepted"
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Delivered"
+        }
+      ]
+    },
+    {
+      "name": "tries again when the queue is full",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://hook.eu2.make.com/abcdefghijklmnopqrstuvwx12345678",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "webhook-id": "*",
+                  "webhook-timestamp": "*"
+                },
+                "json": {
+                  "type": "form.submitted",
+                  "timestamp": "*",
+                  "data": {
+                    "form": {
+                      "uid": "*",
+                      "handle": "contact",
+                      "name": "Contact us"
+                    },
+                    "submission": "*",
+                    "site": "*",
+                    "answers": {
+                      "firstName": "Ada",
+                      "lastName": "Lovelace",
+                      "email": "ada@example.com",
+                      "topic": "sales",
+                      "message": "Hello there.",
+                      "people": null,
+                      "interests": null,
+                      "agree": true
+                    }
+                  }
+                }
+              },
+              "response": {
+                "status": 429,
+                "text": "Queue is full."
+              }
+            }
+          ],
+          "state": "retrying",
+          "summary": "hook.eu2.make.com answered 429: Queue is full."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,194 @@
+{
+  "provider": "dynamics",
+  "source": "https://learn.microsoft.com/power-apps/developer/data-platform/webapi/create-entity-web-api and https://learn.microsoft.com/entra/identity-platform/v2-oauth2-client-creds-grant-flow",
+  "env": {
+    "QF_FX_DYN_ID": "6f1c2d3e-4b5a-6978-8a9b-0c1d2e3f4a5b",
+    "QF_FX_DYN_SECRET": "test-dynamics-client-secret"
+  },
+  "settings": {
+    "environment": "contoso.crm4.dynamics.com",
+    "tenant": "contoso.onmicrosoft.com",
+    "clientId": "$QF_FX_DYN_ID",
+    "clientSecret": "$QF_FX_DYN_SECRET",
+    "entity": "leads"
+  },
+  "mapping": [
+    {
+      "to": "lastname",
+      "from": "{field:lastName}"
+    },
+    {
+      "to": "firstname",
+      "from": "{field:firstName}"
+    },
+    {
+      "to": "emailaddress1",
+      "from": "{field:email}"
+    },
+    {
+      "to": "subject",
+      "from": "Website enquiry"
+    },
+    {
+      "to": "description",
+      "from": "{field:message}"
+    }
+  ],
+  "cases": [
+    {
+      "name": "gets a token and creates a lead",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://login.microsoftonline.com/contoso.onmicrosoft.com/oauth2/v2.0/token",
+                "form": {
+                  "grant_type": "client_credentials",
+                  "client_id": "6f1c2d3e-4b5a-6978-8a9b-0c1d2e3f4a5b",
+                  "client_secret": "test-dynamics-client-secret",
+                  "scope": "https://contoso.crm4.dynamics.com/.default"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "token_type": "Bearer",
+                  "expires_in": 3599,
+                  "ext_expires_in": 3599,
+                  "access_token": "test-dynamics-access-token"
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://contoso.crm4.dynamics.com/api/data/v9.2/leads",
+                "headers": {
+                  "Authorization": "Bearer test-dynamics-access-token",
+                  "OData-MaxVersion": "4.0",
+                  "OData-Version": "4.0"
+                },
+                "json": {
+                  "lastname": "Lovelace",
+                  "firstname": "Ada",
+                  "emailaddress1": "ada@example.com",
+                  "subject": "Website enquiry",
+                  "description": "Hello there."
+                }
+              },
+              "response": {
+                "status": 204,
+                "headers": {
+                  "OData-Version": "4.0",
+                  "OData-EntityId": "https://contoso.crm4.dynamics.com/api/data/v9.2/leads(7d577253-3ef0-4a0a-bb7f-8335c2596e70)"
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Lead created",
+          "progress": {
+            "id": "7d577253-3ef0-4a0a-bb7f-8335c2596e70"
+          }
+        }
+      ]
+    },
+    {
+      "name": "fails when the app’s user may not create leads",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://login.microsoftonline.com/contoso.onmicrosoft.com/oauth2/v2.0/token",
+                "form": {
+                  "grant_type": "client_credentials",
+                  "client_id": "6f1c2d3e-4b5a-6978-8a9b-0c1d2e3f4a5b",
+                  "client_secret": "test-dynamics-client-secret",
+                  "scope": "https://contoso.crm4.dynamics.com/.default"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "token_type": "Bearer",
+                  "expires_in": 3599,
+                  "ext_expires_in": 3599,
+                  "access_token": "test-dynamics-access-token"
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://contoso.crm4.dynamics.com/api/data/v9.2/leads",
+                "headers": {
+                  "Authorization": "Bearer test-dynamics-access-token",
+                  "OData-MaxVersion": "4.0",
+                  "OData-Version": "4.0"
+                },
+                "json": {
+                  "lastname": "Lovelace",
+                  "firstname": "Ada",
+                  "emailaddress1": "ada@example.com",
+                  "subject": "Website enquiry",
+                  "description": "Hello there."
+                }
+              },
+              "response": {
+                "status": 403,
+                "body": {
+                  "error": {
+                    "code": "0x80040220",
+                    "message": "Principal user is missing prvCreateLead privilege."
+                  }
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "Dynamics 365 answered 403: Principal user is missing prvCreateLead privilege."
+        }
+      ]
+    },
+    {
+      "name": "fails on a tenant that doesn’t exist",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://login.microsoftonline.com/contoso.onmicrosoft.com/oauth2/v2.0/token",
+                "form": {
+                  "grant_type": "client_credentials",
+                  "client_id": "6f1c2d3e-4b5a-6978-8a9b-0c1d2e3f4a5b",
+                  "client_secret": "test-dynamics-client-secret",
+                  "scope": "https://contoso.crm4.dynamics.com/.default"
+                }
+              },
+              "response": {
+                "status": 400,
+                "body": {
+                  "error": "invalid_request",
+                  "error_description": "AADSTS90002: Tenant 'contoso.onmicrosoft.com' not found.",
+                  "error_codes": [
+                    90002
+                  ],
+                  "timestamp": "2026-12-26 10:00:00Z",
+                  "trace_id": "0a1b2c3d-0000-0000-0000-000000000000",
+                  "correlation_id": "0a1b2c3d-1111-1111-1111-111111111111"
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "Microsoft Entra answered 400: AADSTS90002: Tenant 'contoso.onmicrosoft.com' not found."
+        }
+      ]
+    }
+  ]
+}

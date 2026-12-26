@@ -43,6 +43,7 @@ use wedevstudios\quickforms\compat\craft6\Scheduling;
 use wedevstudios\quickforms\compat\craft6\SitePosts;
 use wedevstudios\quickforms\compat\craft6\TemplateRoots;
 use wedevstudios\quickforms\compat\craft6\Templates;
+use wedevstudios\quickforms\compat\craft6\Users as Craft6Users;
 use wedevstudios\quickforms\Plugin;
 use yii\base\Event;
 use yii\db\Expression;
@@ -299,6 +300,31 @@ final class Compat
         }
 
         return Craft::$app->getCache()->add($cacheKey, 1, $seconds);
+    }
+
+    /**
+     * A value kept in Craft's cache for a while, such as an integration's access token, or null.
+     */
+    public static function cacheGet(string $key): mixed
+    {
+        $cacheKey = 'quick-forms:value:' . hash('sha256', $key);
+        $value = self::isCraft6() ? Counter::value($cacheKey) : Craft::$app->getCache()->get($cacheKey);
+
+        return $value === false ? null : $value;
+    }
+
+    /**
+     * Keeps a value in Craft's cache for `$seconds`; null forgets it.
+     */
+    public static function cacheSet(string $key, mixed $value, int $seconds): void
+    {
+        $cacheKey = 'quick-forms:value:' . hash('sha256', $key);
+        if ($value === null) {
+            self::isCraft6() ? Counter::forget($cacheKey) : Craft::$app->getCache()->delete($cacheKey);
+
+            return;
+        }
+        self::isCraft6() ? Counter::put($cacheKey, $value, $seconds) : Craft::$app->getCache()->set($cacheKey, $value, $seconds);
     }
 
     /**
@@ -565,6 +591,19 @@ final class Compat
     public static function siteSecret(): string
     {
         return self::isCraft6() ? Encryption::key() : (string)Craft::$app->getConfig()->getGeneral()->securityKey;
+    }
+
+    /**
+     * Sends Craft's activation email to a new user, which lets them choose a password.
+     */
+    public static function sendActivationEmail(User $user): void
+    {
+        if (self::isCraft6()) {
+            Craft6Users::sendActivationEmail($user);
+
+            return;
+        }
+        Craft::$app->getUsers()->sendActivationEmail($user);
     }
 
     /**

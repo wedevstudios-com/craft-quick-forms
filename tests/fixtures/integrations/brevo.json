@@ -1,0 +1,139 @@
+{
+  "provider": "brevo",
+  "source": "https://developers.brevo.com/reference/createcontact",
+  "env": {
+    "QF_FX_BREVO": "test-brevo-api-key"
+  },
+  "settings": {
+    "apiKey": "$QF_FX_BREVO",
+    "lists": "2, 7"
+  },
+  "mapping": [
+    {
+      "to": "email",
+      "from": "{field:email}"
+    },
+    {
+      "to": "FIRSTNAME",
+      "from": "{field:firstName}"
+    },
+    {
+      "to": "LASTNAME",
+      "from": "{field:lastName}"
+    }
+  ],
+  "cases": [
+    {
+      "name": "creates a contact on the lists",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.brevo.com/v3/contacts",
+                "headers": {
+                  "api-key": "test-brevo-api-key"
+                },
+                "json": {
+                  "email": "ada@example.com",
+                  "updateEnabled": true,
+                  "attributes": {
+                    "FIRSTNAME": "Ada",
+                    "LASTNAME": "Lovelace"
+                  },
+                  "listIds": [
+                    2,
+                    7
+                  ]
+                }
+              },
+              "response": {
+                "status": 201,
+                "body": {
+                  "id": 21
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Contact created"
+        }
+      ]
+    },
+    {
+      "name": "updates the contact with that email",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.brevo.com/v3/contacts",
+                "headers": {
+                  "api-key": "test-brevo-api-key"
+                },
+                "json": {
+                  "email": "ada@example.com",
+                  "updateEnabled": true,
+                  "attributes": {
+                    "FIRSTNAME": "Ada",
+                    "LASTNAME": "Lovelace"
+                  },
+                  "listIds": [
+                    2,
+                    7
+                  ]
+                }
+              },
+              "response": {
+                "status": 204
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Contact updated"
+        }
+      ]
+    },
+    {
+      "name": "fails on a list that doesn’t exist",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.brevo.com/v3/contacts",
+                "headers": {
+                  "api-key": "test-brevo-api-key"
+                },
+                "json": {
+                  "email": "ada@example.com",
+                  "updateEnabled": true,
+                  "attributes": {
+                    "FIRSTNAME": "Ada",
+                    "LASTNAME": "Lovelace"
+                  },
+                  "listIds": [
+                    2,
+                    7
+                  ]
+                }
+              },
+              "response": {
+                "status": 400,
+                "body": {
+                  "code": "invalid_parameter",
+                  "message": "Invalid listId"
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "Brevo answered 400: Invalid listId"
+        }
+      ]
+    }
+  ]
+}

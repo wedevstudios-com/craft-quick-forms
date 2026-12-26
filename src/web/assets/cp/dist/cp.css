@@ -155,16 +155,21 @@
   font-size: 12px;
   white-space: nowrap;
 }
-.qf-state--sent {
+.qf-state--sent,
+.qf-state--done,
+.qf-state--working {
   background: #d9f2e1;
   color: #0e5a2a;
 }
-.qf-state--failed {
+.qf-state--failed,
+.qf-state--failing,
+.qf-state--stopped {
   background: #fbe1e1;
   color: #8a1414;
 }
 .qf-state--queued,
-.qf-state--sending {
+.qf-state--sending,
+.qf-state--retrying {
   background: #fff1cc;
   color: #6b4b00;
 }
@@ -186,6 +191,60 @@
 }
 .qf-email__resend {
   margin-bottom: 18px;
+}
+
+/* Integrations: the status screen's sections, a call's actions and what it carried. */
+.qf-integrations > section + section {
+  margin-top: 32px;
+}
+.qf-integrations h2 {
+  margin-bottom: 8px;
+}
+.qf-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.qf-scroll:focus-visible {
+  outline: 2px solid var(--focus-ring-color, #2563eb);
+  outline-offset: 2px;
+}
+.qf-inline-form {
+  display: inline-block;
+  margin-left: 8px;
+}
+.qf-email > .qf-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.qf-call__payload {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  background: var(--gray-050, #f3f7fc);
+  border-radius: 4px;
+  font-size: 12px;
+}
+.qf-callout {
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: var(--gray-050, #f3f7fc);
+}
+.qf-callout--success {
+  background: #d9f2e1;
+  color: #0e5a2a;
+}
+.qf-callout--error {
+  background: #fbe1e1;
+  color: #8a1414;
+}
+.qf-connect ol {
+  margin: 0 0 16px 1.5em;
+  list-style: decimal;
+}
+.qf-connect ol li {
+  margin-bottom: 4px;
 }
 .qf-email__frame {
   width: 100%;

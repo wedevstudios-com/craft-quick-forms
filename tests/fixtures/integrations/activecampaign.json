@@ -1,0 +1,277 @@
+{
+  "provider": "activecampaign",
+  "source": "https://developers.activecampaign.com/reference/sync-a-contacts-data and /update-list-status-for-contact",
+  "env": {
+    "QF_FX_AC": "test-activecampaign-key"
+  },
+  "settings": {
+    "account": "acme.api-us1.com",
+    "apiKey": "$QF_FX_AC",
+    "list": "3"
+  },
+  "mapping": [
+    {
+      "to": "email",
+      "from": "{field:email}"
+    },
+    {
+      "to": "firstName",
+      "from": "{field:firstName}"
+    },
+    {
+      "to": "lastName",
+      "from": "{field:lastName}"
+    },
+    {
+      "to": "1",
+      "from": "{field:topic}"
+    }
+  ],
+  "cases": [
+    {
+      "name": "syncs a contact with a custom field and subscribes them",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://acme.api-us1.com/api/3/contact/sync",
+                "headers": {
+                  "Api-Token": "test-activecampaign-key"
+                },
+                "json": {
+                  "contact": {
+                    "email": "ada@example.com",
+                    "firstName": "Ada",
+                    "lastName": "Lovelace",
+                    "fieldValues": [
+                      {
+                        "field": "1",
+                        "value": "Sales"
+                      }
+                    ]
+                  }
+                }
+              },
+              "response": {
+                "status": 201,
+                "body": {
+                  "fieldValues": [
+                    {
+                      "contact": "113",
+                      "field": "1",
+                      "value": "Sales",
+                      "cdate": "2026-12-26T10:00:00-06:00",
+                      "udate": "2026-12-26T10:00:00-06:00",
+                      "id": "1"
+                    }
+                  ],
+                  "contact": {
+                    "email": "ada@example.com",
+                    "cdate": "2026-12-26T10:00:00-06:00",
+                    "udate": "2026-12-26T10:00:00-06:00",
+                    "orgid": "",
+                    "links": [],
+                    "id": "113",
+                    "organization": ""
+                  }
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://acme.api-us1.com/api/3/contactLists",
+                "headers": {
+                  "Api-Token": "test-activecampaign-key"
+                },
+                "json": {
+                  "contactList": {
+                    "list": "3",
+                    "contact": "113",
+                    "status": 1
+                  }
+                }
+              },
+              "response": {
+                "status": 201,
+                "body": {
+                  "contactList": {
+                    "contact": "113",
+                    "list": "3",
+                    "status": 1,
+                    "id": "5",
+                    "links": {}
+                  },
+                  "contacts": []
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Contact synced and subscribed to the list",
+          "progress": {
+            "contactId": "113",
+            "listed": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "keeps the contact when the list fails, and subscribes them on the next try",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://acme.api-us1.com/api/3/contact/sync",
+                "headers": {
+                  "Api-Token": "test-activecampaign-key"
+                },
+                "json": {
+                  "contact": {
+                    "email": "ada@example.com",
+                    "firstName": "Ada",
+                    "lastName": "Lovelace",
+                    "fieldValues": [
+                      {
+                        "field": "1",
+                        "value": "Sales"
+                      }
+                    ]
+                  }
+                }
+              },
+              "response": {
+                "status": 201,
+                "body": {
+                  "fieldValues": [
+                    {
+                      "contact": "113",
+                      "field": "1",
+                      "value": "Sales",
+                      "cdate": "2026-12-26T10:00:00-06:00",
+                      "udate": "2026-12-26T10:00:00-06:00",
+                      "id": "1"
+                    }
+                  ],
+                  "contact": {
+                    "email": "ada@example.com",
+                    "cdate": "2026-12-26T10:00:00-06:00",
+                    "udate": "2026-12-26T10:00:00-06:00",
+                    "orgid": "",
+                    "links": [],
+                    "id": "113",
+                    "organization": ""
+                  }
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://acme.api-us1.com/api/3/contactLists",
+                "headers": {
+                  "Api-Token": "test-activecampaign-key"
+                },
+                "json": {
+                  "contactList": {
+                    "list": "3",
+                    "contact": "113",
+                    "status": 1
+                  }
+                }
+              },
+              "response": {
+                "status": 500,
+                "text": "Internal Server Error"
+              }
+            }
+          ],
+          "state": "retrying",
+          "summary": "ActiveCampaign answered 500: Internal Server Error",
+          "progress": {
+            "contactId": "113"
+          }
+        },
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://acme.api-us1.com/api/3/contactLists",
+                "headers": {
+                  "Api-Token": "test-activecampaign-key"
+                },
+                "json": {
+                  "contactList": {
+                    "list": "3",
+                    "contact": "113",
+                    "status": 1
+                  }
+                }
+              },
+              "response": {
+                "status": 201,
+                "body": {
+                  "contactList": {
+                    "contact": "113",
+                    "list": "3",
+                    "status": 1,
+                    "id": "5"
+                  }
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "progress": {
+            "contactId": "113",
+            "listed": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "fails on a key ActiveCampaign doesn’t take",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://acme.api-us1.com/api/3/contact/sync",
+                "headers": {
+                  "Api-Token": "test-activecampaign-key"
+                },
+                "json": {
+                  "contact": {
+                    "email": "ada@example.com",
+                    "firstName": "Ada",
+                    "lastName": "Lovelace",
+                    "fieldValues": [
+                      {
+                        "field": "1",
+                        "value": "Sales"
+                      }
+                    ]
+                  }
+                }
+              },
+              "response": {
+                "status": 403,
+                "body": {
+                  "message": "No Result found for Api-Token"
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "ActiveCampaign answered 403: No Result found for Api-Token"
+        }
+      ]
+    }
+  ]
+}

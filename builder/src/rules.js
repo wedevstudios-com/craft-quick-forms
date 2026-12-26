@@ -9,6 +9,7 @@ import { parse, references, ExpressionError } from '../../src/web/assets/front/d
 import { t } from './i18n.js';
 import { fieldsOf, uid } from './model.js';
 import { pruneNotifications } from './notifications.js';
+import { pruneIntegrations } from './integrations.js';
 
 /** Operators that take no value, and those that take a list. */
 export const NO_VALUE = ['isEmpty', 'isNotEmpty'];
@@ -129,8 +130,8 @@ export function pruneRules(doc) {
     .map((rule) => ({ ...rule, when: prune(rule.when) }))
     .filter((rule) => rule.when.conditions.length > 0);
   const pruned = rules.length === (doc.rules ?? []).length && JSON.stringify(rules) === JSON.stringify(doc.rules ?? []) ? doc : { ...doc, rules };
-  // Notifications' conditions on the field go too, and a choice of recipients by it.
-  return pruneNotifications(pruned);
+  // Notifications' and integrations' conditions on the field go too, and a choice of recipients by it.
+  return pruneIntegrations(pruneNotifications(pruned));
 }
 
 /** How many conditions a rule has, in all its groups. */

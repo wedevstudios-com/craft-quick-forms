@@ -1,0 +1,116 @@
+{
+  "provider": "zapier",
+  "source": "https://help.zapier.com/hc/en-us/articles/8496288690317 (Catch Hook answers)",
+  "settings": {
+    "url": "https://hooks.zapier.com/hooks/catch/1234567/abcdefg/",
+    "secret": ""
+  },
+  "cases": [
+    {
+      "name": "delivers to a catch hook",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://hooks.zapier.com/hooks/catch/1234567/abcdefg/",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "webhook-id": "*",
+                  "webhook-timestamp": "*"
+                },
+                "json": {
+                  "type": "form.submitted",
+                  "timestamp": "*",
+                  "data": {
+                    "form": {
+                      "uid": "*",
+                      "handle": "contact",
+                      "name": "Contact us"
+                    },
+                    "submission": "*",
+                    "site": "*",
+                    "answers": {
+                      "firstName": "Ada",
+                      "lastName": "Lovelace",
+                      "email": "ada@example.com",
+                      "topic": "sales",
+                      "message": "Hello there.",
+                      "people": null,
+                      "interests": null,
+                      "agree": true
+                    }
+                  }
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "attempt": "0190a1b2-c3d4-7e5f-a6b7-c8d9e0f1a2b3",
+                  "id": "0190a1b2-c3d4-7e5f-a6b7-c8d9e0f1a2b4",
+                  "request_id": "0190a1b2-c3d4-7e5f-a6b7-c8d9e0f1a2b5",
+                  "status": "success"
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Delivered"
+        }
+      ]
+    },
+    {
+      "name": "stops when the Zap was deleted",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://hooks.zapier.com/hooks/catch/1234567/abcdefg/",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "webhook-id": "*",
+                  "webhook-timestamp": "*"
+                },
+                "json": {
+                  "type": "form.submitted",
+                  "timestamp": "*",
+                  "data": {
+                    "form": {
+                      "uid": "*",
+                      "handle": "contact",
+                      "name": "Contact us"
+                    },
+                    "submission": "*",
+                    "site": "*",
+                    "answers": {
+                      "firstName": "Ada",
+                      "lastName": "Lovelace",
+                      "email": "ada@example.com",
+                      "topic": "sales",
+                      "message": "Hello there.",
+                      "people": null,
+                      "interests": null,
+                      "agree": true
+                    }
+                  }
+                }
+              },
+              "response": {
+                "status": 410,
+                "body": {
+                  "status": "error",
+                  "message": "This hook is not active."
+                }
+              }
+            }
+          ],
+          "state": "stopped",
+          "summary": "hooks.zapier.com answered 410: This hook is not active."
+        }
+      ]
+    }
+  ]
+}

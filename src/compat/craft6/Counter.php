@@ -27,4 +27,19 @@ final class Counter
     {
         return (int)Cache::get($key, 0);
     }
+
+    public static function value(string $key): mixed
+    {
+        return Cache::get($key);
+    }
+
+    public static function put(string $key, mixed $value, int $seconds): void
+    {
+        Cache::put($key, $value, $seconds);
+    }
+
+    public static function forget(string $key): void
+    {
+        Cache::forget($key);
+    }
 }

@@ -310,6 +310,14 @@ final class Spam extends Component
         } catch (\Throwable $e) {
             Craft::$app->getErrorHandler()->logException($e);
         }
+        try {
+            Compat::withLanguage($submission->language ?: $site->language, static function() use ($plugin, $form, $document, $values, $site, $submission): void {
+                $normalized = $plugin->getDocuments()->normalize($document);
+                $plugin->getIntegrations()->queue($form, $normalized, $plugin->getLogic()->resolve($normalized, $values)['values'], $site, $submission);
+            });
+        } catch (\Throwable $e) {
+            Craft::$app->getErrorHandler()->logException($e);
+        }
 
         return $submission;
     }

@@ -1,0 +1,114 @@
+{
+  "provider": "n8n",
+  "source": "https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/",
+  "settings": {
+    "url": "https://acme.app.n8n.cloud/webhook/0f8e4d2c-forms",
+    "secret": ""
+  },
+  "cases": [
+    {
+      "name": "delivers to a webhook node",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://acme.app.n8n.cloud/webhook/0f8e4d2c-forms",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "webhook-id": "*",
+                  "webhook-timestamp": "*"
+                },
+                "json": {
+                  "type": "form.submitted",
+                  "timestamp": "*",
+                  "data": {
+                    "form": {
+                      "uid": "*",
+                      "handle": "contact",
+                      "name": "Contact us"
+                    },
+                    "submission": "*",
+                    "site": "*",
+                    "answers": {
+                      "firstName": "Ada",
+                      "lastName": "Lovelace",
+                      "email": "ada@example.com",
+                      "topic": "sales",
+                      "message": "Hello there.",
+                      "people": null,
+                      "interests": null,
+                      "agree": true
+                    }
+                  }
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "message": "Workflow was started"
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Delivered"
+        }
+      ]
+    },
+    {
+      "name": "fails when the workflow isn’t active",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://acme.app.n8n.cloud/webhook/0f8e4d2c-forms",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "webhook-id": "*",
+                  "webhook-timestamp": "*"
+                },
+                "json": {
+                  "type": "form.submitted",
+                  "timestamp": "*",
+                  "data": {
+                    "form": {
+                      "uid": "*",
+                      "handle": "contact",
+                      "name": "Contact us"
+                    },
+                    "submission": "*",
+                    "site": "*",
+                    "answers": {
+                      "firstName": "Ada",
+                      "lastName": "Lovelace",
+                      "email": "ada@example.com",
+                      "topic": "sales",
+                      "message": "Hello there.",
+                      "people": null,
+                      "interests": null,
+                      "agree": true
+                    }
+                  }
+                }
+              },
+              "response": {
+                "status": 404,
+                "body": {
+                  "code": 404,
+                  "message": "The requested webhook \"POST 0f8e4d2c-forms\" is not registered.",
+                  "hint": "The workflow must be active for a production URL to run successfully."
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "acme.app.n8n.cloud answered 404: The requested webhook \"POST 0f8e4d2c-forms\" is not registered."
+        }
+      ]
+    }
+  ]
+}

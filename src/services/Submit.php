@@ -355,6 +355,13 @@ final class Submit extends Component
             Craft::$app->getErrorHandler()->logException($e);
         }
 
+        // 7. Integrations: the same, so a slow or failing service never slows the visitor down.
+        try {
+            $plugin->getIntegrations()->queue($form, $document, $values, $site, $submission);
+        } catch (Throwable $e) {
+            Craft::$app->getErrorHandler()->logException($e);
+        }
+
         [$message, $redirect] = $this->next($document, $values, $site, $submission, $logic['redirect']);
 
         return new SubmitResult(true, $values, message: $message, redirect: $redirect, submission: $submission);

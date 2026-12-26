@@ -1,0 +1,105 @@
+{
+  "provider": "campaignmonitor",
+  "source": "https://www.campaignmonitor.com/api/v3-3/subscribers/#adding-a-subscriber",
+  "env": {
+    "QF_FX_CM": "test-campaignmonitor-key"
+  },
+  "settings": {
+    "apiKey": "$QF_FX_CM",
+    "list": "a58ee1d3039b8bec838e6d1482a8a965",
+    "consent": "Yes"
+  },
+  "mapping": [
+    {
+      "to": "EmailAddress",
+      "from": "{field:email}"
+    },
+    {
+      "to": "Name",
+      "from": "{field:firstName} {field:lastName}"
+    },
+    {
+      "to": "Topic",
+      "from": "{field:topic}"
+    }
+  ],
+  "cases": [
+    {
+      "name": "adds a subscriber with consent to track",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.createsend.com/api/v3.3/subscribers/a58ee1d3039b8bec838e6d1482a8a965.json",
+                "headers": {
+                  "Authorization": "Basic dGVzdC1jYW1wYWlnbm1vbml0b3Ita2V5Ong="
+                },
+                "json": {
+                  "EmailAddress": "ada@example.com",
+                  "Name": "Ada Lovelace",
+                  "CustomFields": [
+                    {
+                      "Key": "Topic",
+                      "Value": "Sales"
+                    }
+                  ],
+                  "Resubscribe": true,
+                  "RestartSubscriptionBasedAutoresponders": false,
+                  "ConsentToTrack": "Yes"
+                }
+              },
+              "response": {
+                "status": 201,
+                "body": "ada@example.com"
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Subscriber added"
+        }
+      ]
+    },
+    {
+      "name": "fails on a list that doesn’t exist",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.createsend.com/api/v3.3/subscribers/a58ee1d3039b8bec838e6d1482a8a965.json",
+                "headers": {
+                  "Authorization": "Basic dGVzdC1jYW1wYWlnbm1vbml0b3Ita2V5Ong="
+                },
+                "json": {
+                  "EmailAddress": "ada@example.com",
+                  "Name": "Ada Lovelace",
+                  "CustomFields": [
+                    {
+                      "Key": "Topic",
+                      "Value": "Sales"
+                    }
+                  ],
+                  "Resubscribe": true,
+                  "RestartSubscriptionBasedAutoresponders": false,
+                  "ConsentToTrack": "Yes"
+                }
+              },
+              "response": {
+                "status": 400,
+                "body": {
+                  "Code": 101,
+                  "Message": "Invalid ListID"
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "Campaign Monitor answered 400: Invalid ListID"
+        }
+      ]
+    }
+  ]
+}

@@ -19,6 +19,7 @@ final class Tasks
         match ($task) {
             'sendEmail' => Plugin::getInstance()->getEmails()->send((int)$args['id']),
             'exportStep' => Plugin::getInstance()->getExports()->step((int)$args['id']),
+            'deliver' => Plugin::getInstance()->getDeliveries()->send((int)$args['id']),
             default => throw new InvalidArgumentException("Unknown task: $task"),
         };
     }

@@ -140,7 +140,7 @@ it('opens the section on each of its screens, and sends people to the first they
         Craft::$app->getUser()->setIdentity($user);
         $item = wedevstudios\quickforms\Plugin::getInstance()->getCpNavItem();
         expect($item['url'])->toBe('quick-forms')
-            ->and(array_keys($item['subnav']))->toBe(['submissions', 'emails']);
+            ->and(array_keys($item['subnav']))->toBe(['submissions', 'emails', 'integrations']);
 
         $response = Web::cp($name, 'quick-forms');
         expect($response->getStatusCode())->toBe(302)

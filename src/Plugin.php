@@ -26,6 +26,7 @@ use wedevstudios\quickforms\helpers\Permissions;
 use wedevstudios\quickforms\models\Settings;
 use wedevstudios\quickforms\services\Alerts;
 use wedevstudios\quickforms\services\Builder;
+use wedevstudios\quickforms\services\Deliveries;
 use wedevstudios\quickforms\services\Documents;
 use wedevstudios\quickforms\services\Drafts;
 use wedevstudios\quickforms\services\EmailLayouts;
@@ -36,6 +37,7 @@ use wedevstudios\quickforms\services\FormFiles;
 use wedevstudios\quickforms\services\Forms;
 use wedevstudios\quickforms\services\Funnel;
 use wedevstudios\quickforms\services\Inbox;
+use wedevstudios\quickforms\services\Integrations;
 use wedevstudios\quickforms\services\Logic;
 use wedevstudios\quickforms\services\Notifications;
 use wedevstudios\quickforms\services\Pdfs;
@@ -93,6 +95,8 @@ class Plugin extends BasePlugin
                 'forms' => Forms::class,
                 'inbox' => Inbox::class,
                 'exports' => Exports::class,
+                'integrations' => Integrations::class,
+                'deliveries' => Deliveries::class,
                 'logic' => Logic::class,
                 'notifications' => Notifications::class,
                 'pdfs' => Pdfs::class,
@@ -145,7 +149,12 @@ class Plugin extends BasePlugin
         $emails = $this->getEmails()->sweep();
         $digest = $this->getAlerts()->digest();
 
+        $deliveries = $this->getDeliveries()->sweep();
+
         return $emails + $this->getExports()->sweep() + [
+            'deliveriesRequeued' => $deliveries['requeued'],
+            'deliveriesStuck' => $deliveries['stuck'],
+            'deliveriesDeleted' => $deliveries['deleted'],
             'exportsScheduled' => $this->getExports()->runScheduled(),
             'digest' => $digest !== null ? 1 : 0,
             'spam' => $this->getSpam()->deleteExpired(),
@@ -162,6 +171,16 @@ class Plugin extends BasePlugin
     public function getExports(): Exports
     {
         return $this->get('exports');
+    }
+
+    public function getIntegrations(): Integrations
+    {
+        return $this->get('integrations');
+    }
+
+    public function getDeliveries(): Deliveries
+    {
+        return $this->get('deliveries');
     }
 
     public function getBuilder(): Builder
@@ -348,6 +367,9 @@ class Plugin extends BasePlugin
         if (Permissions::can(Permissions::VIEW_SUBMISSIONS) && Permissions::can(Permissions::EXPORT_SUBMISSIONS)) {
             $items['exports'] = ['label' => Craft::t(self::HANDLE, 'Exports'), 'url' => 'quick-forms/exports'];
         }
+        if (Permissions::can(Permissions::EDIT_FORMS) || Permissions::can(Permissions::VIEW_SUBMISSIONS)) {
+            $items['integrations'] = ['label' => Craft::t(self::HANDLE, 'Integrations'), 'url' => 'quick-forms/integrations'];
+        }
         if (Permissions::can(Permissions::MANAGE_SETTINGS)) {
             $items['settings'] = ['label' => Craft::t(self::HANDLE, 'Settings'), 'url' => 'quick-forms/settings'];
         }
@@ -384,6 +406,10 @@ class Plugin extends BasePlugin
                 $event->rules['quick-forms/forms/<formId:\\d+>/settings/<section:[a-z]+>'] = 'quick-forms/forms/settings';
                 $event->rules['quick-forms/forms/<formId:\\d+>/versions'] = 'quick-forms/forms/versions';
                 $event->rules['quick-forms/forms/<formId:\\d+>/notifications'] = 'quick-forms/builder/notifications';
+                $event->rules['quick-forms/forms/<formId:\\d+>/integrations'] = 'quick-forms/builder/integrations';
+                $event->rules['quick-forms/integrations'] = 'quick-forms/integrations/index';
+                $event->rules['quick-forms/integrations/calls/<deliveryId:\\d+>'] = 'quick-forms/integrations/call';
+                $event->rules['quick-forms/integrations/constant-contact'] = 'quick-forms/integrations/constant-contact';
                 $event->rules['quick-forms/emails'] = 'quick-forms/emails/index';
                 $event->rules['quick-forms/exports'] = 'quick-forms/exports/index';
                 $event->rules['quick-forms/exports/new'] = 'quick-forms/exports/new';
@@ -466,6 +492,7 @@ class Plugin extends BasePlugin
             // A site whose scheduler doesn't run still gets lost emails sent, later, and old exports deleted.
             Plugin::getInstance()->getEmails()->sweep();
             Plugin::getInstance()->getExports()->sweep();
+            Plugin::getInstance()->getDeliveries()->sweep();
         });
     }
 }

@@ -97,6 +97,12 @@ final class Settings extends Model
     /** DKIM selectors to look for in the sender-domain check, besides the common ones. */
     public string $dkimSelectors = '';
 
+    /**
+     * Whether webhooks may call addresses on private networks, and plain HTTP: for a local n8n or a test receiver.
+     * Only in `config/quick-forms.php`, never on the settings screen.
+     */
+    public bool $allowPrivateWebhooks = false;
+
     /** The settings that are keys, which the settings screen shows as environment variable fields. */
     public const KEYS = [
         'turnstileSiteKey', 'turnstileSecretKey', 'recaptchaSiteKey', 'recaptchaSecretKey', 'hcaptchaSiteKey',

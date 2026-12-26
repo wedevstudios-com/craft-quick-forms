@@ -1,0 +1,313 @@
+{
+  "provider": "zoho",
+  "source": "https://www.zoho.com/crm/developer/docs/api/v8/upsert-records.html and https://www.zoho.com/crm/developer/docs/api/v8/refresh.html",
+  "env": {
+    "QF_FX_ZOHO_ID": "test-zoho-client-id",
+    "QF_FX_ZOHO_SECRET": "test-zoho-client-secret",
+    "QF_FX_ZOHO_REFRESH": "test-zoho-refresh-token"
+  },
+  "settings": {
+    "dataCentre": "eu",
+    "clientId": "$QF_FX_ZOHO_ID",
+    "clientSecret": "$QF_FX_ZOHO_SECRET",
+    "refreshToken": "$QF_FX_ZOHO_REFRESH",
+    "module": "Leads"
+  },
+  "mapping": [
+    {
+      "to": "Last_Name",
+      "from": "{field:lastName}"
+    },
+    {
+      "to": "First_Name",
+      "from": "{field:firstName}"
+    },
+    {
+      "to": "Email",
+      "from": "{field:email}"
+    },
+    {
+      "to": "Lead_Source",
+      "from": "Web Form"
+    },
+    {
+      "to": "Description",
+      "from": "{field:message}"
+    }
+  ],
+  "cases": [
+    {
+      "name": "creates a lead in the EU data centre",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://accounts.zoho.eu/oauth/v2/token",
+                "form": {
+                  "grant_type": "refresh_token",
+                  "refresh_token": "test-zoho-refresh-token",
+                  "client_id": "test-zoho-client-id",
+                  "client_secret": "test-zoho-client-secret"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "access_token": "test-zoho-access-token",
+                  "scope": "ZohoCRM.modules.ALL",
+                  "api_domain": "https://www.zohoapis.eu",
+                  "token_type": "Bearer",
+                  "expires_in": 3600
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://www.zohoapis.eu/crm/v8/Leads/upsert",
+                "headers": {
+                  "Authorization": "Zoho-oauthtoken test-zoho-access-token"
+                },
+                "json": {
+                  "data": [
+                    {
+                      "Last_Name": "Lovelace",
+                      "First_Name": "Ada",
+                      "Email": "ada@example.com",
+                      "Lead_Source": "Web Form",
+                      "Description": "Hello there."
+                    }
+                  ],
+                  "duplicate_check_fields": [
+                    "Email"
+                  ]
+                }
+              },
+              "response": {
+                "status": 201,
+                "body": {
+                  "data": [
+                    {
+                      "code": "SUCCESS",
+                      "duplicate_field": null,
+                      "action": "insert",
+                      "details": {
+                        "Modified_Time": "2026-12-26T10:00:00+00:00",
+                        "Modified_By": {
+                          "name": "Patricia Boyle",
+                          "id": "5725767000000411001"
+                        },
+                        "Created_Time": "2026-12-26T10:00:00+00:00",
+                        "id": "5725767000000524157",
+                        "Created_By": {
+                          "name": "Patricia Boyle",
+                          "id": "5725767000000411001"
+                        }
+                      },
+                      "message": "record added",
+                      "status": "success"
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Record created",
+          "progress": {
+            "id": "5725767000000524157"
+          }
+        }
+      ]
+    },
+    {
+      "name": "updates the lead with that email",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://accounts.zoho.eu/oauth/v2/token",
+                "form": {
+                  "grant_type": "refresh_token",
+                  "refresh_token": "test-zoho-refresh-token",
+                  "client_id": "test-zoho-client-id",
+                  "client_secret": "test-zoho-client-secret"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "access_token": "test-zoho-access-token",
+                  "scope": "ZohoCRM.modules.ALL",
+                  "api_domain": "https://www.zohoapis.eu",
+                  "token_type": "Bearer",
+                  "expires_in": 3600
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://www.zohoapis.eu/crm/v8/Leads/upsert",
+                "headers": {
+                  "Authorization": "Zoho-oauthtoken test-zoho-access-token"
+                },
+                "json": {
+                  "data": [
+                    {
+                      "Last_Name": "Lovelace",
+                      "First_Name": "Ada",
+                      "Email": "ada@example.com",
+                      "Lead_Source": "Web Form",
+                      "Description": "Hello there."
+                    }
+                  ],
+                  "duplicate_check_fields": [
+                    "Email"
+                  ]
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "data": [
+                    {
+                      "code": "SUCCESS",
+                      "duplicate_field": "Email",
+                      "action": "update",
+                      "details": {
+                        "Modified_Time": "2026-12-26T10:00:00+00:00",
+                        "Modified_By": {
+                          "name": "Patricia Boyle",
+                          "id": "5725767000000411001"
+                        },
+                        "Created_Time": "2026-12-26T10:00:00+00:00",
+                        "id": "5725767000000524157",
+                        "Created_By": {
+                          "name": "Patricia Boyle",
+                          "id": "5725767000000411001"
+                        }
+                      },
+                      "message": "record updated",
+                      "status": "success"
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Record updated",
+          "progress": {
+            "id": "5725767000000524157"
+          }
+        }
+      ]
+    },
+    {
+      "name": "fails on a refresh token Zoho no longer takes, though it answers 200",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://accounts.zoho.eu/oauth/v2/token",
+                "form": {
+                  "grant_type": "refresh_token",
+                  "refresh_token": "test-zoho-refresh-token",
+                  "client_id": "test-zoho-client-id",
+                  "client_secret": "test-zoho-client-secret"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "error": "invalid_code"
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "Zoho gave no access token: invalid_code"
+        }
+      ]
+    },
+    {
+      "name": "fails with the reason Zoho gives for the record",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://accounts.zoho.eu/oauth/v2/token",
+                "form": {
+                  "grant_type": "refresh_token",
+                  "refresh_token": "test-zoho-refresh-token",
+                  "client_id": "test-zoho-client-id",
+                  "client_secret": "test-zoho-client-secret"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "access_token": "test-zoho-access-token",
+                  "scope": "ZohoCRM.modules.ALL",
+                  "api_domain": "https://www.zohoapis.eu",
+                  "token_type": "Bearer",
+                  "expires_in": 3600
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://www.zohoapis.eu/crm/v8/Leads/upsert",
+                "headers": {
+                  "Authorization": "Zoho-oauthtoken test-zoho-access-token"
+                },
+                "json": {
+                  "data": [
+                    {
+                      "Last_Name": "Lovelace",
+                      "First_Name": "Ada",
+                      "Email": "ada@example.com",
+                      "Lead_Source": "Web Form",
+                      "Description": "Hello there."
+                    }
+                  ],
+                  "duplicate_check_fields": [
+                    "Email"
+                  ]
+                }
+              },
+              "response": {
+                "status": 400,
+                "body": {
+                  "data": [
+                    {
+                      "code": "MANDATORY_NOT_FOUND",
+                      "details": {
+                        "api_name": "Last_Name",
+                        "json_path": "$.data[0].Last_Name"
+                      },
+                      "message": "required field not found",
+                      "status": "error"
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "Zoho refused it: required field not found (Last_Name)"
+        }
+      ]
+    }
+  ]
+}

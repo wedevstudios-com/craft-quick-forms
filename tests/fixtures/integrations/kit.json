@@ -1,0 +1,135 @@
+{
+  "provider": "kit",
+  "source": "https://developers.kit.com/api-reference/subscribers/create-a-subscriber and /forms/add-subscriber-to-form",
+  "env": {
+    "QF_FX_KIT": "test-kit-key"
+  },
+  "settings": {
+    "apiKey": "$QF_FX_KIT",
+    "form": "1234567",
+    "tag": ""
+  },
+  "mapping": [
+    {
+      "to": "email_address",
+      "from": "{field:email}"
+    },
+    {
+      "to": "first_name",
+      "from": "{field:firstName}"
+    },
+    {
+      "to": "topic",
+      "from": "{field:topic}"
+    }
+  ],
+  "cases": [
+    {
+      "name": "creates a subscriber and adds them to the Kit form",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.kit.com/v4/subscribers",
+                "headers": {
+                  "X-Kit-Api-Key": "test-kit-key"
+                },
+                "json": {
+                  "email_address": "ada@example.com",
+                  "first_name": "Ada",
+                  "fields": {
+                    "topic": "Sales"
+                  }
+                }
+              },
+              "response": {
+                "status": 201,
+                "body": {
+                  "subscriber": {
+                    "id": 286,
+                    "first_name": "Ada",
+                    "email_address": "ada@example.com",
+                    "state": "active",
+                    "created_at": "2026-12-26T10:00:00Z",
+                    "fields": {
+                      "topic": "Sales"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.kit.com/v4/forms/1234567/subscribers/286",
+                "headers": {
+                  "X-Kit-Api-Key": "test-kit-key"
+                },
+                "json": {}
+              },
+              "response": {
+                "status": 201,
+                "body": {
+                  "subscriber": {
+                    "id": 286,
+                    "first_name": "Ada",
+                    "email_address": "ada@example.com",
+                    "state": "active",
+                    "created_at": "2026-12-26T10:00:00Z",
+                    "fields": {
+                      "topic": "Sales"
+                    },
+                    "added_at": "2026-12-26T10:00:00Z"
+                  }
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Subscriber created",
+          "progress": {
+            "subscriberId": 286,
+            "form": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "fails on a key Kit doesn’t take",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.kit.com/v4/subscribers",
+                "headers": {
+                  "X-Kit-Api-Key": "test-kit-key"
+                },
+                "json": {
+                  "email_address": "ada@example.com",
+                  "first_name": "Ada",
+                  "fields": {
+                    "topic": "Sales"
+                  }
+                }
+              },
+              "response": {
+                "status": 401,
+                "body": {
+                  "errors": [
+                    "The access token is invalid"
+                  ]
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "Kit answered 401: The access token is invalid"
+        }
+      ]
+    }
+  ]
+}

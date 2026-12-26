@@ -44,12 +44,13 @@ class FormFiles extends Component
 
     /**
      * Saves the form in a file: a new form, or the next version of the one with its UID. A form in the trash is
-     * restored. Nothing is saved when the file has a problem, or with `$dryRun`.
+     * restored. Nothing is saved when the file has a problem, or with `$dryRun`. Unless `$admin`, a file may not add,
+     * change or remove integrations that create entries or users (the console counts as an admin).
      *
      * @return array{result: string, form: ?Form}
      * @throws InvalidFormException
      */
-    public function import(string $json, bool $dryRun = false, ?int $authorId = null): array
+    public function import(string $json, bool $dryRun = false, ?int $authorId = null, bool $admin = true): array
     {
         $file = $this->read($json);
         $plugin = Plugin::getInstance();
@@ -62,6 +63,9 @@ class FormFiles extends Component
         }
         $translations = $this->translationsByScope($file['translations']);
         $document = $documents->normalize($file['form']);
+        if (!$admin && $documents->adminChanges($existing !== null ? $existing->document : ['pages' => []], $document) !== []) {
+            throw new InvalidFormException(['form.integrations' => Craft::t('quick-forms', 'Only admins can add, change or remove integrations that create entries or users.')]);
+        }
         foreach ($translations as $scope) {
             $errors = $plugin->getTranslations()->check($document, $scope['siteId'], $scope['language'], $scope['texts']);
             if ($errors !== []) {

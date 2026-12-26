@@ -82,6 +82,7 @@ abstract class IntegrationTestCase extends TestCase
         }
         self::forgetCachedData();
         self::resetPluginServices();
+        \wedevstudios\quickforms\services\Deliveries::$resolver = null;
         Craft::$app->getUser()->setIdentity(null);
         self::stayOffline();
         parent::tearDown();

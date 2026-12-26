@@ -1,0 +1,78 @@
+{# One call to a service: what happened on each try, and what it carried while it's kept. #}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+<div class="qf qf-screen qf-email">
+  <dl class="qf-email__meta">
+    <dt>{{ 'Status'|t('quick-forms') }}</dt>
+    <dd><span class="qf-state qf-state--{{ call.state }}">{{ callStates[call.state] ?? call.state }}</span>
+      {%- if call.dateDone %} · {{ call.dateDone|timestamp('short') }}{% endif %}
+      {%- if call.attempts > 1 %} · {{ '{count} tries'|t('quick-forms', {count: call.attempts}) }}{% endif %}</dd>
+    {% if call.state in ['queued', 'retrying'] and call.nextAttemptAt %}
+      <dt>{{ 'Next try'|t('quick-forms') }}</dt>
+      <dd>{{ call.nextAttemptAt|timestamp('short') }}</dd>
+    {% endif %}
+    {% if call.summary %}
+      <dt>{{ 'Result'|t('quick-forms') }}</dt>
+      <dd>{{ call.summary }}</dd>
+    {% endif %}
+    {% if call.error %}
+      <dt>{{ 'What went wrong'|t('quick-forms') }}</dt>
+      <dd class="qf-email__error">{{ call.error|nl2br }}</dd>
+    {% endif %}
+    {% if call.responseCode %}
+      <dt>{{ 'Answer code'|t('quick-forms') }}</dt>
+      <dd>{{ call.responseCode }}</dd>
+    {% endif %}
+    <dt>{{ 'Service'|t('quick-forms') }}</dt>
+    <dd>{{ provider ? provider.name : call.provider }}{% if provider and provider.apiVersion %} · {{ provider.apiVersion }}{% endif %}</dd>
+    <dt>{{ 'Sent to'|t('quick-forms') }}</dt>
+    <dd>{{ call.target }}</dd>
+    {% if form %}
+      <dt>{{ 'Form'|t('quick-forms') }}</dt>
+      {% if form.isTrashed() %}
+        <dd>{{ form.name }}{% if integration %} · {{ integration.name }}{% endif %} <span class="light">({{ 'in the trash'|t('quick-forms') }})</span></dd>
+      {% else %}
+        <dd><a href="{{ cpUrl('quick-forms/forms/' ~ form.id ~ '/integrations', {integration: call.integrationUid}) }}">{{ form.name }}{% if integration %} · {{ integration.name }}{% endif %}</a></dd>
+      {% endif %}
+    {% endif %}
+    {% if call.submissionId %}
+      <dt>{{ 'Submission'|t('quick-forms') }}</dt>
+      <dd><a href="{{ cpUrl('quick-forms/submissions/' ~ call.submissionId) }}">#{{ call.submissionId }}</a></dd>
+    {% endif %}
+    {% if call.resendOf %}
+      <dt>{{ 'Sent again from'|t('quick-forms') }}</dt>
+      <dd><a href="{{ cpUrl('quick-forms/integrations/calls/' ~ call.resendOf) }}">{{ 'Call {id}'|t('quick-forms', {id: call.resendOf}) }}</a></dd>
+    {% endif %}
+    {% if call.progress is not empty %}
+      <dt>{{ 'Done so far'|t('quick-forms') }}</dt>
+      <dd>{{ call.progress|map((value, key) => key ~ ': ' ~ (value is iterable ? value|join(', ') : value))|join(' · ') }}</dd>
+    {% endif %}
+  </dl>
+
+  {% if canResend %}
+    <div class="qf-actions">
+      {% if call.state == 'retrying' %}
+        <form method="post" accept-charset="UTF-8">
+          {{ actionInput('quick-forms/integrations/try-now') }}
+          {{ redirectInput('quick-forms/integrations/calls/' ~ call.id) }}
+          {{ csrfInput() }}
+          {{ hiddenInput('deliveryId', call.id) }}
+          <button type="submit" class="btn">{{ 'Try now'|t('quick-forms') }}</button>
+        </form>
+      {% elseif call.state in ['done', 'failed', 'stopped', 'skipped'] and call.payload is not null %}
+        <form method="post" accept-charset="UTF-8">
+          {{ actionInput('quick-forms/integrations/resend') }}
+          {{ csrfInput() }}
+          {{ hiddenInput('deliveryId', call.id) }}
+          <button type="submit" class="btn">{{ 'Send again'|t('quick-forms') }}</button>
+        </form>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <h2>{{ 'What it carried'|t('quick-forms') }}</h2>
+  {% if call.payload is not null %}
+    <pre class="qf-call__payload">{{ call.payload|json_encode(constant('JSON_PRETTY_PRINT') b-or constant('JSON_UNESCAPED_SLASHES') b-or constant('JSON_UNESCAPED_UNICODE')) }}</pre>
+  {% else %}
+    <p class="light">{{ 'The answers weren’t kept: this form keeps no answers, so they were forgotten once the call was done.'|t('quick-forms') }}</p>
+  {% endif %}
+</div>

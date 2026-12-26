@@ -1,0 +1,170 @@
+{# The integration status screen: how each form's integrations are doing, their recent calls, and each service with the API version the plugin speaks. #}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% set groups = {
+  automation: 'Webhooks and automation'|t('quick-forms'),
+  elements: 'This site'|t('quick-forms'),
+  crm: 'CRM'|t('quick-forms'),
+  email: 'Email marketing'|t('quick-forms'),
+  productivity: 'Sheets, databases and chat'|t('quick-forms'),
+} %}
+<div class="qf qf-screen qf-integrations">
+  {% if canForms %}
+    <section>
+      <h2 id="qf-int-used">{{ 'Forms’ integrations'|t('quick-forms') }}</h2>
+      {% if used is empty %}
+        <p class="qf-empty">{{ 'No form sends its answers anywhere yet. Add an integration on a form’s Integrations tab.'|t('quick-forms') }}</p>
+      {% else %}
+        <div class="qf-scroll" role="region" tabindex="0" aria-label="{{ 'Forms’ integrations'|t('quick-forms') }}">
+        <table class="data fullwidth">
+          <caption class="visually-hidden">{{ 'Forms’ integrations'|t('quick-forms') }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'Integration'|t('quick-forms') }}</th>
+              <th scope="col">{{ 'Form'|t('quick-forms') }}</th>
+              <th scope="col">{{ 'Service'|t('quick-forms') }}</th>
+              <th scope="col">{{ 'Status'|t('quick-forms') }}</th>
+              <th scope="col">{{ 'Last good call'|t('quick-forms') }}</th>
+              <th scope="col">{{ 'Last error'|t('quick-forms') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in used %}
+              <tr>
+                <th scope="row"><a href="{{ cpUrl('quick-forms/forms/' ~ item.form.id ~ '/integrations', {integration: item.integration.uid}) }}">{{ item.integration.name ?: item.provider.name ?? item.integration.type }}</a></th>
+                <td>{{ item.form.name }}</td>
+                <td>{{ item.provider ? item.provider.name : 'A service this version doesn’t know'|t('quick-forms') }}</td>
+                <td>
+                  <span class="qf-state qf-state--{{ item.health }}">{{ healths[item.health] }}</span>
+                  {% if item.health == 'stopped' and canRestart %}
+                    <form method="post" accept-charset="UTF-8" class="qf-inline-form">
+                      {{ actionInput('quick-forms/integrations/restart') }}
+                      {{ csrfInput() }}
+                      {{ hiddenInput('formId', item.form.id) }}
+                      {{ hiddenInput('integration', item.integration.uid) }}
+                      <button type="submit" class="btn small">{{ 'Turn on again'|t('quick-forms') }}</button>
+                    </form>
+                  {% endif %}
+                </td>
+                <td>{{ item.state.lastOkAt ?? false ? (item.state.lastOkAt)|timestamp('short') : '—' }}</td>
+                <td>
+                  {% if item.state.lastErrorAt ?? false %}
+                    {{ (item.state.lastErrorAt)|timestamp('short') }}
+                    {% if item.state.lastError %}<div class="light">{{ item.state.lastError }}</div>{% endif %}
+                  {% else %}—{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        </div>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  {% if canCalls %}
+    <section>
+      <h2 id="qf-int-calls">{{ 'Calls'|t('quick-forms') }}</h2>
+      <form method="get" class="qf-filters" action="{{ cpUrl('quick-forms/integrations') }}">
+        <div class="qf-filter">
+          <label for="qf-call-form">{{ 'Form'|t('quick-forms') }}</label>
+          <div class="select">
+            <select id="qf-call-form" name="formId">
+              <option value="">{{ 'All forms'|t('quick-forms') }}</option>
+              {% for id, name in forms|filter((name, id) => id != 0) %}
+                <option value="{{ id }}"{% if id == formId %} selected{% endif %}>{{ name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="qf-filter">
+          <label for="qf-call-state">{{ 'Status'|t('quick-forms') }}</label>
+          <div class="select">
+            <select id="qf-call-state" name="state">
+              <option value="">{{ 'Any status'|t('quick-forms') }}</option>
+              {% for value, label in callStates %}
+                <option value="{{ value }}"{% if value == state %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="btn">{{ 'Show'|t('quick-forms') }}</button>
+      </form>
+      {% if calls is empty %}
+        <p class="qf-empty">{{ (state or formId ? 'No calls match.' : 'No calls yet. They show here once a form with an integration is sent.')|t('quick-forms') }}</p>
+      {% else %}
+        <div class="qf-scroll" role="region" tabindex="0" aria-label="{{ 'Calls'|t('quick-forms') }}">
+        <table class="data fullwidth">
+          <caption class="visually-hidden">{{ 'Calls'|t('quick-forms') }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'When'|t('quick-forms') }}</th>
+              <th scope="col">{{ 'Call'|t('quick-forms') }}</th>
+              <th scope="col">{{ 'Form'|t('quick-forms') }}</th>
+              <th scope="col">{{ 'Submission'|t('quick-forms') }}</th>
+              <th scope="col">{{ 'Result'|t('quick-forms') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for call in calls %}
+              {% set provider = providers[call.provider] ?? null %}
+              <tr>
+                <td>{{ (call.dateCreated)|timestamp('short') }}</td>
+                <th scope="row"><a href="{{ cpUrl('quick-forms/integrations/calls/' ~ call.id) }}">{{ provider ? provider.name : call.provider }} · #{{ call.id }}</a></th>
+                <td>{{ forms[call.formId ?? 0] ?? forms[0] }}</td>
+                <td>{% if call.submissionId %}<a href="{{ cpUrl('quick-forms/submissions/' ~ call.submissionId) }}">#{{ call.submissionId }}</a>{% else %}—{% endif %}</td>
+                <td>
+                  <span class="qf-state qf-state--{{ call.state }}">{{ callStates[call.state] ?? call.state }}</span>
+                  {% if call.summary ?? call.error %}<div class="light">{{ (call.summary ?? call.error)|truncate(140) }}</div>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        </div>
+        {% if pages > 1 %}
+          <nav class="qf-pager" aria-label="{{ 'Pages of calls'|t('quick-forms') }}">
+            {% set query = {formId: formId, state: state}|filter(v => v) %}
+            {% if page > 1 %}<a class="btn" href="{{ cpUrl('quick-forms/integrations', query|merge({page: page - 1})) }}">{{ 'Newer'|t('quick-forms') }}</a>{% endif %}
+            <span>{{ 'Page {page} of {pages}'|t('quick-forms', {page: page, pages: pages}) }}</span>
+            {% if page < pages %}<a class="btn" href="{{ cpUrl('quick-forms/integrations', query|merge({page: page + 1})) }}">{{ 'Older'|t('quick-forms') }}</a>{% endif %}
+          </nav>
+        {% endif %}
+      {% endif %}
+    </section>
+  {% endif %}
+
+  <section>
+    <h2 id="qf-int-services">{{ 'Services'|t('quick-forms') }}</h2>
+    <p class="light">{{ 'Each service is called at the API version below. The plugin only calls these services’ own addresses; webhooks go where you point them, but never to a private network address.'|t('quick-forms') }}</p>
+    <div class="qf-scroll" role="region" tabindex="0" aria-label="{{ 'Services'|t('quick-forms') }}">
+    <table class="data fullwidth">
+      <caption class="visually-hidden">{{ 'Services'|t('quick-forms') }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ 'Service'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Kind'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'API version'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Last good call'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Where the data is kept'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Their documentation'|t('quick-forms') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for provider in providers %}
+          <tr>
+            <th scope="row">{{ provider.name }}</th>
+            <td>{{ groups[provider.group] ?? provider.group }}</td>
+            <td>{{ provider.apiVersion ?: '—' }}</td>
+            <td>{{ lastOk[provider.handle] is defined ? lastOk[provider.handle]|timestamp('short') : '—' }}</td>
+            <td>{{ provider.region ?: '—' }}</td>
+            <td>{% if provider.docsUrl %}<a href="{{ provider.docsUrl }}" target="_blank" rel="noopener noreferrer">{{ 'Docs'|t('quick-forms') }}<span class="visually-hidden"> ({{ provider.name }}, {{ 'opens in a new tab'|t('quick-forms') }})</span></a>{% else %}—{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if isAdmin %}
+      <p><a class="btn" href="{{ cpUrl('quick-forms/integrations/constant-contact') }}">{{ 'Connect Constant Contact'|t('quick-forms') }}</a></p>
+    {% endif %}
+  </section>
+</div>

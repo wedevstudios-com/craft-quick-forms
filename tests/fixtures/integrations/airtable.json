@@ -1,0 +1,120 @@
+{
+  "provider": "airtable",
+  "source": "https://airtable.com/developers/web/api/create-records and /errors",
+  "env": {
+    "QF_FX_AIRTABLE": "test-airtable-token"
+  },
+  "settings": {
+    "token": "$QF_FX_AIRTABLE",
+    "base": "appAbCdEfGhIjKlMn",
+    "table": "Enquiries"
+  },
+  "mapping": [
+    {
+      "to": "Name",
+      "from": "{field:firstName} {field:lastName}"
+    },
+    {
+      "to": "Email",
+      "from": "{field:email}"
+    },
+    {
+      "to": "Topic",
+      "from": "{field:topic}"
+    }
+  ],
+  "cases": [
+    {
+      "name": "creates a record",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.airtable.com/v0/appAbCdEfGhIjKlMn/Enquiries",
+                "headers": {
+                  "Authorization": "Bearer test-airtable-token"
+                },
+                "json": {
+                  "records": [
+                    {
+                      "fields": {
+                        "Name": "Ada Lovelace",
+                        "Email": "ada@example.com",
+                        "Topic": "Sales"
+                      }
+                    }
+                  ],
+                  "typecast": true
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "records": [
+                    {
+                      "createdTime": "2026-12-26T10:00:00.000Z",
+                      "fields": {
+                        "Name": "Ada Lovelace",
+                        "Email": "ada@example.com",
+                        "Topic": "Sales"
+                      },
+                      "id": "rec560UJdUtocSouk"
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Record created",
+          "progress": {
+            "id": "rec560UJdUtocSouk"
+          }
+        }
+      ]
+    },
+    {
+      "name": "fails on a field the table doesn’t have",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.airtable.com/v0/appAbCdEfGhIjKlMn/Enquiries",
+                "headers": {
+                  "Authorization": "Bearer test-airtable-token"
+                },
+                "json": {
+                  "records": [
+                    {
+                      "fields": {
+                        "Name": "Ada Lovelace",
+                        "Email": "ada@example.com",
+                        "Topic": "Sales"
+                      }
+                    }
+                  ],
+                  "typecast": true
+                }
+              },
+              "response": {
+                "status": 422,
+                "body": {
+                  "error": {
+                    "type": "UNKNOWN_FIELD_NAME",
+                    "message": "Unknown field name: \"Topic\""
+                  }
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "Airtable answered 422: Unknown field name: \"Topic\""
+        }
+      ]
+    }
+  ]
+}

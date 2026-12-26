@@ -42,6 +42,7 @@ Notes for working on the plugin. Not shipped (see `.gitattributes`).
 | The virus scan against a real ClamAV daemon (skipped without the variable) | `QF_TEST_CLAMD=tcp://127.0.0.1:3310 vendor/bin/pest --filter=ClamAV` |
 | A form's notifications in a browser: the insert menus, formatting, the sender check, the preview, saving and a mistake, with axe; sends no email | `QF_DEV_PASSWORD=… node tests/browser/notifications-check.mjs http://localhost:8080 qf-admin` |
 | The inbox in a browser: the slide-out by Enter and double-click, a note, a status, the focus on closing, the submission and edit pages, an export downloaded, with axe | `QF_DEV_PASSWORD=… node tests/browser/inbox-check.mjs http://localhost:8080 qf-admin` |
+| A form's integrations in a browser: HubSpot added and mapped, the "where the data goes" line, saving and a mistake, a real call (which fails before any request), the status and Constant Contact screens, with axe | `QF_DEV_PASSWORD=… node tests/browser/integrations-check.mjs http://localhost:8080 qf-admin` |
 | The index and exports with 100,000 submissions, against their budgets (skipped without the variable) | `QF_BENCH=1 vendor/bin/pest tests/Bench`, and the same with `php tests/pest-craft6` |
 | Real delivery over SMTP into Mailpit, through each way a site sends (skipped without the variable) | `QF_MAILPIT=127.0.0.1:1126:8126 vendor/bin/pest --filter=MailDelivery`, and the same with `php tests/pest-craft6` |
 
@@ -509,6 +510,72 @@ Tested in `tests/Integration/MailDeliveryTest.php`, against a Mailpit container
   back on the same submission's link.
 - **The queue.** Exports and emails are queue jobs. Craft 6's development site has no worker: run
   `php artisan queue:work --stop-when-empty` (or `queue:listen`) to see an export finish.
+
+## Integrations and webhooks (phase 9)
+
+- **Where they live.** A form's integrations are a list in its document (`integrations`: `uid`, `name`, `enabled`,
+  `type`, `settings`, `mapping` of `{to, from}`, `when`), checked by `services\Integrations::check()` with the rest
+  of the document. Any change to them is an advanced change (`Documents::advancedChanges()`), and adding, changing
+  or removing an entry or user integration needs an admin (`Documents::adminChanges()`, refused by the builder's
+  save, version restore and import alike).
+- **Providers.** One class per service in `integrations\providers`, extending `integrations\Provider`: its handle,
+  name, group, region, pinned API version, documentation link, fixed host, settings, the fields it fills (`targets`,
+  with `customTargets` for services whose own fields can be named), and `send(Call)`, which returns an `Outcome`
+  (`ok`, `retry`, `fail` or `stop`). A provider only calls URLs it builds from its own fixed host; `Call::request()`
+  sends every request through `Deliveries::guard()`. `Provider::tokenData()` reads an OAuth token answer and throws
+  `Answered` with the right outcome when there's no token.
+- **Secrets.** A secret setting must be an environment variable reference (`$HUBSPOT_TOKEN`); the form, its
+  export, its versions and project config only ever hold the name. `Integrations::resolveSettings()` reads them when
+  sending, and a missing one fails the call (and marks the integration as failing) without a request. Access tokens
+  a service gives (Salesforce, Zoho, Dynamics, Constant Contact, Google) are cached encrypted
+  (`Compat::encrypt()`) under a key made from the settings, and `Call::redact()` takes every secret and token out of
+  each summary, error and log line.
+- **Deliveries.** Submitting (`Submit`, step 7) and marking a post as not spam (`Spam::promote()`) call
+  `Integrations::queue()`, which applies the mapping and the conditions and writes one row per integration to
+  `quickforms_deliveries`, then a `Tasks` `deliver` job with the row's ID. Nothing of the call runs in the visitor's
+  request, and a broken integration can't fail a submission (both calls are in `try`). `Deliveries::send()` claims the
+  row, reads the integration's settings as they are now, and records the outcome: `done`, `retrying` (after 1, 5 and
+  15 minutes, then 1, 3, 6 and 12 hours and two days: about three days, `MAX_ATTEMPTS` 10), `failed`, `stopped` or
+  `skipped`. `progress` keeps what a provider already did (a contact's ID), so a retry carries on instead of starting
+  again. Forms that keep no answers have the payload forgotten once a row is final. The scheduler's sweep queues
+  lost jobs again, fails rows stuck while sending, and deletes final rows after 30 days.
+- **Standard Webhooks.** The webhook provider (and its Zapier, Make and n8n presets) posts JSON with `webhook-id`,
+  `webhook-timestamp` and, with a `whsec_` secret, `webhook-signature` as the
+  [specification](https://www.standardwebhooks.com/) says (tested against its example vector). A `410 Gone` stops
+  the integration (`quickforms_integrationstate.stoppedAt`) until someone turns it on again on the status screen.
+- **Private addresses.** `Deliveries::guard()` resolves the host and refuses it if any of its addresses is private,
+  reserved, loopback, link-local, shared or for documentation, in IPv4 and IPv6 (and IPv4 written as IPv6), then
+  pins the connection to the address it checked (`CURLOPT_RESOLVE`), so DNS can't change between the check and the
+  request. Redirects aren't followed. `allowPrivateWebhooks` (config only) lets webhooks, and only webhooks, call a
+  private network, for sites whose automation runs inside it.
+- **Entries and users.** `CreateEntry` saves an entry (disabled unless the integration enables them) in a chosen
+  section and entry type, with the title, slug and custom fields mapped. `RegisterUser` creates a pending, non-admin
+  user in the chosen groups and sends Craft's activation email; it skips an address that already has an account.
+  On Craft 6 the adapter's `sendActivationEmail()` sends the email verification instead, so
+  `compat\craft6\Users` calls `Users::sendActivationEmail()`, which queues Laravel's `ActivationNotification`.
+- **Recorded responses.** No account was connected while building this. `tests/fixtures/integrations/*.json` hold,
+  per provider, the settings and mapping, and cases of attempts with the exact requests the plugin must send and the
+  responses each service documents (from its API reference's examples), including refusals, rate limits, expired
+  tokens and per-record errors. `ProvidersTest` replays them with Guzzle's mock handler: a request that differs in
+  method, URL, a header or the body fails the test. `*` in a fixture matches any value (a timestamp, a signature).
+  The Google Sheets case makes its own service account key and checks the JWT it signs. A fixture exists for every
+  provider that calls a service.
+- **Screens.** The builder's Integrations tab (`builder/src/components/Integrations.jsx`, config from
+  `Builder::integrationsConfig()`) lists the form's integrations with how each is doing, adds one from a dialog of
+  services, edits its connection, mapping and conditions, and asks the server
+  (`builder/integration-summary`) for the "where the data goes" line of the unsaved form. The status screen
+  (`IntegrationsController`, `quick-forms/integrations`) shows each service's API version and last good call to
+  everyone who may edit forms or see submissions, each form's integrations to form editors, and the calls (with
+  their answers) only to people who may see submissions, filtered by what they may view. A call's page has
+  "Try now" (a row waiting to retry) and "Send again", for people who may edit submissions.
+- **Constant Contact.** It only gives refresh tokens through a browser sign-in, so `quick-forms/integrations/
+  constant-contact` (admins only) runs the PKCE flow with the site's own Constant Contact app (its API key in an
+  environment variable; no client secret) and shows the refresh token once, with `no-store`, for the site's
+  environment. Nothing is saved. The redirect address to register is shown on that screen.
+- **Checks.** `tests/browser/integrations-check.mjs <site> <admin>` adds HubSpot to a copy of the contact form,
+  maps it, saves, makes a real submission whose call fails before any request (its variable isn't set), and opens
+  the call, the status screen and the Constant Contact screen, with axe on each (`SCREENSHOTS=<folder>` keeps a
+  picture of each).
 
 ## Repository
 

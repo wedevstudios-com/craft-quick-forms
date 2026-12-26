@@ -1,0 +1,280 @@
+{
+  "provider": "klaviyo",
+  "source": "https://developers.klaviyo.com/en/reference/create_or_update_profile, /add_profiles_to_list and /bulk_subscribe_profiles",
+  "env": {
+    "QF_FX_KLAVIYO": "test-klaviyo-key"
+  },
+  "settings": {
+    "apiKey": "$QF_FX_KLAVIYO",
+    "list": "XyZ123",
+    "subscribe": false
+  },
+  "mapping": [
+    {
+      "to": "email",
+      "from": "{field:email}"
+    },
+    {
+      "to": "first_name",
+      "from": "{field:firstName}"
+    },
+    {
+      "to": "last_name",
+      "from": "{field:lastName}"
+    },
+    {
+      "to": "Topic",
+      "from": "{field:topic}"
+    }
+  ],
+  "cases": [
+    {
+      "name": "creates a profile and adds it to the list",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://a.klaviyo.com/api/profile-import",
+                "headers": {
+                  "Authorization": "Klaviyo-API-Key test-klaviyo-key",
+                  "revision": "2025-10-15",
+                  "Content-Type": "application/vnd.api+json",
+                  "Accept": "application/vnd.api+json"
+                },
+                "json": {
+                  "data": {
+                    "type": "profile",
+                    "attributes": {
+                      "email": "ada@example.com",
+                      "first_name": "Ada",
+                      "last_name": "Lovelace",
+                      "properties": {
+                        "Topic": "Sales"
+                      }
+                    }
+                  }
+                }
+              },
+              "response": {
+                "status": 201,
+                "body": {
+                  "data": {
+                    "type": "profile",
+                    "id": "01GDDKASAP8TKDDA2GRZDSVP4H",
+                    "attributes": {
+                      "email": "ada@example.com",
+                      "first_name": "Ada",
+                      "last_name": "Lovelace",
+                      "properties": {
+                        "Topic": "Sales"
+                      },
+                      "created": "2026-12-26T10:00:00+00:00",
+                      "updated": "2026-12-26T10:00:00+00:00"
+                    },
+                    "links": {
+                      "self": "https://a.klaviyo.com/api/profiles/01GDDKASAP8TKDDA2GRZDSVP4H/"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://a.klaviyo.com/api/lists/XyZ123/relationships/profiles",
+                "headers": {
+                  "Authorization": "Klaviyo-API-Key test-klaviyo-key",
+                  "revision": "2025-10-15",
+                  "Content-Type": "application/vnd.api+json",
+                  "Accept": "application/vnd.api+json"
+                },
+                "json": {
+                  "data": [
+                    {
+                      "type": "profile",
+                      "id": "01GDDKASAP8TKDDA2GRZDSVP4H"
+                    }
+                  ]
+                }
+              },
+              "response": {
+                "status": 204
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Profile created, and added to the list",
+          "progress": {
+            "profileId": "01GDDKASAP8TKDDA2GRZDSVP4H"
+          }
+        }
+      ]
+    },
+    {
+      "name": "subscribes them to email marketing when the form asks for consent",
+      "settings": {
+        "subscribe": true
+      },
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://a.klaviyo.com/api/profile-import",
+                "headers": {
+                  "Authorization": "Klaviyo-API-Key test-klaviyo-key",
+                  "revision": "2025-10-15",
+                  "Content-Type": "application/vnd.api+json",
+                  "Accept": "application/vnd.api+json"
+                },
+                "json": {
+                  "data": {
+                    "type": "profile",
+                    "attributes": {
+                      "email": "ada@example.com",
+                      "first_name": "Ada",
+                      "last_name": "Lovelace",
+                      "properties": {
+                        "Topic": "Sales"
+                      }
+                    }
+                  }
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "data": {
+                    "type": "profile",
+                    "id": "01GDDKASAP8TKDDA2GRZDSVP4H",
+                    "attributes": {
+                      "email": "ada@example.com",
+                      "first_name": "Ada",
+                      "last_name": "Lovelace",
+                      "properties": {
+                        "Topic": "Sales"
+                      },
+                      "created": "2026-12-26T10:00:00+00:00",
+                      "updated": "2026-12-26T10:00:00+00:00"
+                    },
+                    "links": {
+                      "self": "https://a.klaviyo.com/api/profiles/01GDDKASAP8TKDDA2GRZDSVP4H/"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://a.klaviyo.com/api/profile-subscription-bulk-create-jobs",
+                "headers": {
+                  "Authorization": "Klaviyo-API-Key test-klaviyo-key",
+                  "revision": "2025-10-15",
+                  "Content-Type": "application/vnd.api+json",
+                  "Accept": "application/vnd.api+json"
+                },
+                "json": {
+                  "data": {
+                    "type": "profile-subscription-bulk-create-job",
+                    "attributes": {
+                      "profiles": {
+                        "data": [
+                          {
+                            "type": "profile",
+                            "attributes": {
+                              "email": "ada@example.com",
+                              "subscriptions": {
+                                "email": {
+                                  "marketing": {
+                                    "consent": "SUBSCRIBED"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "relationships": {
+                      "list": {
+                        "data": {
+                          "type": "list",
+                          "id": "XyZ123"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "response": {
+                "status": 202
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Profile updated, and subscribed to the list",
+          "progress": {
+            "profileId": "01GDDKASAP8TKDDA2GRZDSVP4H"
+          }
+        }
+      ]
+    },
+    {
+      "name": "fails on an invalid email",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://a.klaviyo.com/api/profile-import",
+                "headers": {
+                  "Authorization": "Klaviyo-API-Key test-klaviyo-key",
+                  "revision": "2025-10-15",
+                  "Content-Type": "application/vnd.api+json",
+                  "Accept": "application/vnd.api+json"
+                },
+                "json": {
+                  "data": {
+                    "type": "profile",
+                    "attributes": {
+                      "email": "ada@example.com",
+                      "first_name": "Ada",
+                      "last_name": "Lovelace",
+                      "properties": {
+                        "Topic": "Sales"
+                      }
+                    }
+                  }
+                }
+              },
+              "response": {
+                "status": 400,
+                "body": {
+                  "errors": [
+                    {
+                      "id": "9c1f8f4e-0b1c-4d5e-8f9a-0b1c2d3e4f5a",
+                      "status": 400,
+                      "code": "invalid",
+                      "title": "Invalid input.",
+                      "detail": "Invalid email address",
+                      "source": {
+                        "pointer": "/data/attributes/email"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "Klaviyo answered 400: Invalid email address"
+        }
+      ]
+    }
+  ]
+}

@@ -179,7 +179,7 @@ class Documents extends Component
             ], array_values($document['pages'] ?? [])),
             'rules' => Plugin::getInstance()->getLogic()->normalizeRules(is_array($document['rules'] ?? null) ? $document['rules'] : []),
             'notifications' => Plugin::getInstance()->getNotifications()->normalize(is_array($document['notifications'] ?? null) ? $document['notifications'] : []),
-            'integrations' => $document['integrations'] ?? [],
+            'integrations' => Plugin::getInstance()->getIntegrations()->normalize(is_array($document['integrations'] ?? null) ? $document['integrations'] : []),
         ];
     }
 
@@ -250,6 +250,7 @@ class Documents extends Component
         }
         $errors += Plugin::getInstance()->getLogic()->check($normalized, is_array($document['rules'] ?? null) ? $document['rules'] : []);
         $errors += Plugin::getInstance()->getNotifications()->check($normalized, $document['notifications'] ?? null);
+        $errors += Plugin::getInstance()->getIntegrations()->check($normalized, $document['integrations'] ?? null);
         $unknown = Plugin::getInstance()->getPlaceholders()->unknown($settings['redirectUrl'] . ' ' . $settings['successMessage'], $normalized);
         if ($unknown !== []) {
             $errors['settings.successMessage'] ??= Craft::t('quick-forms', 'These placeholders don’t exist: {names}', ['names' => implode(', ', $unknown)]);
@@ -270,7 +271,7 @@ class Documents extends Component
      * @param array<string, mixed> $old
      * @param array<string, mixed> $new
      * @return string[] What changed: `handle`, `settings.<name>`, `rules.<uid>` (redirect and status rules),
-     *     `notifications.<uid>` (who gets them), `fields.<uid>` or `fields.<uid>.handle`
+     *     `notifications.<uid>` (who gets them), `integrations.<uid>`, `fields.<uid>` or `fields.<uid>.handle`
      */
     public function advancedChanges(array $old, array $new): array
     {
@@ -296,6 +297,9 @@ class Documents extends Component
         foreach (Plugin::getInstance()->getNotifications()->advancedChanges($old['notifications'], $new['notifications']) as $uid) {
             $changes[] = "notifications.$uid";
         }
+        foreach (Plugin::getInstance()->getIntegrations()->changes($old['integrations'], $new['integrations']) as $uid) {
+            $changes[] = "integrations.$uid";
+        }
         $before = $this->fieldsOf($old);
         $after = $this->fieldsOf($new);
         foreach ($before + $after as $uid => $field) {
@@ -310,6 +314,22 @@ class Documents extends Component
         }
 
         return $changes;
+    }
+
+    /**
+     * What a change from one document to another does that only admins may do: add, change or remove an
+     * integration that creates entries or users.
+     *
+     * @param array<string, mixed> $old
+     * @param array<string, mixed> $new
+     * @return string[] `integrations.<uid>`
+     */
+    public function adminChanges(array $old, array $new): array
+    {
+        $old = $this->normalize($old);
+        $new = $this->normalize($new);
+
+        return array_map(static fn(string $uid): string => "integrations.$uid", Plugin::getInstance()->getIntegrations()->adminChanges($old['integrations'], $new['integrations']));
     }
 
     /**
@@ -481,10 +501,8 @@ class Documents extends Component
         if (isset($document['notifications']) && (!is_array($document['notifications']) || ($document['notifications'] !== [] && !array_is_list($document['notifications'])))) {
             $errors['notifications'] = Craft::t('quick-forms', 'This must be a list.');
         }
-        foreach (['integrations'] as $later) {
-            if (isset($document[$later]) && $document[$later] !== []) {
-                $errors[$later] = Craft::t('quick-forms', 'This version of Quick Forms doesn’t have {name} yet.', ['name' => $later]);
-            }
+        if (isset($document['integrations']) && (!is_array($document['integrations']) || ($document['integrations'] !== [] && !array_is_list($document['integrations'])))) {
+            $errors['integrations'] = Craft::t('quick-forms', 'This must be a list.');
         }
 
         $pages = $document['pages'] ?? null;

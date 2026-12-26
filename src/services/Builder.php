@@ -14,6 +14,7 @@ use wedevstudios\quickforms\fields\FieldType;
 use wedevstudios\quickforms\fields\TextLike;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\helpers\Permissions;
+use wedevstudios\quickforms\integrations\Provider;
 use wedevstudios\quickforms\logic\Resolver;
 use wedevstudios\quickforms\models\Form;
 use wedevstudios\quickforms\Plugin;
@@ -86,12 +87,7 @@ class Builder extends Component
         $plugin = Plugin::getInstance();
         $user = Craft::$app->getUser()->getIdentity();
         $settings = $plugin->getSettings();
-        $placeholders = [];
-        foreach (Placeholders::definitions() as $name => $definition) {
-            if ($name !== 'field:handle') {
-                $placeholders[] = ['token' => '{' . $name . '}', 'label' => $definition['label']];
-            }
-        }
+        $placeholders = $this->placeholderList();
         $recent = [];
         if (Permissions::can(Permissions::VIEW_SUBMISSIONS)) {
             foreach ($plugin->getEmails()->find(['formId' => $form->id], 8) as $email) {
@@ -128,6 +124,142 @@ class Builder extends Component
             'recentEmails' => $recent,
             'logUrl' => Permissions::can(Permissions::VIEW_SUBMISSIONS) ? UrlHelper::cpUrl('quick-forms/emails', ['formId' => $form->id]) : null,
         ] + $this->config($form, $postUrl);
+    }
+
+    /**
+     * What a form's Integrations screen needs: every kind of integration with its settings and fields, how each
+     * of the form's integrations is doing, and its recent calls for users who may see answers.
+     *
+     * @return array<string, mixed>
+     */
+    public function integrationsConfig(Form $form, string $postUrl): array
+    {
+        $plugin = Plugin::getInstance();
+        $integrations = $plugin->getIntegrations();
+        $user = Craft::$app->getUser()->getIdentity();
+        $admin = $user instanceof User && $user->admin;
+        $formatter = Craft::$app->getFormatter();
+        $providers = [];
+        foreach ($integrations->providers() as $provider) {
+            $providers[] = [
+                'handle' => $provider->handle(),
+                'name' => $provider->name(),
+                'group' => $provider->group(),
+                'region' => $provider->region(),
+                'apiVersion' => $provider->apiVersion(),
+                'docsUrl' => $provider->docsUrl(),
+                'settings' => $provider->settings(),
+                'targets' => $provider->targets(),
+                'customTargets' => $provider->customTargets(),
+                'sendsEverything' => $provider->sendsEverything(),
+                'sendsMessage' => $provider->sendsMessage(),
+                'adminOnly' => $provider->adminOnly(),
+                'blank' => $integrations->blank($provider),
+            ];
+        }
+        $states = [];
+        foreach ($form->document['integrations'] ?? [] as $integration) {
+            $state = $integrations->states([$form->id])[$form->id][$integration['uid']] ?? null;
+            $states[$integration['uid']] = [
+                'health' => $integrations::health($state, (bool)$integration['enabled']),
+                'lastOk' => isset($state['lastOkAt']) ? $formatter->asDatetime($state['lastOkAt'], 'short') : null,
+                'lastErrorAt' => isset($state['lastErrorAt']) ? $formatter->asDatetime($state['lastErrorAt'], 'short') : null,
+                'lastError' => $state['lastError'] ?? null,
+            ];
+        }
+        $canSeeCalls = Permissions::can(Permissions::VIEW_SUBMISSIONS);
+
+        return [
+            'view' => 'integrations',
+            'providers' => $providers,
+            'providerGroups' => [
+                Provider::AUTOMATION => Craft::t('quick-forms', 'Webhooks and automation'),
+                Provider::ELEMENTS => Craft::t('quick-forms', 'This site'),
+                Provider::CRM => Craft::t('quick-forms', 'CRM'),
+                Provider::EMAIL => Craft::t('quick-forms', 'Email marketing'),
+                Provider::PRODUCTIVITY => Craft::t('quick-forms', 'Sheets, databases and chat'),
+            ],
+            'admin' => $admin,
+            'sources' => $admin ? $this->integrationSources() : [],
+            'states' => $states,
+            'placeholders' => $this->placeholderList(),
+            'integrationLimits' => ['integrations' => Integrations::MAX_INTEGRATIONS, 'mapping' => Integrations::MAX_MAPPING, 'template' => Integrations::MAX_TEMPLATE],
+            'canSeeCalls' => $canSeeCalls,
+            'canResend' => $canSeeCalls && Permissions::can(Permissions::EDIT_SUBMISSIONS),
+            'recentCalls' => $canSeeCalls ? array_map($this->callForScreen(...), $plugin->getDeliveries()->find(['formId' => $form->id], 10)) : [],
+            'statusUrl' => UrlHelper::cpUrl('quick-forms/integrations'),
+            'callsUrl' => $canSeeCalls ? UrlHelper::cpUrl('quick-forms/integrations', ['formId' => $form->id]) : null,
+        ] + $this->config($form, $postUrl);
+    }
+
+    /**
+     * A delivery as the screens show it, without what it carried.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    public function callForScreen(array $row): array
+    {
+        return [
+            'id' => $row['id'],
+            'integrationUid' => $row['integrationUid'],
+            'provider' => $row['provider'],
+            'state' => $row['state'],
+            'summary' => $row['summary'] ?? $row['error'],
+            'attempts' => $row['attempts'],
+            'date' => Craft::$app->getFormatter()->asDatetime($row['dateCreated'], 'short'),
+            'submissionId' => $row['submissionId'],
+            'submissionUrl' => $row['submissionId'] !== null ? UrlHelper::cpUrl("quick-forms/submissions/{$row['submissionId']}") : null,
+            'url' => UrlHelper::cpUrl("quick-forms/integrations/calls/{$row['id']}"),
+        ];
+    }
+
+    /**
+     * The sections, entry types and user groups an admin can point an entry or user integration at.
+     *
+     * @return array{sections: list<array<string, mixed>>, userGroups: list<array{uid: string, name: string}>, userFields: list<array{handle: string, name: string}>}
+     */
+    private function integrationSources(): array
+    {
+        $fields = static fn($layout): array => array_values(array_map(
+            static fn($field): array => ['handle' => (string)$field->handle, 'name' => (string)$field->name],
+            $layout?->getCustomFields() ?? [],
+        ));
+        $sections = [];
+        foreach (Craft::$app->getEntries()->getAllSections() as $section) {
+            $sections[] = [
+                'uid' => $section->uid,
+                'name' => $section->name,
+                'entryTypes' => array_values(array_map(static fn($type): array => [
+                    'uid' => $type->uid,
+                    'name' => $type->name,
+                    'fields' => $fields($type->getFieldLayout()),
+                ], $section->getEntryTypes())),
+            ];
+        }
+
+        return [
+            'sections' => $sections,
+            'userGroups' => array_values(array_map(static fn($group): array => ['uid' => $group->uid, 'name' => $group->name], Craft::$app->getUserGroups()->getAllGroups())),
+            'userFields' => $fields(Craft::$app->getFields()->getLayoutByType(User::class)),
+        ];
+    }
+
+    /**
+     * The placeholders an author can insert, but the answers' own.
+     *
+     * @return list<array{token: string, label: string}>
+     */
+    private function placeholderList(): array
+    {
+        $placeholders = [];
+        foreach (Placeholders::definitions() as $name => $definition) {
+            if ($name !== 'field:handle') {
+                $placeholders[] = ['token' => '{' . $name . '}', 'label' => $definition['label']];
+            }
+        }
+
+        return $placeholders;
     }
 
     /**
@@ -477,9 +609,11 @@ class Builder extends Component
         $t('Add a field inside');
         $t('Add a field to the calculation');
         $t('Add a group');
+        $t('Add a line');
         $t('Add a page');
         $t('Add a rule');
         $t('Add an answer…');
+        $t('Add an integration');
         $t('Add notification');
         $t('Add the answer to an email field to “{label}”');
         $t('Added page {num}.');
@@ -489,12 +623,15 @@ class Builder extends Component
         $t('Addresses, separated by commas, or an environment variable such as {example}. Add the answer to an email field to send it to the person who filled the form in.');
         $t('Advanced');
         $t('All changes saved');
+        $t('All of this form’s calls');
         $t('All of this form’s emails');
         $t('All the answers');
         $t('Also send it to people chosen by an answer');
         $t('Always show the send button');
         $t('Always show this field');
         $t('Always show this page');
+        $t('An environment variable, such as {example}. Secrets never go in the form or the project config.');
+        $t('Another field…');
         $t('Answer');
         $t('Answer for condition {num}');
         $t('Answers');
@@ -506,6 +643,7 @@ class Builder extends Component
         $t('Builder');
         $t('By');
         $t('By the answer to');
+        $t('Call {id}');
         $t('Change');
         $t('Checking the sender’s domain…');
         $t('Checks');
@@ -513,6 +651,7 @@ class Builder extends Component
         $t('Choose a field to change its settings, or a page to rename it.');
         $t('Choose a notification, or add one.');
         $t('Choose a type to add it after the selected field, or drag it onto the form.');
+        $t('Choose an integration, or add one.');
         $t('Choose…');
         $t('Chosen at first');
         $t('Chosen by an answer');
@@ -523,30 +662,40 @@ class Builder extends Component
         $t('Condition {num}');
         $t('Conditions');
         $t('Conditions look at other fields’ answers. Add a field with an answer first.');
+        $t('Connection');
         $t('Copied “{label}”.');
         $t('Current');
         $t('Delete');
         $t('Delete field');
+        $t('Delete integration');
         $t('Delete notification');
         $t('Delete page');
+        $t('Delete the integration “{name}”? Calls already made stay in the log.');
         $t('Delete the notification “{name}”?');
         $t('Deleted “{label}”.');
         $t('Deleted “{label}”. Undo brings it back.');
         $t('Desktop');
         $t('Details');
+        $t('Done');
         $t('Drag to move');
         $t('Duplicate');
         $t('Each save keeps a version. Restoring one saves a copy of it as the newest, so nothing is lost.');
+        $t('Each uses your own account and key. There’s no WeDevStudios service in between.');
         $t('Email layout');
         $t('Email {id}');
         $t('Emails to a visitor’s address: at most {max} an hour to one address.');
         $t('Empty, it’s the sender in Craft’s email settings.');
+        $t('Every answer is sent, by its field’s handle. Add lines to send only some, or to name them differently.');
         $t('Every time the form is sent');
         $t('Failed');
+        $t('Failing');
         $t('Field for condition {num}');
+        $t('Field to fill, line {num}');
+        $t('Fields');
         $t('Find a field type');
         $t('Fix the settings the save would refuse, then preview again.');
         $t('Fixed.');
+        $t('For you: the list and the call log show it.');
         $t('For you: the list and the delivery log show it.');
         $t('Form');
         $t('Form rules');
@@ -564,12 +713,20 @@ class Builder extends Component
         $t('How templates, placeholders and exports name the field.');
         $t('Insert an answer into the message');
         $t('Insert an answer into the subject');
+        $t('Insert into “{label}”');
         $t('Insert…');
+        $t('Integration');
+        $t('Integration status');
+        $t('Integrations');
         $t('It can’t go further that way.');
+        $t('It couldn’t be tried again.');
+        $t('It shows once the settings can be saved.');
+        $t('It will be tried again in a moment.');
         $t('Italic');
         $t('Label');
         $t('Label hidden');
         $t('Label of choice {num}');
+        $t('Last good call: {date}');
         $t('Link');
         $t('List');
         $t('Load theirs');
@@ -596,25 +753,37 @@ class Builder extends Component
         $t('Moving “{label}”. Arrow keys move it, Page Up and Page Down move it to another page, Enter puts it down, Escape puts it back.');
         $t('Moving “{label}”: arrow keys move it, Enter puts it down, Escape puts it back.');
         $t('Name');
+        $t('Name or ID');
+        $t('Name or ID of the other field, line {num}');
         $t('Needs fixing');
         $t('No answer');
         $t('No field type matches.');
+        $t('No integrations yet. Add one to send the answers to a CRM, a mailing list, a sheet, a chat or your own webhook.');
         $t('No notifications yet. Add one to email the team, or the person who filled the form in, when it’s sent.');
         $t('No one: the answers gave no address.');
+        $t('None yet. Calls show here once the form is sent.');
         $t('None yet. Emails show here once the form is sent.');
+        $t('Not called yet');
         $t('Not sent');
         $t('Note');
         $t('Nothing found. The check looks for missing labels, placeholders used as labels, missing autocomplete, colour used alone, headings that skip a level and captchas with puzzles.');
         $t('Nothing is sent for answers caught as spam. If you mark one as not spam, its emails go then.');
+        $t('Nothing is sent for answers caught as spam. If you mark one as not spam, it’s sent then.');
+        $t('Nothing to set up.');
         $t('Notification {num}');
         $t('Notifications');
         $t('Numbers, + - * / % ^, brackets, comparisons such as > and ==, and the functions abs, round, floor, ceil, min, max, sum, avg, count, if, length, contains, number, today, year, month, day, weekday, days, addDays and age. For a group’s or repeater’s field, write {example}.');
         $t('Off');
         $t('On');
+        $t('One that’s gone');
         $t('One thing to look at. It doesn’t stop you saving.');
+        $t('Only admins can add integrations that create entries or users.');
+        $t('Only admins can change integrations that create entries or users.');
         $t('Only people who may change advanced form settings can change hidden fields.');
         $t('Only people who may change advanced form settings can change these.');
+        $t('Only people who may change advanced form settings can change where the answers go.');
         $t('Only people who may change advanced form settings can change who gets emails.');
+        $t('Only these lines are sent.');
         $t('Only when…');
         $t('Option {num}');
         $t('Optional. Where replies go: an address, or the answer to an email field.');
@@ -629,6 +798,7 @@ class Builder extends Component
         $t('Preview of the form');
         $t('Preview with a recent submission');
         $t('Put down. {where}');
+        $t('Recent calls');
         $t('Recent emails');
         $t('Redo');
         $t('Redone.');
@@ -636,12 +806,14 @@ class Builder extends Component
         $t('Remove choice {num}');
         $t('Remove condition {num}');
         $t('Remove group');
+        $t('Remove the line for “{field}”');
         $t('Remove “{label}”');
         $t('Reply-To');
         $t('Required');
         $t('Restore');
         $t('Restoring a version loses your unsaved changes. Restore version {num}?');
         $t('Restoring…');
+        $t('Result');
         $t('Row {num}');
         $t('Rule {num}');
         $t('Rules for a field or a page are in its settings, on the Logic tab.');
@@ -652,6 +824,7 @@ class Builder extends Component
         $t('See what shows, and what calculations come to, for some answers. Every page shows at once here.');
         $t('Send a test to me');
         $t('Send to');
+        $t('Send when');
         $t('Sending');
         $t('Sent');
         $t('Set autocomplete to “{value}”');
@@ -665,10 +838,16 @@ class Builder extends Component
         $t('Skip it when…');
         $t('Starts with https://, http:// or /. Answers can go in as placeholders, such as {example}.');
         $t('Status');
+        $t('Stopped');
+        $t('Stopped: the receiver said it’s gone. Fix the address, then turn it on again on the integration status screen.');
         $t('Subject');
+        $t('Submission');
+        $t('Such as “lead”, or {example}');
         $t('Tablet');
         $t('Templates use it, so only people who may change advanced form settings can change it.');
+        $t('Text for “{field}”');
         $t('Text in the calculation needs a closing quotation mark.');
+        $t('Text, or a mix…');
         $t('That row is full.');
         $t('The From address is always yours. A visitor’s address can only go in Reply-To.');
         $t('The calculation needs “{token}” here.');
@@ -680,18 +859,24 @@ class Builder extends Component
         $t('The form couldn’t be saved.');
         $t('The form couldn’t be saved. Check your connection, then try again.');
         $t('The heading “{name}” skips a level. Use level {level} here.');
+        $t('The last call failed: {error}');
         $t('The preview couldn’t be made.');
+        $t('The site has no user groups. New users get none.');
         $t('The standard layout');
         $t('The status of a new submission');
         $t('The test couldn’t be sent.');
         $t('The version couldn’t be restored.');
         $t('The versions couldn’t be loaded.');
+        $t('Their documentation');
         $t('There’s no field with the handle “{handle}” to calculate with.');
         $t('There’s something unexpected in the calculation: “{token}”.');
         $t('This calculation has too many brackets inside each other.');
+        $t('This kind of integration doesn’t exist in this version of the plugin.');
         $t('This page has no fields yet. Choose a field type, or drag one here.');
         $t('To');
         $t('Try answers');
+        $t('Try now');
+        $t('Trying again');
         $t('Two fields on one page are called “{name}”. Screen reader users can’t tell them apart.');
         $t('Type of the new field');
         $t('Undo');
@@ -707,6 +892,7 @@ class Builder extends Component
         $t('Versions');
         $t('Waiting');
         $t('What a calculation can use');
+        $t('What fills “{field}”');
         $t('What it says');
         $t('When');
         $t('When it’s sent');
@@ -714,8 +900,10 @@ class Builder extends Component
         $t('When this field shows');
         $t('When this page shows');
         $t('Where people go after sending');
+        $t('Where the data goes:');
         $t('Who gets it');
         $t('Width');
+        $t('Working');
         $t('Working…');
         $t('Write a field in a calculation as its handle in curly brackets, such as {example}.');
         $t('Write the calculation.');
@@ -729,6 +917,7 @@ class Builder extends Component
         $t('doesn’t contain');
         $t('doesn’t include');
         $t('ends with');
+        $t('filled from');
         $t('hCaptcha can ask people to solve picture puzzles, which some can’t. Turnstile, Friendly Captcha and reCAPTCHA v3 don’t.');
         $t('has an answer');
         $t('has at least one item');
@@ -750,14 +939,19 @@ class Builder extends Component
         $t('isn’t');
         $t('isn’t checked');
         $t('italic text');
+        $t('line {num}');
         $t('link text');
         $t('on its own');
+        $t('opens in a new tab');
+        $t('required');
         $t('rule {num}');
         $t('starts with');
         $t('version {num}');
         $t('{allAnswers} puts in every answer. **Bold**, _italic_, [a link](https://…) and lines that start with “- ” become formatting; answers are never read as formatting.');
+        $t('{allAnswers} puts in every answer; {field:handle} puts in one.');
         $t('{count} things to look at. They don’t stop you saving.');
         $t('{label} (copy)');
+        $t('{name} field');
         $t('{type} inside “{label}”');
         $t('{width} px');
         $t('“{name}” doesn’t say what it asks for, so browsers can’t fill it in.');
@@ -765,10 +959,6 @@ class Builder extends Component
         $t('“{name}” in the calculation has the wrong number of values.');
         $t('“{name}” shows only a placeholder, which disappears as people type. Show its label.');
         $t('“{name}” uses colour alone to say something. Say it in words too.');
-
-
-
-
         // BUILDER MESSAGES END
 
         return $messages;

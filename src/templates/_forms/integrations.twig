@@ -1,0 +1,8 @@
+{# A form's integrations: the builder's script, on where the answers go. Without the script, the page says so. #}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+<div class="qf qf-screen">
+  {% include 'quick-forms/_forms/_nav' with {form: form, current: 'integrations'} only %}
+  <div class="qfb-root" data-builder="{{ config|json_encode(constant('JSON_UNESCAPED_SLASHES') b-or constant('JSON_UNESCAPED_UNICODE')) }}">
+    <noscript><p>{{ 'The builder needs JavaScript.'|t('quick-forms') }}</p></noscript>
+  </div>
+</div>

@@ -1,0 +1,182 @@
+{
+  "provider": "googlesheets",
+  "source": "https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/append and https://developers.google.com/identity/protocols/oauth2/service-account#httprest",
+  "env": {
+    "QF_FX_GOOGLE": "@service-account"
+  },
+  "settings": {
+    "key": "$QF_FX_GOOGLE",
+    "spreadsheet": "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms",
+    "sheet": "Enquiries"
+  },
+  "mapping": [
+    {
+      "to": "Name",
+      "from": "{field:firstName} {field:lastName}"
+    },
+    {
+      "to": "Email",
+      "from": "{field:email}"
+    },
+    {
+      "to": "Topic",
+      "from": "{field:topic}"
+    },
+    {
+      "to": "Note",
+      "from": "=1+1"
+    }
+  ],
+  "cases": [
+    {
+      "name": "signs in as the service account and adds a row, as text",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://oauth2.googleapis.com/token",
+                "form": {
+                  "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                  "assertion": "*"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "access_token": "test-google-access-token",
+                  "expires_in": 3599,
+                  "token_type": "Bearer"
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://sheets.googleapis.com/v4/spreadsheets/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/values/%27Enquiries%27%21A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+                "headers": {
+                  "Authorization": "Bearer test-google-access-token"
+                },
+                "json": {
+                  "majorDimension": "ROWS",
+                  "values": [
+                    [
+                      "Ada Lovelace",
+                      "ada@example.com",
+                      "Sales",
+                      "=1+1"
+                    ]
+                  ]
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "spreadsheetId": "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms",
+                  "tableRange": "Enquiries!A1:D4",
+                  "updates": {
+                    "spreadsheetId": "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms",
+                    "updatedRange": "Enquiries!A5:D5",
+                    "updatedRows": 1,
+                    "updatedColumns": 4,
+                    "updatedCells": 4
+                  }
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Row added: Enquiries!A5:D5"
+        }
+      ]
+    },
+    {
+      "name": "fails when the sheet isn’t shared with the service account",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://oauth2.googleapis.com/token",
+                "form": {
+                  "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                  "assertion": "*"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "access_token": "test-google-access-token",
+                  "expires_in": 3599,
+                  "token_type": "Bearer"
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://sheets.googleapis.com/v4/spreadsheets/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/values/%27Enquiries%27%21A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+                "headers": {
+                  "Authorization": "Bearer test-google-access-token"
+                },
+                "json": {
+                  "majorDimension": "ROWS",
+                  "values": [
+                    [
+                      "Ada Lovelace",
+                      "ada@example.com",
+                      "Sales",
+                      "=1+1"
+                    ]
+                  ]
+                }
+              },
+              "response": {
+                "status": 403,
+                "body": {
+                  "error": {
+                    "code": 403,
+                    "message": "The caller does not have permission",
+                    "status": "PERMISSION_DENIED"
+                  }
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "Google answered 403: The caller does not have permission"
+        }
+      ]
+    },
+    {
+      "name": "fails when Google refuses the key",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://oauth2.googleapis.com/token",
+                "form": {
+                  "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                  "assertion": "*"
+                }
+              },
+              "response": {
+                "status": 400,
+                "body": {
+                  "error": "invalid_grant",
+                  "error_description": "Invalid JWT Signature."
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "Google answered 400: Invalid JWT Signature."
+        }
+      ]
+    }
+  ]
+}

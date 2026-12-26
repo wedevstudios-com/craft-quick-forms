@@ -1,0 +1,34 @@
+{# Connects a Constant Contact account with the site's own Constant Contact app, and shows the refresh token once. Nothing is stored. #}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+<div class="qf qf-screen qf-connect">
+  {% if token %}
+    <div class="qf-callout qf-callout--success" role="status">
+      <p><strong>{{ 'Connected. Copy this refresh token into your environment now: it isn’t shown again and isn’t saved.'|t('quick-forms') }}</strong></p>
+    </div>
+    <div class="field">
+      <div class="heading"><label for="qf-cc-token">{{ 'Refresh token'|t('quick-forms') }}</label></div>
+      <div class="instructions"><p>{{ 'Put it in your .env file as {name}, then use {name} in the integration’s Refresh token setting.'|t('quick-forms', {name: 'CONSTANT_CONTACT_REFRESH_TOKEN'}) }}</p></div>
+      <div class="input"><input id="qf-cc-token" class="text fullwidth code" readonly value="{{ token }}" autocomplete="off" spellcheck="false"></div>
+    </div>
+    <p class="light">{{ 'Constant Contact refresh tokens stop working when they aren’t used for a long time, or when the app is set to rotate them. If calls start failing with “invalid_grant”, connect again.'|t('quick-forms') }}</p>
+  {% else %}
+    <p>{{ 'Quick Forms connects to Constant Contact through your own Constant Contact app, so no secret leaves your site. You need:'|t('quick-forms') }}</p>
+    <ol>
+      <li>{{ 'An app in the Constant Contact developer portal, set to “Authorization Code Flow and Implicit Flow”, with PKCE and long-lived refresh tokens.'|t('quick-forms') }}</li>
+      <li>{{ 'This address as its redirect URI:'|t('quick-forms') }} <code>{{ redirect }}</code></li>
+      <li>{{ 'Its API key in an environment variable, such as {example}.'|t('quick-forms', {example: clientVariable}) }}</li>
+    </ol>
+    {% if error %}
+      <div class="qf-callout qf-callout--error" role="alert"><p>{{ error }}</p></div>
+    {% endif %}
+    <form method="post" accept-charset="UTF-8">
+      {{ actionInput('quick-forms/integrations/constant-contact') }}
+      {{ csrfInput() }}
+      <div class="field">
+        <div class="heading"><label for="qf-cc-client">{{ 'Environment variable with the API key'|t('quick-forms') }}</label></div>
+        <div class="input"><input id="qf-cc-client" class="text code" name="clientId" value="{{ clientVariable }}" required autocomplete="off" spellcheck="false"></div>
+      </div>
+      <button type="submit" class="btn submit">{{ 'Connect Constant Contact'|t('quick-forms') }}</button>
+    </form>
+  {% endif %}
+</div>

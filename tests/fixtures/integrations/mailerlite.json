@@ -1,0 +1,188 @@
+{
+  "provider": "mailerlite",
+  "source": "https://developers.mailerlite.com/docs/subscribers.html#create-upsert-subscriber",
+  "env": {
+    "QF_FX_ML": "test-mailerlite-token"
+  },
+  "settings": {
+    "token": "$QF_FX_ML",
+    "groups": "111222333444555666",
+    "status": "unconfirmed"
+  },
+  "mapping": [
+    {
+      "to": "email",
+      "from": "{field:email}"
+    },
+    {
+      "to": "name",
+      "from": "{field:firstName}"
+    },
+    {
+      "to": "last_name",
+      "from": "{field:lastName}"
+    }
+  ],
+  "cases": [
+    {
+      "name": "creates a subscriber who must confirm, in the group",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://connect.mailerlite.com/api/subscribers",
+                "headers": {
+                  "Authorization": "Bearer test-mailerlite-token"
+                },
+                "json": {
+                  "email": "ada@example.com",
+                  "status": "unconfirmed",
+                  "fields": {
+                    "name": "Ada",
+                    "last_name": "Lovelace"
+                  },
+                  "groups": [
+                    "111222333444555666"
+                  ]
+                }
+              },
+              "response": {
+                "status": 201,
+                "body": {
+                  "data": {
+                    "id": "31986843064993537",
+                    "email": "ada@example.com",
+                    "status": "unconfirmed",
+                    "source": "api",
+                    "sent": 0,
+                    "opens_count": 0,
+                    "clicks_count": 0,
+                    "open_rate": 0,
+                    "click_rate": 0,
+                    "ip_address": null,
+                    "subscribed_at": null,
+                    "unsubscribed_at": null,
+                    "created_at": "2026-12-26 10:00:00",
+                    "updated_at": "2026-12-26 10:00:00",
+                    "fields": {
+                      "name": "Ada",
+                      "last_name": "Lovelace"
+                    },
+                    "groups": [],
+                    "opted_in_at": null,
+                    "optin_ip": null
+                  }
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Subscriber created"
+        }
+      ]
+    },
+    {
+      "name": "updates the subscriber with that email",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://connect.mailerlite.com/api/subscribers",
+                "headers": {
+                  "Authorization": "Bearer test-mailerlite-token"
+                },
+                "json": {
+                  "email": "ada@example.com",
+                  "status": "unconfirmed",
+                  "fields": {
+                    "name": "Ada",
+                    "last_name": "Lovelace"
+                  },
+                  "groups": [
+                    "111222333444555666"
+                  ]
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "data": {
+                    "id": "31986843064993537",
+                    "email": "ada@example.com",
+                    "status": "unconfirmed",
+                    "source": "api",
+                    "sent": 0,
+                    "opens_count": 0,
+                    "clicks_count": 0,
+                    "open_rate": 0,
+                    "click_rate": 0,
+                    "ip_address": null,
+                    "subscribed_at": null,
+                    "unsubscribed_at": null,
+                    "created_at": "2026-12-26 10:00:00",
+                    "updated_at": "2026-12-26 10:00:00",
+                    "fields": {
+                      "name": "Ada",
+                      "last_name": "Lovelace"
+                    },
+                    "groups": [],
+                    "opted_in_at": null,
+                    "optin_ip": null
+                  }
+                }
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Subscriber updated"
+        }
+      ]
+    },
+    {
+      "name": "fails on an address MailerLite refuses",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://connect.mailerlite.com/api/subscribers",
+                "headers": {
+                  "Authorization": "Bearer test-mailerlite-token"
+                },
+                "json": {
+                  "email": "ada@example.com",
+                  "status": "unconfirmed",
+                  "fields": {
+                    "name": "Ada",
+                    "last_name": "Lovelace"
+                  },
+                  "groups": [
+                    "111222333444555666"
+                  ]
+                }
+              },
+              "response": {
+                "status": 422,
+                "body": {
+                  "message": "The email must be a valid email address.",
+                  "errors": {
+                    "email": [
+                      "The email must be a valid email address."
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "state": "failed",
+          "summary": "MailerLite answered 422: The email must be a valid email address."
+        }
+      ]
+    }
+  ]
+}

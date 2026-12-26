@@ -35,6 +35,8 @@ final class BuilderController extends BaseController
             'notification-preview' => Access::change(Permissions::EDIT_FORMS),
             'test-email' => Access::change(Permissions::EDIT_FORMS),
             'sender-check' => Access::change(Permissions::EDIT_FORMS),
+            'integrations' => Access::view(Permissions::EDIT_FORMS),
+            'integration-summary' => Access::change(Permissions::EDIT_FORMS),
         ];
     }
 
@@ -71,6 +73,42 @@ final class BuilderController extends BaseController
                 'form' => $form,
                 'config' => Plugin::getInstance()->getBuilder()->notificationsConfig($form, $url),
             ]);
+    }
+
+    public function actionIntegrations(int $formId): Response
+    {
+        $form = $this->form($formId);
+        $this->getView()->registerAssetBundle(BuilderAsset::class);
+        $url = UrlHelper::cpUrl("quick-forms/forms/$form->id/integrations");
+
+        return $this->asCpScreen()
+            ->title($form->name)
+            ->selectedSubnavItem('forms')
+            ->addCrumb(Craft::t('quick-forms', 'Forms'), 'quick-forms/forms')
+            ->contentTemplate('quick-forms/_forms/integrations', [
+                'form' => $form,
+                'config' => Plugin::getInstance()->getBuilder()->integrationsConfig($form, $url),
+            ]);
+    }
+
+    /**
+     * Where an integration of the builder's unsaved document sends the answers, in one sentence.
+     */
+    public function actionIntegrationSummary(): YiiResponse
+    {
+        $form = $this->form((int)$this->request->getRequiredBodyParam('formId'));
+        $document = $this->document($form);
+        if ($document instanceof YiiResponse) {
+            return $document;
+        }
+        $integrations = Plugin::getInstance()->getIntegrations();
+        $normalized = Plugin::getInstance()->getDocuments()->normalize($document);
+        $integration = $integrations->find($normalized, (string)$this->request->getRequiredBodyParam('integration'));
+        if ($integration === null) {
+            return $this->answer(404, ['message' => Craft::t('quick-forms', 'That integration isn’t in the form.')]);
+        }
+
+        return $this->asJson(['text' => $integrations->whereDataGoes($normalized, $integration)]);
     }
 
     /**
@@ -181,6 +219,13 @@ final class BuilderController extends BaseController
             return $this->answer(403, [
                 'message' => Craft::t('quick-forms', 'Only people who may change advanced form settings can change handles, hidden fields, spam protection, privacy settings, redirects or who gets emails.'),
                 'changes' => $changes,
+            ]);
+        }
+        $adminChanges = $plugin->getDocuments()->adminChanges($form->document, $document);
+        if ($adminChanges !== [] && !$this->user()->admin) {
+            return $this->answer(403, [
+                'message' => Craft::t('quick-forms', 'Only admins can add, change or remove integrations that create entries or users.'),
+                'changes' => $adminChanges,
             ]);
         }
         try {
