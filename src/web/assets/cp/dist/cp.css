@@ -17,3 +17,17 @@
 .qf table.data th[scope="row"] {
   overflow-wrap: anywhere;
 }
+
+/* Settings: the optional services, each a group of fields under its name. */
+.qf-service {
+  margin: 0 0 24px;
+  padding: 0;
+  border: 0;
+}
+
+.qf-service > legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-size: 1.1em;
+  font-weight: 600;
+}

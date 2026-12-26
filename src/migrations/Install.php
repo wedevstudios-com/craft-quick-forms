@@ -100,6 +100,28 @@ class Install extends Migration
         $this->addForeignKey(null, Table::SUBMISSIONS, ['assigneeId'], CraftTable::USERS, ['id'], 'SET NULL');
         $this->addForeignKey(null, Table::SUBMISSIONS, ['userId'], CraftTable::USERS, ['id'], 'SET NULL');
 
+        // Posts the spam checks caught. A plain table, so a flood of spam costs one insert a post and nothing else.
+        $this->createTable(Table::SPAM, [
+            'id' => $this->primaryKey(),
+            'formId' => $this->integer()->notNull(),
+            'formVersion' => $this->integer()->notNull(),
+            'fromSiteId' => $this->integer(),
+            'language' => $this->string(12)->notNull(),
+            // Why it was caught: a list of reasons such as `honeypot` or `blockedWord`, with details.
+            'reasons' => $this->json()->notNull(),
+            // The answers by field UID, cleaned up but not checked; none when the form keeps nothing.
+            'answers' => $this->json()->notNull(),
+            // Where and how it was sent, as for submissions.
+            'meta' => $this->json()->notNull(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createIndex(null, Table::SPAM, ['formId', 'dateCreated']);
+        $this->createIndex(null, Table::SPAM, ['dateCreated']);
+        $this->addForeignKey(null, Table::SPAM, ['formId'], Table::FORMS, ['id'], 'CASCADE');
+        $this->addForeignKey(null, Table::SPAM, ['fromSiteId'], CraftTable::SITES, ['id'], 'SET NULL');
+
         Plugin::getInstance()->getStatuses()->installDefaults();
 
         return true;

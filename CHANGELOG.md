@@ -22,3 +22,11 @@
   an entry, a message or a checked address.
 - Pages with forms can be cached: they carry no session, cookie or token, and posts are checked by where they come
   from. On Craft 6, forms post to their own page, so visitors never get a session.
+- Spam protection that needs no keys and is on by default: a honeypot, a signed time trap, single-use start stamps,
+  an invisible proof of work, a rate limit by IP address, and content rules (blocked words, addresses, domains and IP
+  addresses, links, random letters). Each form turns the checks on or off and chooses what a caught visitor sees.
+- A spam folder: caught posts are kept for 30 days by default, without creating submissions, emails or jobs, and a
+  post marked "not spam" becomes a submission.
+- Optional captchas (Cloudflare Turnstile, reCAPTCHA v3, hCaptcha, Friendly Captcha) and content services (Akismet,
+  CleanTalk, OOPSpam), with secret keys in environment variables. Captchas load only when a visitor starts the form,
+  or after consent.

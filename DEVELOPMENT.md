@@ -31,10 +31,14 @@ Notes for working on the plugin. Not shipped (see `.gitattributes`).
 | JavaScript | `npm test` |
 | Accessibility of the control panel | `QF_DEV_PASSWORD=… node tests/a11y/cp-axe.mjs http://localhost:8080 qf-editor` |
 | Accessibility of forms on site pages, each theme, with and without the script | `node tests/a11y/front-axe.mjs http://localhost:8080` |
+| Spam checks in a real browser: a person passes, planted bots are caught | `node tests/browser/spam-check.mjs http://localhost:8080` |
+| The captcha module in a browser, with the captchas' scripts faked (no server needed) | `node tests/browser/captcha-check.mjs` |
 
 The form pages of the test site (`tests/_craft/templates/qf`) are linked into both development sites by
 `php tests/dev-site update craft5|craft6`: `/qf/form?form=fixtureContact&theme=bootstrap` shows a form in a theme.
-`front-axe.mjs` expects the contact fixture imported as `fixtureContact`.
+The same command imports two forms made from the contact fixture: `fixtureContact`, which takes posts without
+JavaScript, for `front-axe.mjs`, and `fixtureSpam`, with the default spam checks and a message for what they catch,
+for `spam-check.mjs`.
 
 `QF_TEST_DB` is `pgsql`, `mysql` or `mariadb`. A run installs Craft, Commerce (Craft 5) and the plugin into the test
 database, then the seed project, in about a second. `QF_TEST_FRESH=0` reuses the last install while iterating.
@@ -92,6 +96,41 @@ Learnt on Quick Invoice and Quick SEO, and still true:
   rules and templates, not entries. Posting to the page itself on Craft 6 avoids that.
 - A form has an input named `action` on Craft 5, which hides the form's own `action` property in JavaScript: the
   script reads the attribute.
+
+### Spam protection (phase 3)
+
+The checks run in `services/Spam`, called from the pipeline in `services/Submit`, cheapest first. Nothing is created
+before they pass; what they catch is one row in `quickforms_spam`, never an element, email or job.
+
+1. **The start stamp** (`services/Tokens`): `time.nonce.signature`, signed with a key derived from Craft's security
+   key and bound to the form. The context endpoint gives one when the visitor first moves into the form. A forged
+   stamp, or another form's, is spam; one older than a day asks the visitor to reload; a post with none was sent
+   without JavaScript, which is spam unless the form accepts that (`acceptWithoutScript`).
+2. **The honeypot**: `qf[url]` in a visually hidden, `aria-hidden` wrapper, with `tabindex="-1"` and
+   `autocomplete="off"`. Theme templates must keep it hidden.
+3. **The time trap**: a post less than `minSeconds` after its stamp was made is spam. The script waits out the rest of
+   that time before sending, so a person whose browser fills the form in at once isn't caught.
+4. **The proof of work** is ALTCHA's format (SHA-256, number up to 50,000, about a third of a second in a browser).
+   The challenge comes with the stamp; its salt carries the stamp's nonce and an expiry, and it's signed, so a
+   solution counts only for its own stamp. The script hashes in plain JavaScript: `crypto.subtle` needs HTTPS and is
+   slow for many small inputs.
+5. **Blocked IP addresses**, then **the rate limit**: a form's `rateLimit` posts an hour from one address (a keyed
+   hash of it, never the address). Posts with errors don't count; accepted and caught ones do.
+6. Only valid answers get **the content rules** (blocked words, addresses and domains, links, random letters), then
+   the form's **captcha** and **content service**, then other plugins' checks (`Spam::EVENT_CHECK`).
+7. **Single use**: the stamp's nonce is claimed (`Compat::claimOnce()`) when a post is accepted, so a visitor can fix
+   errors and send again, but the same post can't be sent twice.
+
+A caught post goes to the spam folder, at most 20 rows an hour from one address and 300 an hour for a form, kept for
+`spamRetentionDays` (Craft's garbage collection deletes older rows). The visitor sees the usual success, or the
+form's message if it says so. `Spam::promote()` ("not spam") makes a submission of a row as it was sent.
+
+The optional services (`spam/Providers`) are called only when an admin has added their keys and a form uses them,
+at hosts fixed in the code, with a 5-second timeout. Secret keys must be environment variable references, so they
+stay out of project config. A service that can't be asked (an error, a timeout, its own fault, reCAPTCHA over its
+quota, which answers either with an error or with a score of exactly 0.9 for everyone) doesn't decide: the built-in
+checks still apply. The captchas' scripts load from `fields/captcha.js` when the visitor first moves into the form,
+or after `QuickForms.consent()` when the site asks for consent first.
 
 ### JSON in the database (open item 1)
 

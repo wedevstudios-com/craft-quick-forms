@@ -9,6 +9,7 @@ use craft\db\mysql\QueryBuilder as MysqlQueryBuilder;
 use craft\db\pgsql\QueryBuilder as PgsqlQueryBuilder;
 use craft\elements\User;
 use craft\events\RegisterUrlRulesEvent;
+use craft\helpers\App;
 use craft\helpers\ArrayHelper;
 use craft\helpers\Html;
 use craft\helpers\UrlHelper;
@@ -152,6 +153,22 @@ final class Compat
         $cache->set($cacheKey, $count, $seconds + 1);
 
         return $count;
+    }
+
+    /**
+     * Claims a key for `$seconds`: true the first time, false while it's claimed. For single-use values.
+     *
+     * Craft 6's cache stores add atomically. On Craft 5, Yii's database, Redis and Memcached caches do; its file
+     * cache checks and writes in two steps, so two posts in the same instant could both win there.
+     */
+    public static function claimOnce(string $key, int $seconds): bool
+    {
+        $cacheKey = 'quick-forms:once:' . hash('sha256', $key);
+        if (self::isCraft6()) {
+            return Counter::add($cacheKey, $seconds);
+        }
+
+        return Craft::$app->getCache()->add($cacheKey, 1, $seconds);
     }
 
     /**
@@ -472,6 +489,20 @@ final class Compat
      * Whether the site checks that posts come from its own pages. Craft 5 sites can turn that off
      * (`enableCsrfProtection`); Craft 6 always checks.
      */
+    /**
+     * A setting that may be an environment variable reference (`$TURNSTILE_SECRET`), resolved; '' when the
+     * variable isn't set.
+     */
+    public static function env(string $value): string
+    {
+        $parsed = trim($value) === '' ? '' : App::parseEnv(trim($value));
+        if (!is_string($parsed) || preg_match('/^\$[A-Z_][A-Z0-9_]*$/', $parsed) === 1) {
+            return '';
+        }
+
+        return trim($parsed);
+    }
+
     /**
      * Where the front-end core asks for a form's context. On Craft 6 that's a site URL rule, not an action: Craft 6
      * gives every action request a session, and its site pages start one only when something needs it.

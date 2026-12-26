@@ -81,6 +81,20 @@ it('saves the settings, unless admin changes are off', function() {
                 ->and($save(['defaultRetentionDays' => 90, 'theme' => '../evil']))->toBe(400)
                 ->and($save(['defaultRetentionDays' => 30, 'theme' => 'plain'], 'locked'))->toBe(403)
                 ->and($stored())->toEqualCanonicalizing(['90', 'true', '"bootstrap"', 'false']);
+
+            // The spam settings, with secrets only as environment variables.
+            $spam = ['blockedWords' => "casino\ncheap pills", 'maxLinks' => 5, 'turnstileSiteKey' => '0x4AAA', 'turnstileSecretKey' => '$TURNSTILE_SECRET'];
+            expect($save(['defaultRetentionDays' => 90, 'theme' => 'plain'] + $spam))->toBe(200)
+                ->and($save(['defaultRetentionDays' => 90, 'theme' => 'plain', 'turnstileSecretKey' => 'written-out']))->toBe(400)
+                ->and($save(['defaultRetentionDays' => 90, 'theme' => 'plain', 'spamRetentionDays' => 0]))->toBe(400);
+            // Without JavaScript, the screen comes back with what was typed and the reason it wasn't saved.
+            $page = (string)Web::cp($name, 'quick-forms/settings', form: ['action' => 'quick-forms/settings/save', 'settings' => ['defaultRetentionDays' => 90, 'theme' => 'plain', 'turnstileSecretKey' => 'written-out']])->getBody();
+            expect($page)->toContain('such as $TURNSTILE_SECRET_KEY')
+                ->and($page)->toContain('written-out');
+            $values = (new craft\db\Query())->select(['path', 'value'])->from('{{%projectconfig}}')->where(['like', 'path', 'plugins.quick-forms.settings.%', false])->pairs();
+            expect(json_decode($values['plugins.quick-forms.settings.blockedWords']))->toBe("casino\ncheap pills")
+                ->and(json_decode($values['plugins.quick-forms.settings.turnstileSecretKey']))->toBe('$TURNSTILE_SECRET')
+                ->and(json_decode($values['plugins.quick-forms.settings.maxLinks']))->toBe(5);
         } finally {
             expect($save($before))->toBe(200);
         }

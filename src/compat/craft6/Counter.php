@@ -18,6 +18,11 @@ final class Counter
         return (int)Cache::increment($key);
     }
 
+    public static function add(string $key, int $seconds): bool
+    {
+        return Cache::add($key, 1, $seconds);
+    }
+
     public static function get(string $key): int
     {
         return (int)Cache::get($key, 0);

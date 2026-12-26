@@ -9,6 +9,7 @@ use JsonException;
 use wedevstudios\quickforms\fields\FieldType;
 use wedevstudios\quickforms\helpers\Schema;
 use wedevstudios\quickforms\Plugin;
+use wedevstudios\quickforms\spam\Providers;
 
 /**
  * The form document: one JSON structure that holds a whole form, read by the renderer, the validator, the builder,
@@ -35,7 +36,11 @@ class Documents extends Component
     public const MAX_FIELDS = 500;
 
     /** Settings that only people with "Change advanced form settings" may change. */
-    public const ADVANCED_SETTINGS = ['afterSubmit', 'redirectEntry', 'redirectUrl', 'retentionDays', 'storeData', 'storeIp'];
+    public const ADVANCED_SETTINGS = [
+        'afterSubmit', 'redirectEntry', 'redirectUrl', 'retentionDays', 'storeData', 'storeIp',
+        'honeypot', 'minSeconds', 'proofOfWork', 'rateLimit', 'contentRules', 'acceptWithoutScript', 'spamResponse',
+        'captcha', 'spamService',
+    ];
 
     public const HANDLE_PATTERN = '/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/';
 
@@ -83,6 +88,17 @@ class Documents extends Component
             'storeData' => ['type' => 'bool', 'default' => true],
             'storeIp' => ['type' => 'bool', 'default' => false],
             'description' => ['type' => 'text', 'max' => 1000, 'default' => ''],
+            // Spam protection: the built-in checks are on by default.
+            'honeypot' => ['type' => 'bool', 'default' => true],
+            'minSeconds' => ['type' => 'int', 'min' => 0, 'max' => 3600, 'default' => 3],
+            'proofOfWork' => ['type' => 'bool', 'default' => true],
+            'rateLimit' => ['type' => 'int', 'min' => 0, 'max' => 10000, 'default' => 10],
+            'contentRules' => ['type' => 'bool', 'default' => true],
+            'acceptWithoutScript' => ['type' => 'bool', 'default' => false],
+            'spamResponse' => ['type' => 'enum', 'values' => ['success', 'message'], 'default' => 'success'],
+            'spamMessage' => ['type' => 'text', 'max' => 500, 'default' => Craft::t('quick-forms', 'We couldn’t accept your answers. Please try again later, or contact us another way.'), 'translatable' => true],
+            'captcha' => ['type' => 'enum', 'values' => ['', ...Providers::CAPTCHAS], 'default' => ''],
+            'spamService' => ['type' => 'enum', 'values' => ['', ...Providers::SERVICES], 'default' => ''],
         ];
     }
 

@@ -2,11 +2,12 @@
  * The front-end core's helpers, which run without a page.
  */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { moduleNames, paragraphs } from '../../src/web/assets/front/dist/quick-forms.js';
+import { moduleNames, paragraphs, sha256, solve } from '../../src/web/assets/front/dist/quick-forms.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -27,4 +28,28 @@ test('the core has no dependencies and stays small', () => {
   const source = readFileSync(path.join(root, 'src/web/assets/front/dist/quick-forms.js'), 'utf8');
   assert.doesNotMatch(source, /^\s*import\s+(?!\(|.*\.\/fields\/)/m);
   assert.ok(Buffer.byteLength(source) < 16 * 1024, 'quick-forms.js is under 16 KB');
+});
+
+test('hashes as SHA-256 does, for any length and any text', () => {
+  for (const text of ['', 'abc', 'x'.repeat(55), 'x'.repeat(56), 'x'.repeat(64), 'x'.repeat(200), 'qf.nonce?expires=1767225600', 'é✓ 渡辺']) {
+    assert.equal(sha256(text), createHash('sha256').update(text).digest('hex'), `${text.length} characters`);
+  }
+});
+
+test('solves a proof of work as the server checks it, and gives up on what it can’t solve', async () => {
+  const salt = 'qf.AAAAAAAAAAAAAAAAAAAAAA?expires=9999999999';
+  const proof = { algorithm: 'SHA-256', challenge: createHash('sha256').update(`${salt}4321`).digest('hex'), maxnumber: 50000, salt, signature: 'signed' };
+  const solution = JSON.parse(Buffer.from(await solve(proof), 'base64').toString());
+
+  assert.deepEqual(solution, { algorithm: 'SHA-256', challenge: proof.challenge, number: 4321, salt, signature: 'signed' });
+  assert.equal(await solve({ ...proof, maxnumber: 100 }), null);
+  assert.equal(await solve({ ...proof, algorithm: 'SHA-512' }), null);
+  assert.equal(await solve(undefined), null);
+});
+
+test('the captcha module loads its scripts only from the captchas’ own hosts', () => {
+  const source = readFileSync(path.join(root, 'src/web/assets/front/dist/fields/captcha.js'), 'utf8');
+  const hosts = [...source.matchAll(/https:\/\/([^/'`]+)\//g)].map((match) => match[1]);
+  assert.deepEqual([...new Set(hosts)].sort(), ['cdn.jsdelivr.net', 'challenges.cloudflare.com', 'js.hcaptcha.com', 'www.google.com']);
+  assert.doesNotMatch(source, /^\s*import\s/m);
 });

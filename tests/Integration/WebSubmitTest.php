@@ -7,6 +7,7 @@ use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\Plugin;
 use wedevstudios\quickforms\tests\Support\Dom;
 use wedevstudios\quickforms\tests\Support\Forms;
+use wedevstudios\quickforms\tests\Support\Visitor;
 use wedevstudios\quickforms\tests\Support\Web;
 
 const PAGE = 'https://test.example.test/qf/form?form=contact';
@@ -20,6 +21,9 @@ function sameOrigin(array $more = []): array
 {
     return ['Sec-Fetch-Site' => 'same-origin', 'Origin' => 'https://test.example.test', ...$more];
 }
+
+/** Most tests post as a browser without JavaScript, which the default settings send to the spam folder. */
+const NO_SCRIPT = ['settings' => ['acceptWithoutScript' => true]];
 
 /**
  * Posts a form as a visitor's browser would.
@@ -81,7 +85,7 @@ afterEach(function() {
 });
 
 it('serves a page with a form that’s the same for every visitor and sets no cookie', function() {
-    Forms::save();
+    Forms::save(overrides: NO_SCRIPT);
     $first = Web::get(PAGE, ['User-Agent' => 'Visitor one', 'X-Forwarded-For' => '203.0.113.1', 'Accept-Language' => 'de'], 'visitors');
     $second = Web::get(PAGE, ['User-Agent' => 'Visitor two', 'X-Forwarded-For' => '198.51.100.7', 'Cookie' => 'other=1'], 'visitors');
 
@@ -96,15 +100,17 @@ it('serves a page with a form that’s the same for every visitor and sets no co
 });
 
 it('gives each visitor a start stamp for the form, and no token to browsers that show where posts come from', function() {
-    $form = Forms::save();
+    $form = Forms::save(overrides: NO_SCRIPT);
     $response = Web::get(contextUrl(), ['Accept' => 'application/json', 'Sec-Fetch-Site' => 'same-origin'], 'visitors');
     $context = json_decode((string)$response->getBody(), true);
 
     expect($response->getStatusCode())->toBe(200)
         ->and($response->getHeaderLine('Cache-Control'))->toContain('no-store')
         ->and($context['form'])->toBe($form->uid)
-        ->and(Plugin::getInstance()->getTokens()->verifyStartStamp($context['stamp'], $form->uid))->toBeInt()
-        ->and($context['csrf'])->toBeNull()
+        ->and(Plugin::getInstance()->getTokens()->verify($context['stamp'], $form->uid)['status'])->toBe('ok')
+        ->and($context['wait'])->toBe(3)
+        ->and(Visitor::solve($context['proof']))->toBeString()
+        ->and($context)->not->toHaveKey('csrf')
         ->and($response->getHeader('Set-Cookie'))->toBe([]);
 
     $missing = Web::get(str_replace($form->uid, 'nope', contextUrl()), ['Accept' => 'application/json'], 'visitors');
@@ -112,7 +118,7 @@ it('gives each visitor a start stamp for the form, and no token to browsers that
 });
 
 it('sends a form without JavaScript and shows the message on the page it was on', function() {
-    $form = Forms::save(overrides: ['settings' => ['successMessage' => 'Thanks, {field:firstName}.']]);
+    $form = Forms::save(overrides: ['settings' => ['acceptWithoutScript' => true, 'successMessage' => 'Thanks, {field:firstName}.']]);
     $response = post(PAGE, posted($form->uid, ['firstName' => '<b>Ada</b>']), sameOrigin());
     $dom = new Dom((string)$response->getBody());
 
@@ -126,7 +132,7 @@ it('sends a form without JavaScript and shows the message on the page it was on'
 });
 
 it('shows the errors of a post without JavaScript on the page, with the answers', function() {
-    $form = Forms::save();
+    $form = Forms::save(overrides: NO_SCRIPT);
     $response = post(PAGE, posted($form->uid, ['email' => 'ada@', 'firstName' => '"Ada"', 'agree' => '']), sameOrigin());
     $dom = new Dom((string)$response->getBody());
 
@@ -140,7 +146,7 @@ it('shows the errors of a post without JavaScript on the page, with the answers'
 });
 
 it('sends a form without JavaScript from an entry’s page', function() {
-    $form = Forms::save();
+    $form = Forms::save(overrides: NO_SCRIPT);
     $response = post('https://test.example.test/contact', posted($form->uid, ['email' => 'nope']), sameOrigin());
     $dom = new Dom((string)$response->getBody());
 
@@ -155,7 +161,7 @@ it('sends a form without JavaScript from an entry’s page', function() {
 });
 
 it('sends visitors on to the form’s address without JavaScript', function() {
-    $form = Forms::save(overrides: ['settings' => ['afterSubmit' => 'url', 'redirectUrl' => '/thanks?from={field:firstName}']]);
+    $form = Forms::save(overrides: ['settings' => ['acceptWithoutScript' => true, 'afterSubmit' => 'url', 'redirectUrl' => '/thanks?from={field:firstName}']]);
     $response = post(PAGE, posted($form->uid), sameOrigin());
 
     expect($response->getStatusCode())->toBe(302)
@@ -163,7 +169,7 @@ it('sends visitors on to the form’s address without JavaScript', function() {
 });
 
 it('sends a form by Ajax and answers in JSON', function() {
-    $form = Forms::save();
+    $form = Forms::save(overrides: NO_SCRIPT);
     $json = ['Accept' => 'application/json'];
     $response = post(PAGE, posted($form->uid, ['email' => 'ada@']), sameOrigin($json));
     $body = json_decode((string)$response->getBody(), true);
@@ -174,8 +180,7 @@ it('sends a form by Ajax and answers in JSON', function() {
             'errors' => ['email' => ['Enter an email address for “Email”, like name@example.com.']],
         ]);
 
-    $stamp = Plugin::getInstance()->getTokens()->startStamp($form->uid);
-    $response = post(PAGE, posted($form->uid, ['qf' => ['form' => $form->uid, 'stamp' => $stamp]]), sameOrigin($json));
+    $response = post(PAGE, posted($form->uid, ['qf' => Visitor::qf($form)]), sameOrigin($json));
     expect($response->getStatusCode())->toBe(200)
         ->and($response->getHeader('Set-Cookie'))->toBe([])
         ->and($response->getHeaderLine('Cache-Control'))->toContain('no-store')
@@ -184,7 +189,7 @@ it('sends a form by Ajax and answers in JSON', function() {
 });
 
 it('refuses posts that don’t come from the site’s own pages', function(array $headers) {
-    $form = Forms::save();
+    $form = Forms::save(overrides: NO_SCRIPT);
     $response = post(PAGE, posted($form->uid), $headers + ['Accept' => 'application/json']);
 
     expect($response->getStatusCode())->toBe(refusedStatus())
@@ -198,18 +203,18 @@ it('refuses posts that don’t come from the site’s own pages', function(array
 ]);
 
 it('takes posts from browsers that only send their origin', function() {
-    $form = Forms::save();
+    $form = Forms::save(overrides: NO_SCRIPT);
     $response = post(PAGE, posted($form->uid), ['Origin' => 'https://test.example.test', 'Accept' => 'application/json']);
 
     expect($response->getStatusCode())->toBe(200);
 });
 
 it('gives old browsers a token on Craft 5, which their posts carry instead', function() {
-    $form = Forms::save();
+    $form = Forms::save(overrides: NO_SCRIPT);
     $response = Web::get(contextUrl(), ['Accept' => 'application/json'], 'visitors');
     $context = json_decode((string)$response->getBody(), true);
     if (Compat::isCraft6()) {
-        expect($context['csrf'])->toBeNull();
+        expect($context)->not->toHaveKey('csrf');
 
         return;
     }
@@ -224,7 +229,7 @@ it('gives old browsers a token on Craft 5, which their posts carry instead', fun
 });
 
 it('refuses a form that’s off or doesn’t exist', function() {
-    $form = Forms::save();
+    $form = Forms::save(overrides: NO_SCRIPT);
     Plugin::getInstance()->getForms()->setStatus($form, 'disabled');
 
     expect(post(PAGE, posted($form->uid), sameOrigin(['Accept' => 'application/json']))->getStatusCode())->toBe(404)
@@ -232,7 +237,7 @@ it('refuses a form that’s off or doesn’t exist', function() {
 });
 
 it('keeps the IP address only when the site and the form both keep them', function() {
-    $form = Forms::save(overrides: ['settings' => ['storeIp' => true]]);
+    $form = Forms::save(overrides: ['settings' => ['acceptWithoutScript' => true, 'storeIp' => true]]);
     $answers = ['form_params' => posted($form->uid)];
     $headers = sameOrigin(['Accept' => 'application/json']);
     Web::get(PAGE, $headers, 'production', 'POST', $answers);
@@ -248,4 +253,49 @@ it('keeps the IP address only when the site and the form both keep them', functi
         ->and($metas[0])->toBe(['page' => '/qf/form'])
         ->and($metas[1]['ip'])->toBeString()
         ->and($metas[1])->toHaveKey('ip');
+});
+
+it('sends a post without JavaScript to the spam folder by default, and shows the usual success', function() {
+    $form = Forms::save();
+    $response = post(PAGE, posted($form->uid), sameOrigin());
+    $spam = Plugin::getInstance()->getSpam()->find($form->id);
+
+    expect($response->getStatusCode())->toBe(200)
+        ->and((string)$response->getBody())->toContain('data-qf-success')
+        ->and(Submission::find()->formId($form->id)->count())->toEqual(0)
+        ->and(array_column($spam[0]['reasons'], 'reason'))->toBe(['noScript'])
+        ->and($spam[0]['meta'])->toBe(['page' => '/qf/form']);
+});
+
+it('takes a post from a browser that asked for the context, solved the proof and took its time', function() {
+    $form = Forms::save(overrides: ['settings' => ['minSeconds' => 3]]);
+    $context = json_decode((string)Web::get(contextUrl(), ['Accept' => 'application/json'], 'visitors')->getBody(), true);
+    $qf = ['form' => $form->uid, 'stamp' => $context['stamp'], 'pow' => Visitor::solve($context['proof'])];
+    $json = sameOrigin(['Accept' => 'application/json']);
+
+    $tooSoon = json_decode((string)post(PAGE, posted($form->uid, ['qf' => $qf]), $json)->getBody(), true);
+    sleep(3);
+    $first = post(PAGE, posted($form->uid, ['qf' => $qf]), $json);
+    $again = post(PAGE, posted($form->uid, ['qf' => $qf]), $json);
+
+    expect($tooSoon['success'])->toBeTrue()
+        ->and($first->getStatusCode())->toBe(200)
+        ->and($again->getStatusCode())->toBe(200)
+        ->and(Submission::find()->formId($form->id)->count())->toEqual(1)
+        ->and(array_map(static fn(array $row) => array_column($row['reasons'], 'reason'), Plugin::getInstance()->getSpam()->find($form->id)))->toBe([['replay'], ['tooFast']]);
+});
+
+it('stops a visitor who sends a form too often, and tells them', function() {
+    $form = Forms::save(overrides: ['settings' => ['acceptWithoutScript' => true, 'rateLimit' => 2]]);
+    $json = sameOrigin(['Accept' => 'application/json']);
+    $statuses = [];
+    for ($i = 0; $i < 3; $i++) {
+        $statuses[] = post(PAGE, posted($form->uid), $json)->getStatusCode();
+    }
+    $limited = post(PAGE, posted($form->uid), $json);
+
+    expect($statuses)->toBe([200, 200, 422])
+        ->and(json_decode((string)$limited->getBody(), true)['message'])->toBe('This form has been sent from your connection many times in the last hour. Try again later.')
+        ->and(Submission::find()->formId($form->id)->count())->toEqual(2)
+        ->and(Plugin::getInstance()->getSpam()->find($form->id))->toBe([]);
 });

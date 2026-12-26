@@ -8,7 +8,7 @@
  *
  * `update` makes the plugin's tables again after `Install` changed, which migrations do once there's a release,
  * and gives the editor the permissions below. `seed` and `update` also link the test site's pages with forms into
- * the site's templates (`/qf/form?form=contact&theme=bootstrap`).
+ * the site's templates (`/qf/form?form=contact&theme=bootstrap`), and import the forms the browser checks use.
  *
  * Usage: php tests/dev-site seed|users|update|remove craft5|craft6
  * The sites are found at ../.. and ../../craft6, or at QF_CRAFT5_ROOT (with its port in QF_DEV_PORT) and
@@ -90,6 +90,41 @@ if ($action === 'remove') {
 /**
  * What an editor with some of the plugin's permissions has: forms and submissions, not settings or privacy.
  */
+/**
+ * Imports the forms the browser checks use, made from the contact fixture: `fixtureContact`, which takes posts
+ * without JavaScript (the accessibility checks post without the front-end core), and `fixtureSpam`, with the
+ * default spam checks and a message for what they catch, so a check can tell a caught post from a good one.
+ * Their UIDs come from their handles (or stay as they are), so running this again updates them.
+ */
+function importFixtures(string $pluginRoot): void
+{
+    $source = json_decode((string)file_get_contents("$pluginRoot/tests/fixtures/forms/contact.json"), true, flags: JSON_THROW_ON_ERROR);
+    $forms = [
+        // Both take enough posts an hour for the checks to run again and again.
+        'fixtureContact' => ['acceptWithoutScript' => true, 'rateLimit' => 1000],
+        'fixtureSpam' => ['spamResponse' => 'message', 'spamMessage' => 'The spam checks caught this post.', 'rateLimit' => 1000],
+    ];
+    foreach ($forms as $handle => $settings) {
+        $uid = static function(string $value) use ($handle): string {
+            $hash = md5("$handle|$value");
+
+            return sprintf('%s-%s-4%s-a%s-%s', substr($hash, 0, 8), substr($hash, 8, 4), substr($hash, 13, 3), substr($hash, 17, 3), substr($hash, 20, 12));
+        };
+        $file = $source;
+        $file['translations'] = [];
+        $json = json_encode($file['form'], JSON_THROW_ON_ERROR);
+        // Every UID in the form, the form's own too, becomes one of this form's.
+        $json = (string)preg_replace_callback('/"uid":"([0-9a-f-]{36})"/', static fn(array $match) => '"uid":"' . $uid($match[1]) . '"', $json);
+        $file['form'] = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        $file['form']['handle'] = $handle;
+        $file['form']['settings'] = $settings + $file['form']['settings'];
+        $plugin = \wedevstudios\quickforms\Plugin::getInstance();
+        // A form made by hand before keeps its UID.
+        $file['form']['uid'] = $plugin->getForms()->getByHandle($handle)?->uid ?? $file['form']['uid'];
+        $plugin->getFormFiles()->import(json_encode($file, JSON_THROW_ON_ERROR));
+    }
+}
+
 function setPermissions(User $editor): void
 {
     $permissions = [
@@ -117,16 +152,19 @@ if ($action === 'update') {
     (new Install())->safeUp();
     ob_end_clean();
     foreach (array_reverse($kept) as $table => $rows) {
-        $columns = Craft::$app->getDb()->getTableSchema($table, true)->columns;
+        $schema = Craft::$app->getDb()->getTableSchema($table, true);
+        $columns = $schema->columns;
         foreach ($rows as $row) {
             Craft::$app->getDb()->createCommand()->insert($table, array_intersect_key($row, $columns))->execute();
         }
-        if ($rows !== [] && isset($columns['id'])) {
+        // Submissions take their IDs from elements, so their table has no sequence.
+        if ($rows !== [] && $schema->sequenceName !== null) {
             Craft::$app->getDb()->createCommand()->resetSequence($table)->execute();
         }
     }
     $transaction->commit();
     linkTemplates($site, $version, true);
+    importFixtures($pluginRoot);
     $editor = User::find()->username('qf-editor')->status(null)->one();
     if ($editor !== null) {
         setPermissions($editor);
@@ -143,6 +181,7 @@ if (!$password) {
 if ($action === 'seed') {
     SeedProject::create($webPath, "http://localhost:$port/", "http://uk.localhost:$port/");
     linkTemplates($site, $version, true);
+    importFixtures($pluginRoot);
 }
 
 foreach (['qf-admin', 'qf-editor'] as $username) {

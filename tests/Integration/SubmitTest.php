@@ -6,6 +6,7 @@ use wedevstudios\quickforms\models\SubmitResult;
 use wedevstudios\quickforms\Plugin;
 use wedevstudios\quickforms\tests\Support\Forms;
 use wedevstudios\quickforms\tests\Support\SeedProject;
+use wedevstudios\quickforms\tests\Support\Visitor;
 
 /**
  * Answers that pass the contact form's checks.
@@ -34,7 +35,7 @@ function goodAnswers(array $changes = []): array
  */
 function send(Form $form, array $input): SubmitResult
 {
-    return Plugin::getInstance()->getSubmit()->submit($form, $input + ['qf' => ['form' => $form->uid]], Craft::$app->getSites()->getPrimarySite());
+    return Plugin::getInstance()->getSubmit()->submit($form, $input + ['qf' => Visitor::qf($form)], Craft::$app->getSites()->getPrimarySite());
 }
 
 /**
@@ -140,17 +141,25 @@ it('keeps what was typed when it isn’t valid, to show it again', function() {
         ->and($result->formError)->toBe('There’s a problem with your answers.');
 });
 
-it('refuses a start stamp that isn’t this form’s, and takes a good one', function() {
+it('catches a start stamp that isn’t this form’s, asks for a reload with an old one, and takes a good one', function() {
     $form = Forms::save();
     $other = Forms::save('other');
     $tokens = Plugin::getInstance()->getTokens();
+    $good = Visitor::qf($form);
 
-    foreach (['nonsense', $tokens->startStamp($other->uid), $tokens->startStamp($form->uid, time() + 3600), substr($tokens->startStamp($form->uid), 0, -1) . 'x'] as $stamp) {
-        $result = send($form, goodAnswers(['qf' => ['form' => $form->uid, 'stamp' => $stamp]]));
-        expect($result->success)->toBeFalse()
-            ->and($result->formError)->toBe('We couldn’t check your answers. Reload the page and try again.');
+    foreach (['nonsense', $tokens->issue($other->uid, time() - 10), $tokens->issue($form->uid, time() + 3600), substr($good['stamp'], 0, -1) . 'x'] as $stamp) {
+        $result = send($form, goodAnswers(['qf' => ['stamp' => $stamp] + $good]));
+        expect($result->success)->toBeTrue()
+            ->and(array_column($result->spamReasons, 'reason'))->toContain('stamp')
+            ->and($result->submission)->toBeNull();
     }
-    expect(send($form, goodAnswers(['qf' => ['form' => $form->uid, 'stamp' => $tokens->startStamp($form->uid)]]))->success)->toBeTrue()
+    $stale = $tokens->issue($form->uid, time() - 86400 - 5);
+    $result = send($form, goodAnswers(['qf' => ['stamp' => $stale, 'pow' => Visitor::proof(explode('.', $stale)[1])] + $good]));
+    expect($result->success)->toBeFalse()
+        ->and($result->formError)->toBe('We couldn’t check your answers. Reload the page and try again.')
+        ->and($result->isSpam())->toBeFalse();
+
+    expect(send($form, goodAnswers(['qf' => $good]))->success)->toBeTrue()
         ->and(Submission::find()->formId($form->id)->count())->toEqual(1);
 });
 

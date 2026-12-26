@@ -123,6 +123,18 @@ final class Renderer extends Component
         }
 
         $formError = $result?->formError;
+        $formSettings = $document['settings'];
+        $providers = $plugin->getSpam()->providers();
+        $captcha = $formSettings['captcha'] !== '' && $providers->hasCaptcha($formSettings['captcha']) ? [
+            'provider' => $formSettings['captcha'],
+            'attributes' => Html::renderTagAttributes([
+                'class' => $classes['captcha'] ?: null,
+                'data-qf-captcha' => $formSettings['captcha'],
+                'data-qf-sitekey' => $providers->siteKey($formSettings['captcha']),
+                'data-qf-consent' => $settings->captchaAfterConsent ? true : null,
+                'data-qf-consent-message' => $settings->captchaAfterConsent ? Craft::t('quick-forms', 'This form can be sent once you allow its spam check, which loads from another service. Allow it in the cookie settings, then send the form again.') : null,
+            ]),
+        ] : null;
 
         return Compat::renderSiteTemplate($template('form'), $common + [
             'pages' => $pages,
@@ -132,6 +144,12 @@ final class Renderer extends Component
                 'errors' => $summary,
             ],
             'submitLabel' => (string)$document['settings']['submitLabel'],
+            // A field only bots fill in. People don't see it, and screen readers and the tab key skip it.
+            'honeypot' => $formSettings['honeypot'] ? [
+                'id' => "$id-url",
+                'label' => Craft::t('quick-forms', 'Leave this field empty'),
+            ] : null,
+            'captcha' => $captcha,
             'formAttributes' => Html::renderTagAttributes([
                 'method' => 'post',
                 'accept-charset' => 'UTF-8',

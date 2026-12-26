@@ -5,7 +5,9 @@ namespace wedevstudios\quickforms\controllers;
 use Craft;
 use craft\web\Response;
 use wedevstudios\quickforms\helpers\Permissions;
+use wedevstudios\quickforms\models\Settings;
 use wedevstudios\quickforms\Plugin;
+use wedevstudios\quickforms\spam\Providers;
 use wedevstudios\quickforms\web\Access;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response as YiiResponse;
@@ -23,15 +25,19 @@ final class SettingsController extends BaseController
         ];
     }
 
-    public function actionIndex(): Response
+    /**
+     * @param Settings|null $settings Settings that didn't save, with their errors
+     */
+    public function actionIndex(?Settings $settings = null): Response
     {
         $readOnly = !$this->allowsAdminChanges();
         $screen = $this->asCpScreen()
             ->title(Craft::t('quick-forms', 'Settings'))
             ->selectedSubnavItem('settings')
             ->contentTemplate('quick-forms/_settings/index', [
-                'settings' => Plugin::getInstance()->getSettings(),
+                'settings' => $settings ?? Plugin::getInstance()->getSettings(),
                 'readOnly' => $readOnly,
+                'services' => self::services(),
             ]);
         if (!$readOnly) {
             $screen->action('quick-forms/settings/save');
@@ -47,13 +53,22 @@ final class SettingsController extends BaseController
         }
         $plugin = Plugin::getInstance();
         $posted = (array)$this->request->getBodyParam('settings', []);
-        // Craft keeps only the settings it's given, so every one is here.
-        $settings = [
-            'defaultRetentionDays' => (int)($posted['defaultRetentionDays'] ?? 0),
-            'storeIpAddresses' => (bool)($posted['storeIpAddresses'] ?? false),
-            'theme' => (string)($posted['theme'] ?? ''),
-            'includeCss' => (bool)($posted['includeCss'] ?? false),
-        ];
+        // Craft keeps only the settings it's given, so every one is here: what was posted, else what's set now.
+        $current = $plugin->getSettings();
+        $settings = [];
+        foreach ($current->getAttributes() as $name => $value) {
+            if (!array_key_exists($name, $posted)) {
+                $settings[$name] = $value;
+                continue;
+            }
+            $new = $posted[$name];
+            $settings[$name] = match (true) {
+                is_bool($value) => (bool)$new,
+                is_int($value) => is_numeric($new) ? (int)$new : -1,
+                is_float($value) => is_numeric($new) ? (float)$new : -1.0,
+                default => is_string($new) ? trim($new) : '',
+            };
+        }
         $model = clone $plugin->getSettings();
         $model->setAttributes($settings, false);
         if (!$model->validate() || !Craft::$app->getPlugins()->savePluginSettings($plugin, $settings)) {
@@ -61,5 +76,33 @@ final class SettingsController extends BaseController
         }
 
         return $this->asSuccess(Craft::t('quick-forms', 'Settings saved.'));
+    }
+
+    /**
+     * The optional services, as the settings screen lists them.
+     *
+     * @return list<array{handle: string, name: string, sends: string, keys: list<array{name: string, label: string}>}>
+     */
+    private static function services(): array
+    {
+        $siteKey = Craft::t('quick-forms', 'Site key');
+        $secretKey = Craft::t('quick-forms', 'Secret key');
+        $apiKey = Craft::t('quick-forms', 'API key');
+        $list = [
+            ['turnstile', 'Cloudflare Turnstile', ['turnstileSiteKey' => $siteKey, 'turnstileSecretKey' => $secretKey]],
+            ['recaptcha', 'Google reCAPTCHA v3', ['recaptchaSiteKey' => $siteKey, 'recaptchaSecretKey' => $secretKey]],
+            ['hcaptcha', 'hCaptcha', ['hcaptchaSiteKey' => $siteKey, 'hcaptchaSecretKey' => $secretKey]],
+            ['friendlycaptcha', 'Friendly Captcha', ['friendlyCaptchaSiteKey' => $siteKey, 'friendlyCaptchaApiKey' => $apiKey]],
+            ['akismet', 'Akismet', ['akismetApiKey' => $apiKey]],
+            ['cleantalk', 'CleanTalk', ['cleantalkApiKey' => $apiKey]],
+            ['oopspam', 'OOPSpam', ['oopspamApiKey' => $apiKey]],
+        ];
+
+        return array_map(static fn(array $service) => [
+            'handle' => $service[0],
+            'name' => $service[1],
+            'sends' => Providers::sends($service[0]),
+            'keys' => array_map(static fn(string $name, string $label) => ['name' => $name, 'label' => $label], array_keys($service[2]), $service[2]),
+        ], $list);
     }
 }

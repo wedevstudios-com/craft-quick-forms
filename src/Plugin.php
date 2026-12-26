@@ -31,6 +31,7 @@ use wedevstudios\quickforms\services\FormFiles;
 use wedevstudios\quickforms\services\Forms;
 use wedevstudios\quickforms\services\Placeholders;
 use wedevstudios\quickforms\services\Renderer;
+use wedevstudios\quickforms\services\Spam;
 use wedevstudios\quickforms\services\Statuses;
 use wedevstudios\quickforms\services\Submit;
 use wedevstudios\quickforms\services\Themes;
@@ -73,6 +74,7 @@ class Plugin extends BasePlugin
                 'forms' => Forms::class,
                 'placeholders' => Placeholders::class,
                 'renderer' => Renderer::class,
+                'spam' => Spam::class,
                 'statuses' => Statuses::class,
                 'submit' => Submit::class,
                 'themes' => Themes::class,
@@ -139,6 +141,11 @@ class Plugin extends BasePlugin
     public function getStatuses(): Statuses
     {
         return $this->get('statuses');
+    }
+
+    public function getSpam(): Spam
+    {
+        return $this->get('spam');
     }
 
     public function getSubmit(): Submit
@@ -290,8 +297,10 @@ class Plugin extends BasePlugin
     private function registerGarbageCollection(): void
     {
         // Forms in the trash longer than `softDeleteDuration` go for good, with their versions and translations.
+        // The spam folder keeps what it caught for `spamRetentionDays`.
         ClassEvents::on(Gc::class, Gc::EVENT_RUN, static function(): void {
             Compat::hardDelete(Table::FORMS);
+            Plugin::getInstance()->getSpam()->deleteExpired();
         });
     }
 }

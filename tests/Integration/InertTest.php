@@ -133,6 +133,7 @@ it('shows the payload as text in a rendered form, with its errors and its messag
             'form' => Web::get($page, [], 'visitors'),
             'errors' => Web::get($page, $headers, 'visitors', 'POST', ['form_params' => $answers(['email' => Inert::PAYLOAD])]),
             'message' => Web::get($page, $headers, 'visitors', 'POST', ['form_params' => $answers(['email' => ''])]),
+            'spam' => Web::get($page, $headers, 'visitors', 'POST', ['form_params' => $answers(['email' => '', 'qf' => ['form' => $form->uid, 'url' => 'x']])]),
         ];
 
         foreach ($responses as $case => $response) {
@@ -142,7 +143,9 @@ it('shows the payload as text in a rendered form, with its errors and its messag
                 ->and(Inert::ranIn($html))->toBe([], $case);
         }
         expect((string)$responses['errors']->getBody())->toContain('data-qf-summary-list')
-            ->and((string)$responses['message']->getBody())->toContain('data-qf-success');
+            ->and((string)$responses['message']->getBody())->toContain('data-qf-success')
+            ->and((string)$responses['spam']->getBody())->not->toContain('data-qf-success')
+            ->and(Plugin::getInstance()->getSpam()->find($form->id))->toHaveCount(1);
     } finally {
         Db::delete(CraftTable::ELEMENTS, ['type' => Submission::class]);
         Forms::removeAll();

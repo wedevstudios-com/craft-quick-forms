@@ -51,4 +51,105 @@
     on: settings.includeCss,
     disabled: readOnly,
   }) }}
+
+  <hr>
+  <h2>{{ 'Spam protection'|t('quick-forms') }}</h2>
+  <p>{{ 'Forms check every post with a honeypot, a time trap, a proof of work and a rate limit, which need no keys. Each form can turn them off in its own settings. The rules below apply to every form that uses content rules.'|t('quick-forms') }}</p>
+  {{ forms.textField({
+    label: 'Keep spam for'|t('quick-forms'),
+    instructions: 'How many days the spam folder keeps what it caught.'|t('quick-forms'),
+    id: 'spamRetentionDays',
+    name: 'settings[spamRetentionDays]',
+    type: 'number',
+    min: 1,
+    max: 365,
+    value: settings.spamRetentionDays,
+    disabled: readOnly,
+    size: 6,
+    errors: settings.getErrors('spamRetentionDays'),
+  }) }}
+  {% for list in [
+    {name: 'blockedWords', label: 'Blocked words'|t('quick-forms'), instructions: 'Words and phrases that make a post spam, one per line. They match whole words, in any case.'|t('quick-forms')},
+    {name: 'blockedEmails', label: 'Blocked email addresses'|t('quick-forms'), instructions: 'One per line.'|t('quick-forms')},
+    {name: 'blockedDomains', label: 'Blocked domains'|t('quick-forms'), instructions: 'Domains in email addresses or links that make a post spam, one per line. A domain covers its subdomains.'|t('quick-forms')},
+    {name: 'blockedIps', label: 'Blocked IP addresses'|t('quick-forms'), instructions: 'Addresses or ranges, such as 203.0.113.0/24, one per line.'|t('quick-forms')},
+  ] %}
+    {{ forms.textareaField({
+      label: list.label,
+      instructions: list.instructions,
+      id: list.name,
+      name: 'settings[' ~ list.name ~ ']',
+      value: attribute(settings, list.name),
+      rows: 4,
+      class: 'code',
+      disabled: readOnly,
+      errors: settings.getErrors(list.name),
+    }) }}
+  {% endfor %}
+  {{ forms.textField({
+    label: 'Most links in a post'|t('quick-forms'),
+    instructions: 'Posts with more links than this in their answers are spam. 0 allows any number.'|t('quick-forms'),
+    id: 'maxLinks',
+    name: 'settings[maxLinks]',
+    type: 'number',
+    min: 0,
+    max: 1000,
+    value: settings.maxLinks,
+    disabled: readOnly,
+    size: 6,
+    errors: settings.getErrors('maxLinks'),
+  }) }}
+  {{ forms.lightswitchField({
+    label: 'Catch random letters'|t('quick-forms'),
+    instructions: 'Posts whose one-line answers look like the random letters bots fill in, such as “XkJdLqPzRt”, are spam.'|t('quick-forms'),
+    id: 'detectGibberish',
+    name: 'settings[detectGibberish]',
+    on: settings.detectGibberish,
+    disabled: readOnly,
+  }) }}
+
+  <hr>
+  <h2>{{ 'Captchas and spam services'|t('quick-forms') }}</h2>
+  <p>{{ 'Optional. A service is used only by forms that choose it, and only once its keys are here. Use environment variables for secret keys, so they stay out of project config.'|t('quick-forms') }}</p>
+  {{ forms.lightswitchField({
+    label: 'Load captchas only after consent'|t('quick-forms'),
+    instructions: 'Captchas wait until your site calls {code} (from your cookie banner, for example) before loading. Until then, forms with a captcha can’t be sent.'|t('quick-forms', {code: 'QuickForms.consent()'}),
+    id: 'captchaAfterConsent',
+    name: 'settings[captchaAfterConsent]',
+    on: settings.captchaAfterConsent,
+    disabled: readOnly,
+  }) }}
+  {% for service in services %}
+    <fieldset class="qf-service">
+      <legend>{{ service.name }}</legend>
+      <p class="light">{{ 'Sends:'|t('quick-forms') }} {{ service.sends }}</p>
+      {% for key in service.keys %}
+        {{ forms.autosuggestField({
+          label: key.label,
+          id: key.name,
+          name: 'settings[' ~ key.name ~ ']',
+          value: attribute(settings, key.name),
+          suggestEnvVars: true,
+          disabled: readOnly,
+          errors: settings.getErrors(key.name),
+        }) }}
+      {% endfor %}
+      {% if service.handle == 'recaptcha' %}
+        {{ forms.textField({
+          label: 'Lowest score that passes'|t('quick-forms'),
+          instructions: 'From 0 (a bot) to 1 (a person). Google suggests 0.5.'|t('quick-forms'),
+          id: 'recaptchaMinScore',
+          name: 'settings[recaptchaMinScore]',
+          type: 'number',
+          min: 0,
+          max: 1,
+          step: 0.1,
+          value: settings.recaptchaMinScore,
+          disabled: readOnly,
+          size: 4,
+          errors: settings.getErrors('recaptchaMinScore'),
+        }) }}
+      {% endif %}
+    </fieldset>
+  {% endfor %}
 </div>

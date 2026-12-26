@@ -16,6 +16,8 @@ final class SubmitResult
      * @param string|null $formError A message about the whole form
      * @param string|null $message Plain text to show after a successful post
      * @param string|null $redirect Where to send the visitor after a successful post
+     * @param list<array{reason: string, detail?: string}> $spamReasons Why the spam checks caught it; a caught post
+     *   may still look like a success to the visitor
      */
     public function __construct(
         public readonly bool $success,
@@ -25,6 +27,12 @@ final class SubmitResult
         public readonly ?string $message = null,
         public readonly ?string $redirect = null,
         public readonly ?Submission $submission = null,
+        public readonly array $spamReasons = [],
     ) {
+    }
+
+    public function isSpam(): bool
+    {
+        return $this->spamReasons !== [];
     }
 }

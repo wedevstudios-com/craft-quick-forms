@@ -51,12 +51,19 @@ class SubmitController extends BaseController
     {
         $form = $this->form($this->request->getQueryParam('form'));
         Compat::setHeader('X-Robots-Tag', 'noindex');
+        $tokens = Plugin::getInstance()->getTokens();
+        $settings = $form->document['settings'];
+        $stamp = $tokens->issue($form->uid);
+        $nonce = explode('.', $stamp)[1];
 
-        return $this->asJson([
+        return $this->asJson(array_filter([
             'form' => $form->uid,
-            'stamp' => Plugin::getInstance()->getTokens()->startStamp($form->uid),
+            'stamp' => $stamp,
+            // The proof of work to solve before sending, and how long to wait at least (the time trap).
+            'proof' => $settings['proofOfWork'] ? $tokens->challenge($nonce) : null,
+            'wait' => (int)$settings['minSeconds'],
             'csrf' => Compat::csrfTokenForOldBrowsers(),
-        ]);
+        ], static fn($value) => $value !== null));
     }
 
     /**

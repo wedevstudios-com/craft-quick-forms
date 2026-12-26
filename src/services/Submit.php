@@ -16,14 +16,15 @@ use wedevstudios\quickforms\Plugin;
  * The submission pipeline. A post goes through fixed stages, in this order:
  *
  * 1. decode and verify tokens (the signed start stamp);
- * 2. spam checks (phase 3);
- * 3. validate the answers against the form version;
+ * 2. spam checks that need no answers, and the rate limit ({@see Spam});
+ * 3. validate the answers against the form version, then the spam checks on valid answers;
  * 4. recompute conditions and calculations (phase 5);
  * 5. store;
  * 6. write delivery rows (emails, integrations: phases 7 and 9);
  * 7. queue them by ID.
  *
- * Nothing is created before stage 5, so a rejected post costs no more than reading the form. What the visitor
+ * Nothing is created before stage 5, so a rejected post costs no more than reading the form, and spam costs one
+ * row in the spam table. What the visitor
  * sees next comes from the form's settings, never from the request.
  */
 final class Submit extends Component
@@ -134,25 +135,41 @@ final class Submit extends Component
     private function run(Form $form, array $document, array $input, Site $site): SubmitResult
     {
         $plugin = Plugin::getInstance();
+        $spam = $plugin->getSpam();
         $settings = $document['settings'];
+        $request = Craft::$app->getRequest();
+        $ip = $request instanceof \craft\web\Request ? $request->getUserIP() : null;
 
-        // 1. Tokens. A missing start stamp is a matter for the spam checks; a wrong one is never valid.
+        // 1. Tokens. A stamp older than a day is a visitor's old tab, not a bot.
         $qf = is_array($input['qf'] ?? null) ? $input['qf'] : [];
-        if (isset($qf['stamp']) && $plugin->getTokens()->verifyStartStamp($qf['stamp'], $form->uid) === null) {
+        $stamp = $spam->stamp($form, $qf);
+        if ($stamp['status'] === 'stale') {
             return new SubmitResult(false, formError: Craft::t('quick-forms', 'We couldn’t check your answers. Reload the page and try again.'));
         }
 
-        // 3. Validation, against the form as it is now (its current version).
+        // 2. The spam checks that need no answers, and the rate limit.
+        if ($spam->rateLimited($form, $settings, $ip)) {
+            return new SubmitResult(false, formError: Craft::t('quick-forms', 'This form has been sent from your connection many times in the last hour. Try again later.'));
+        }
         $values = [];
-        $errors = [];
         foreach ($plugin->getDocuments()->fieldsOf($document) as $field) {
             $type = $plugin->getFieldTypes()->of($field);
-            if (!$type::hasValue()) {
+            if ($type::hasValue()) {
+                $values[$field['uid']] = $type->normalizeValue($input[$field['handle']] ?? null);
+            }
+        }
+        $reasons = $spam->early($settings, $qf, $stamp, $ip);
+        if ($reasons !== []) {
+            return $this->caught($form, $document, $values, $reasons, $site, $ip);
+        }
+
+        // 3. Validation, against the form as it is now (its current version).
+        $errors = [];
+        foreach ($plugin->getDocuments()->fieldsOf($document) as $field) {
+            if (!array_key_exists($field['uid'], $values)) {
                 continue;
             }
-            $value = $type->normalizeValue($input[$field['handle']] ?? null);
-            $values[$field['uid']] = $value;
-            $messages = $type->validateValue($value);
+            $messages = $plugin->getFieldTypes()->of($field)->validateValue($values[$field['uid']]);
             if ($messages !== []) {
                 $errors[$field['uid']] = $messages;
             }
@@ -160,6 +177,17 @@ final class Submit extends Component
         if ($errors !== []) {
             return new SubmitResult(false, $values, $errors, (string)$settings['errorMessage']);
         }
+
+        // The checks on valid answers, which may ask a service. A stamp is used up here, so a visitor can fix
+        // errors and send the form again, but a post can't be sent twice.
+        $reasons = $spam->late($form, $document, $values, $input, $site, $ip);
+        if (!$spam->claim($stamp['nonce'])) {
+            $reasons[] = ['reason' => 'replay'];
+        }
+        if ($reasons !== []) {
+            return $this->caught($form, $document, $values, $reasons, $site, $ip);
+        }
+        $spam->count($form, $ip);
 
         // 5. Store, unless the form keeps nothing.
         $submission = null;
@@ -170,6 +198,28 @@ final class Submit extends Component
         [$message, $redirect] = $this->next($document, $values, $site, $submission);
 
         return new SubmitResult(true, $values, message: $message, redirect: $redirect, submission: $submission);
+    }
+
+    /**
+     * A post the spam checks caught: into the spam folder, and the visitor sees what the form says. By default
+     * that's the usual success, so a bot learns nothing.
+     *
+     * @param array<string, mixed> $document
+     * @param array<string, mixed> $values
+     * @param list<array{reason: string, detail?: string}> $reasons
+     */
+    private function caught(Form $form, array $document, array $values, array $reasons, Site $site, ?string $ip): SubmitResult
+    {
+        $spam = Plugin::getInstance()->getSpam();
+        $spam->count($form, $ip);
+        $spam->store($form, $document, $values, $reasons, $site, $ip);
+        $settings = $document['settings'];
+        if ($settings['spamResponse'] === 'message') {
+            return new SubmitResult(false, formError: (string)$settings['spamMessage'], spamReasons: $reasons);
+        }
+        [$message, $redirect] = $this->next($document, $values, $site, null);
+
+        return new SubmitResult(true, message: $message, redirect: $redirect, spamReasons: $reasons);
     }
 
     /**

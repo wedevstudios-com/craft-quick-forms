@@ -46,6 +46,10 @@ final class Inert
                 'successMessage' => $p,
                 'errorMessage' => $p,
                 'description' => $p,
+                'spamMessage' => $p,
+                'spamResponse' => 'message',
+                // The tests post as a browser without JavaScript.
+                'acceptWithoutScript' => true,
             ],
             'pages' => [[
                 'uid' => StringHelper::UUID(),

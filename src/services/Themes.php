@@ -23,7 +23,7 @@ final class Themes extends Component
         'root', 'form', 'page', 'row', 'field', 'fieldInvalid', 'label', 'legend', 'fieldset', 'required', 'help',
         'error', 'input', 'inputInvalid', 'textarea', 'select', 'choices', 'choice', 'choiceHorizontal',
         'choiceInput', 'choiceLabel', 'affix', 'affixText', 'heading', 'paragraph', 'summary', 'summaryTitle',
-        'summaryList', 'summaryLink', 'actions', 'button', 'success', 'visuallyHidden',
+        'summaryList', 'summaryLink', 'captcha', 'actions', 'button', 'success', 'visuallyHidden',
     ];
 
     /**
@@ -109,6 +109,7 @@ final class Themes extends Component
             'summaryTitle' => 'text-lg font-semibold',
             'summaryList' => 'mt-2 list-disc pl-5 text-red-800 underline',
             'summaryLink' => 'inline-block py-1 font-semibold',
+            'captcha' => 'mb-4',
             'actions' => '',
             'button' => 'rounded-md bg-gray-900 px-5 py-2 font-semibold text-white',
             'success' => 'rounded-md border-2 border-green-800 p-4 text-gray-900',
@@ -152,6 +153,7 @@ final class Themes extends Component
             'summaryTitle' => 'h5 alert-heading',
             'summaryList' => 'mb-0',
             'summaryLink' => 'd-inline-block py-1 link-danger fw-semibold',
+            'captcha' => 'mb-3',
             'actions' => 'mt-3',
             'button' => 'btn btn-primary',
             'success' => 'alert alert-success',

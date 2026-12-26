@@ -22,12 +22,80 @@ final class Settings extends Model
     /** Whether the plain theme brings its own stylesheet. Off for sites that style the `qf-` classes themselves. */
     public bool $includeCss = true;
 
+    /** How long the spam folder keeps what it caught, in days. */
+    public int $spamRetentionDays = 30;
+
+    /** Words and phrases that make a post spam, one per line, matched as whole words in any case. */
+    public string $blockedWords = '';
+
+    /** Email addresses that make a post spam, one per line. */
+    public string $blockedEmails = '';
+
+    /** Domains (and their subdomains) that make a post spam, in an email address or a link. One per line. */
+    public string $blockedDomains = '';
+
+    /** IP addresses and ranges (`203.0.113.0/24`) whose posts are spam, one per line. */
+    public string $blockedIps = '';
+
+    /** The most links a post may have in all its answers; 0 for no limit. */
+    public int $maxLinks = 3;
+
+    /** Whether names and other short answers that look like random letters make a post spam. */
+    public bool $detectGibberish = true;
+
+    /** Captchas wait until the site calls `QuickForms.consent()` (after its cookie banner), instead of loading on the visitor's first interaction with a form. */
+    public bool $captchaAfterConsent = false;
+
+    // The optional services' keys. Each can be an environment variable reference, such as `$TURNSTILE_SECRET`.
+    public string $turnstileSiteKey = '';
+    public string $turnstileSecretKey = '';
+    public string $recaptchaSiteKey = '';
+    public string $recaptchaSecretKey = '';
+    /** The lowest reCAPTCHA v3 score that passes, from 0 (a bot) to 1 (a person). */
+    public float $recaptchaMinScore = 0.5;
+    public string $hcaptchaSiteKey = '';
+    public string $hcaptchaSecretKey = '';
+    public string $friendlyCaptchaSiteKey = '';
+    public string $friendlyCaptchaApiKey = '';
+    public string $akismetApiKey = '';
+    public string $cleantalkApiKey = '';
+    public string $oopspamApiKey = '';
+
+    /** The settings that are keys, which the settings screen shows as environment variable fields. */
+    public const KEYS = [
+        'turnstileSiteKey', 'turnstileSecretKey', 'recaptchaSiteKey', 'recaptchaSecretKey', 'hcaptchaSiteKey',
+        'hcaptchaSecretKey', 'friendlyCaptchaSiteKey', 'friendlyCaptchaApiKey', 'akismetApiKey', 'cleantalkApiKey',
+        'oopspamApiKey',
+    ];
+
+    /** The settings that are lists, one entry per line. */
+    public const LISTS = ['blockedWords', 'blockedEmails', 'blockedDomains', 'blockedIps'];
+
     protected function defineRules(): array
     {
         return [
             [['defaultRetentionDays'], 'integer', 'min' => 1, 'max' => 3650],
-            [['storeIpAddresses', 'includeCss'], 'boolean'],
+            [['spamRetentionDays'], 'integer', 'min' => 1, 'max' => 365],
+            [['maxLinks'], 'integer', 'min' => 0, 'max' => 1000],
+            [['recaptchaMinScore'], 'number', 'min' => 0, 'max' => 1],
+            [['storeIpAddresses', 'includeCss', 'detectGibberish', 'captchaAfterConsent'], 'boolean'],
             [['theme'], 'in', 'range' => ['plain', 'tailwind', 'bootstrap']],
+            [self::LISTS, 'string', 'max' => 65000],
+            [self::KEYS, 'string', 'max' => 500],
+            [self::KEYS, 'validateKey'],
         ];
+    }
+
+    /**
+     * Secret keys belong in environment variables, not in project config, which is committed: a secret must be a
+     * reference like `$TURNSTILE_SECRET`. Site keys are public and may be written out.
+     */
+    public function validateKey(string $attribute): void
+    {
+        $value = trim((string)$this->$attribute);
+        $secret = !str_ends_with($attribute, 'SiteKey');
+        if ($value !== '' && $secret && preg_match('/^\$[A-Z_][A-Z0-9_]*$/', $value) !== 1) {
+            $this->addError($attribute, \Craft::t('quick-forms', 'Use an environment variable, such as {example}, so the secret isn’t stored in project config.', ['example' => '$' . strtoupper(preg_replace('/(?<!^)[A-Z]/', '_$0', $attribute) ?? $attribute)]));
+        }
     }
 }

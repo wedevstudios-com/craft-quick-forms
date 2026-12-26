@@ -1,8 +1,9 @@
 {#-
   Quick Forms: a form. To change it, copy this file to templates/_quick-forms/form.twig in your project.
-  Everything here is plain values, escaped on output. `formAttributes`, `hiddenInputs` and each field's
-  `attributes` and `wrapperAttributes` are HTML that the plugin built and escaped; the attribute lists start
-  with a space (`<form{{ formAttributes|raw }}>`).
+  Everything here is plain values, escaped on output. `formAttributes`, `hiddenInputs`, `captcha.attributes` and
+  each field's `attributes` and `wrapperAttributes` are HTML that the plugin built and escaped; the attribute
+  lists start with a space (`<form{{ formAttributes|raw }}>`). Keep the honeypot (`qf[url]`) hidden with your
+  visually-hidden class: spam checks call any post that fills it in spam.
 -#}
 <div id="{{ id }}" class="{{ classes.root }}" data-qf-root>
   <form{{ formAttributes|raw }}>
@@ -26,6 +27,15 @@
       {% endfor %}
     </div>
     {% endfor %}
+    {% if honeypot %}
+    <div class="{{ classes.visuallyHidden }}" aria-hidden="true">
+      <label for="{{ honeypot.id }}">{{ honeypot.label }}</label>
+      <input type="text" id="{{ honeypot.id }}" name="qf[url]" value="" tabindex="-1" autocomplete="off">
+    </div>
+    {% endif %}
+    {% if captcha %}
+    <div{{ captcha.attributes|raw }}></div>
+    {% endif %}
     <div class="{{ classes.visuallyHidden }}" role="status" data-qf-status></div>
     <div class="{{ classes.actions }}">
       <button type="submit" class="{{ classes.button }}">{{ submitLabel }}</button>

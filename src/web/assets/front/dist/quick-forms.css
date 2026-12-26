@@ -183,6 +183,14 @@
   display: none;
 }
 
+:where(.qf-captcha) {
+  margin-block-end: 1rem;
+}
+
+:where(.qf-captcha:empty) {
+  display: none;
+}
+
 :where(.qf-button) {
   min-block-size: 2.75rem;
   padding: 0.5rem 1.5rem;
