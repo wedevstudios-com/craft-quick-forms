@@ -1,0 +1,37 @@
+{# Forms in the trash, until Craft's garbage collection removes them. #}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+<div class="qf qf-screen">
+  <p>{{ 'Forms stay in the trash for as long as the site keeps deleted content, then go for good with their versions.'|t('quick-forms') }}</p>
+  {% if forms is empty %}
+    <div class="zilch"><p>{{ 'The trash is empty.'|t('quick-forms') }}</p></div>
+  {% else %}
+    <table class="data fullwidth">
+      <caption class="visually-hidden">{{ 'Trash'|t('quick-forms') }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ 'Name'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Handle'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Deleted'|t('quick-forms') }}</th>
+          <th scope="col"><span class="visually-hidden">{{ 'Actions'|t('quick-forms') }}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for form in forms %}
+          <tr>
+            <th scope="row">{{ form.name }}</th>
+            <td><code>{{ form.handle }}</code></td>
+            <td>{{ form.dateDeleted|timestamp('short') }}</td>
+            <td>
+              <form method="post" accept-charset="UTF-8">
+                {{ actionInput('quick-forms/forms/restore') }}
+                {{ csrfInput() }}
+                {{ hiddenInput('formId', form.id) }}
+                <button type="submit" class="btn small">{{ 'Restore'|t('quick-forms') }}<span class="visually-hidden"> {{ form.name }}</span></button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+</div>

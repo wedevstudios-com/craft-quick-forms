@@ -14,7 +14,7 @@ Notes for working on the plugin. Not shipped (see `.gitattributes`).
   them, so their names must contain “test”.
 - **Lab site.** `../../qf-lab` (port 8087, database `qf_lab`) has Formie, Freeform, Wheel Form and Contact Form with
   Contact Form Extensions, each with sample forms and submissions, for the importers. How they were made is in
-  `qf-lab/fixtures/README.md`. The main dev sites stay free of other form plugins' data.
+  `qf-lab/fixtures/README.md`.
 - **Builder.** The form builder is Preact, built with Vite: `npm install`, then `npm run build` (or `npm run watch`).
   The built files in `src/web/assets/builder/dist` are committed, so sites never need Node; a test fails when they
   are older than the source.
@@ -104,6 +104,36 @@ Tested in `tests/Integration/RateLimitTest.php` on the same six combinations.
   window. On Craft 6 it's atomic (Laravel's `Cache::add()` then `increment()`); on Craft 5 it's a read and a write,
   which can miss a hit or two under heavy concurrency, enough for spam limits. `Compat::hits()` reads without
   counting.
+
+## Forms and their documents
+
+- A form is a row in `quickforms_forms` holding one **form document** (`services\Documents`): its pages, rows and
+  fields, settings, and later its rules, notifications and integrations. Everything that reads a form reads the
+  document. The form's handle and name are copied to columns for lookups; its status (on or off) and group aren't in
+  the document, so turning a form off doesn't make a version.
+- Form settings are in the document's `settings`, not in a column of their own, so export and versions carry them.
+- Documents are checked strictly (`Documents::check()`): unknown keys, wrong types, field types that aren't
+  registered, reserved handles (the plugin's request names, Craft's reserved words and the CSRF token name, in any
+  case), duplicate handles or UIDs, and the limits in `Documents::MAX_*`. Values of the wrong type are refused,
+  not converted, so a broken import is noticed.
+- **Key order:** PostgreSQL's `jsonb` and MySQL's `json` store keys in their own order, so `Forms` normalises every
+  document it reads. Comparing two documents means comparing `Documents::encode()` of normalised ones.
+- Every save that changes the document adds a row to `quickforms_formversions`; restoring a version saves a copy of
+  it as the newest. Translations aren't versioned: saving drops texts whose keys are gone.
+- Deleting moves a form to the trash (`dateDeleted`); Craft's garbage collection removes it after
+  `softDeleteDuration`, with its versions and translations (foreign keys cascade).
+- Field types: one class per type in `src/fields`, registered in `services\FieldTypes` (and by others through
+  `FieldTypes::EVENT_REGISTER_FIELD_TYPES`). A type describes its settings for `helpers\Schema`; the document
+  names the type by its short name, never a class.
+- Placeholders (`services\Placeholders`) are a fixed list filled in one pass; nothing is run and nothing filled in is
+  read again. Values for addresses are encoded and values for headers lose their line breaks there.
+- Files: `services\FormFiles` exports one form with its status, group and translations, and imports by UID
+  (`quick-forms/forms/export`, `import`, `import-folder`). The same form gives the same bytes, so files can live in a
+  repository and be diffed.
+- Project config holds submission statuses (`quickForms.statuses`) and email layouts (`quickForms.emailLayouts`);
+  the plugin's settings are Craft's own `plugins.quick-forms.settings`. A rebuild keeps `quickForms` as it is.
+- `tests/Integration/InertTest.php` puts Twig, HTML and script into every text property and checks each channel
+  that stores, sends or shows it. Every new channel (front end, emails, GraphQL, MCP, exports) adds a case there.
 
 ## Repository
 

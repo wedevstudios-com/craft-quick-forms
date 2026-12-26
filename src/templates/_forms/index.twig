@@ -1,8 +1,91 @@
-{# The list of forms. #}
+{# The list of forms. Every text here comes from a form and is escaped as text. #}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% import '_includes/forms.twig' as forms %}
 <div class="qf qf-screen">
+  {% if can.create or can.import or (can.delete and trashed) %}
+    <div class="flex qf-toolbar">
+      {% if can.create %}
+        <a class="btn submit add icon" href="{{ cpUrl('quick-forms/forms/new') }}">{{ 'New form'|t('quick-forms') }}</a>
+      {% endif %}
+      {% if can.import %}
+        <form method="post" accept-charset="UTF-8" enctype="multipart/form-data" class="flex">
+          {{ actionInput('quick-forms/forms/import') }}
+          {{ csrfInput() }}
+          <label for="qf-import-file">{{ 'Import a form file'|t('quick-forms') }}</label>
+          <input type="file" id="qf-import-file" name="file" accept=".json,application/json" required>
+          <button type="submit" class="btn">{{ 'Import'|t('quick-forms') }}</button>
+        </form>
+      {% endif %}
+      {% if can.delete and trashed %}
+        <a class="btn" href="{{ cpUrl('quick-forms/forms/trash') }}">{{ 'Trash ({count})'|t('quick-forms', {count: trashed}) }}</a>
+      {% endif %}
+    </div>
+  {% endif %}
+
   {% if forms is empty %}
     <div class="zilch">
       <p>{{ 'No forms yet.'|t('quick-forms') }}</p>
     </div>
+  {% else %}
+    <table class="data fullwidth">
+      <caption class="visually-hidden">{{ 'Forms'|t('quick-forms') }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ 'Name'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Handle'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Group'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Status'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Fields'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Last change'|t('quick-forms') }}</th>
+          <th scope="col"><span class="visually-hidden">{{ 'Actions'|t('quick-forms') }}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for form in forms %}
+          <tr>
+            <th scope="row">{{ form.name }}</th>
+            <td><code>{{ form.handle }}</code></td>
+            <td>{{ form.groupName ?? '' }}</td>
+            <td>
+              <span class="status {{ form.isEnabled() ? 'green' : 'disabled' }}" aria-hidden="true"></span>
+              {{ form.isEnabled() ? 'On'|t('quick-forms') : 'Off'|t('quick-forms') }}
+            </td>
+            <td>{{ form.fieldCount() }}</td>
+            <td>{{ form.dateUpdated|timestamp('short') }}</td>
+            <td class="qf-actions">
+              <div class="flex">
+                {% if can.edit %}
+                  <a class="btn small" href="{{ cpUrl('quick-forms/forms/' ~ form.id ~ '/versions') }}">{{ 'Versions'|t('quick-forms') }}<span class="visually-hidden"> {{ form.name }}</span></a>
+                  <a class="btn small" href="{{ actionUrl('quick-forms/forms/export', {formId: form.id}) }}" download>{{ 'Export'|t('quick-forms') }}<span class="visually-hidden"> {{ form.name }}</span></a>
+                  <form method="post" accept-charset="UTF-8">
+                    {{ actionInput('quick-forms/forms/set-status') }}
+                    {{ csrfInput() }}
+                    {{ hiddenInput('formId', form.id) }}
+                    {{ hiddenInput('status', form.isEnabled() ? 'disabled' : 'enabled') }}
+                    <button type="submit" class="btn small">{{ form.isEnabled() ? 'Turn off'|t('quick-forms') : 'Turn on'|t('quick-forms') }}<span class="visually-hidden"> {{ form.name }}</span></button>
+                  </form>
+                {% endif %}
+                {% if can.create %}
+                  <form method="post" accept-charset="UTF-8">
+                    {{ actionInput('quick-forms/forms/duplicate') }}
+                    {{ csrfInput() }}
+                    {{ hiddenInput('formId', form.id) }}
+                    <button type="submit" class="btn small">{{ 'Copy'|t('quick-forms') }}<span class="visually-hidden"> {{ form.name }}</span></button>
+                  </form>
+                {% endif %}
+                {% if can.delete %}
+                  <form method="post" accept-charset="UTF-8">
+                    {{ actionInput('quick-forms/forms/delete') }}
+                    {{ csrfInput() }}
+                    {{ hiddenInput('formId', form.id) }}
+                    <button type="submit" class="btn small">{{ 'Delete'|t('quick-forms') }}<span class="visually-hidden"> {{ form.name }}</span></button>
+                  </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   {% endif %}
 </div>

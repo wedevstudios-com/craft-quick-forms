@@ -6,14 +6,28 @@ use Craft;
 use craft\base\Model;
 use craft\base\Plugin as BasePlugin;
 use craft\console\Application as ConsoleApplication;
+use craft\events\ConfigEvent;
+use craft\events\RebuildConfigEvent;
 use craft\events\RegisterUrlRulesEvent;
 use craft\events\RegisterUserPermissionsEvent;
 use craft\helpers\UrlHelper;
+use craft\services\Gc;
+use craft\services\ProjectConfig;
 use craft\services\UserPermissions;
 use craft\web\UrlManager;
+use wedevstudios\quickforms\db\Table;
 use wedevstudios\quickforms\helpers\ClassEvents;
+use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\helpers\Permissions;
 use wedevstudios\quickforms\models\Settings;
+use wedevstudios\quickforms\services\Documents;
+use wedevstudios\quickforms\services\EmailLayouts;
+use wedevstudios\quickforms\services\FieldTypes;
+use wedevstudios\quickforms\services\FormFiles;
+use wedevstudios\quickforms\services\Forms;
+use wedevstudios\quickforms\services\Placeholders;
+use wedevstudios\quickforms\services\Statuses;
+use wedevstudios\quickforms\services\Translations;
 
 /**
  * Quick Forms plugin.
@@ -40,7 +54,16 @@ class Plugin extends BasePlugin
     public static function config(): array
     {
         return [
-            'components' => [],
+            'components' => [
+                'documents' => Documents::class,
+                'emailLayouts' => EmailLayouts::class,
+                'fieldTypes' => FieldTypes::class,
+                'formFiles' => FormFiles::class,
+                'forms' => Forms::class,
+                'placeholders' => Placeholders::class,
+                'statuses' => Statuses::class,
+                'translations' => Translations::class,
+            ],
         ];
     }
 
@@ -56,6 +79,48 @@ class Plugin extends BasePlugin
 
         $this->registerPermissions();
         $this->registerCpRoutes();
+        $this->registerProjectConfigHandlers();
+        $this->registerGarbageCollection();
+    }
+
+    public function getDocuments(): Documents
+    {
+        return $this->get('documents');
+    }
+
+    public function getEmailLayouts(): EmailLayouts
+    {
+        return $this->get('emailLayouts');
+    }
+
+    public function getFieldTypes(): FieldTypes
+    {
+        return $this->get('fieldTypes');
+    }
+
+    public function getFormFiles(): FormFiles
+    {
+        return $this->get('formFiles');
+    }
+
+    public function getForms(): Forms
+    {
+        return $this->get('forms');
+    }
+
+    public function getPlaceholders(): Placeholders
+    {
+        return $this->get('placeholders');
+    }
+
+    public function getStatuses(): Statuses
+    {
+        return $this->get('statuses');
+    }
+
+    public function getTranslations(): Translations
+    {
+        return $this->get('translations');
     }
 
     public function getCpNavItem(): ?array
@@ -125,8 +190,41 @@ class Plugin extends BasePlugin
             static function(RegisterUrlRulesEvent $event): void {
                 $event->rules['quick-forms'] = 'quick-forms/forms/index';
                 $event->rules['quick-forms/forms'] = 'quick-forms/forms/index';
+                $event->rules['quick-forms/forms/trash'] = 'quick-forms/forms/trash';
+                $event->rules['quick-forms/forms/new'] = 'quick-forms/forms/new';
+                $event->rules['quick-forms/forms/<formId:\\d+>/versions'] = 'quick-forms/forms/versions';
                 $event->rules['quick-forms/settings'] = 'quick-forms/settings/index';
             }
         );
+    }
+
+    private function registerProjectConfigHandlers(): void
+    {
+        // Resolve services when an event fires, not now, so handlers never hold a replaced instance.
+        $statuses = static fn(ConfigEvent $event) => self::getInstance()->getStatuses()->handleChange($event);
+        $layouts = static fn(ConfigEvent $event) => self::getInstance()->getEmailLayouts()->handleChange($event);
+        Craft::$app->getProjectConfig()
+            ->onAdd(Statuses::CONFIG_PATH . '.{uid}', $statuses)
+            ->onUpdate(Statuses::CONFIG_PATH . '.{uid}', $statuses)
+            ->onRemove(Statuses::CONFIG_PATH . '.{uid}', $statuses)
+            ->onAdd(EmailLayouts::CONFIG_PATH . '.{uid}', $layouts)
+            ->onUpdate(EmailLayouts::CONFIG_PATH . '.{uid}', $layouts)
+            ->onRemove(EmailLayouts::CONFIG_PATH . '.{uid}', $layouts);
+
+        // What the plugin keeps in project config is only there, so a rebuild carries it over as it is.
+        ClassEvents::on(ProjectConfig::class, ProjectConfig::EVENT_REBUILD, static function(RebuildConfigEvent $event): void {
+            $config = Craft::$app->getProjectConfig()->get(self::PROJECT_CONFIG_PATH);
+            if (is_array($config) && $config !== []) {
+                $event->config[self::PROJECT_CONFIG_PATH] = $config;
+            }
+        });
+    }
+
+    private function registerGarbageCollection(): void
+    {
+        // Forms in the trash longer than `softDeleteDuration` go for good, with their versions and translations.
+        ClassEvents::on(Gc::class, Gc::EVENT_RUN, static function(): void {
+            Compat::hardDelete(Table::FORMS);
+        });
     }
 }

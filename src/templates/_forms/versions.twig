@@ -1,0 +1,46 @@
+{# Every saved version of a form. Restoring one saves a copy of it as the newest. #}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% set sources = {
+  cp: 'Control panel'|t('quick-forms'),
+  console: 'Console'|t('quick-forms'),
+  import: 'Import'|t('quick-forms'),
+  restore: 'Control panel'|t('quick-forms'),
+  duplicate: 'Control panel'|t('quick-forms'),
+} %}
+<div class="qf qf-screen">
+  <table class="data fullwidth">
+    <caption class="visually-hidden">{{ 'Versions'|t('quick-forms') }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ 'Version'|t('quick-forms') }}</th>
+        <th scope="col">{{ 'Saved'|t('quick-forms') }}</th>
+        <th scope="col">{{ 'By'|t('quick-forms') }}</th>
+        <th scope="col">{{ 'Note'|t('quick-forms') }}</th>
+        <th scope="col"><span class="visually-hidden">{{ 'Actions'|t('quick-forms') }}</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for version in versions %}
+        <tr>
+          <th scope="row">{{ version.num }}</th>
+          <td>{{ version.dateCreated|timestamp('short') }}</td>
+          <td>{{ version.author ?? sources[version.source] ?? version.source }}</td>
+          <td>{{ version.note ?? '' }}</td>
+          <td>
+            {% if version.num == form.version %}
+              <span class="light">{{ 'Current'|t('quick-forms') }}</span>
+            {% else %}
+              <form method="post" accept-charset="UTF-8">
+                {{ actionInput('quick-forms/forms/restore-version') }}
+                {{ csrfInput() }}
+                {{ hiddenInput('formId', form.id) }}
+                {{ hiddenInput('num', version.num) }}
+                <button type="submit" class="btn small">{{ 'Restore'|t('quick-forms') }}<span class="visually-hidden"> {{ 'version {num}'|t('quick-forms', {num: version.num}) }}</span></button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

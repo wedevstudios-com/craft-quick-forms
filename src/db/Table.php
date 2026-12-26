@@ -7,6 +7,10 @@ namespace wedevstudios\quickforms\db;
  */
 final class Table
 {
+    public const FORMS = '{{%quickforms_forms}}';
+    public const FORM_VERSIONS = '{{%quickforms_formversions}}';
+    public const TRANSLATIONS = '{{%quickforms_translations}}';
+
     /**
      * Every table the plugin makes, in the order they can be dropped.
      *
@@ -14,6 +18,10 @@ final class Table
      */
     public static function all(): array
     {
-        return [];
+        return [
+            self::TRANSLATIONS,
+            self::FORM_VERSIONS,
+            self::FORMS,
+        ];
     }
 }

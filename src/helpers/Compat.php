@@ -181,6 +181,15 @@ final class Compat
     }
 
     /**
+     * Removes rows of a table that have been in the trash longer than Craft's `softDeleteDuration`. Craft 6 runs
+     * it through Laravel's query builder, which takes a table's name without Yii's `{{%…}}`.
+     */
+    public static function hardDelete(string $table): void
+    {
+        Craft::$app->getGc()->hardDelete(self::isCraft6() ? trim($table, '{}%') : $table);
+    }
+
+    /**
      * The database the site runs on: `pgsql`, `mysql` or `mariadb`.
      */
     public static function database(): string

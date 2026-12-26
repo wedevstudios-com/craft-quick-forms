@@ -1,0 +1,141 @@
+{
+    "quickForms": 1,
+    "status": "enabled",
+    "group": "Website",
+    "form": {
+        "schema": 1,
+        "uid": "cb336572-6e4a-4803-9f31-6a73284b34e4",
+        "handle": "contact",
+        "name": "Contact us",
+        "settings": {
+            "submitLabel": "Send message",
+            "successMessage": "Thanks, {field:firstName}. We’ll reply within two working days."
+        },
+        "pages": [
+            {
+                "uid": "5739aae0-34c8-401a-9dd9-c1dee0092066",
+                "label": "Your message",
+                "rows": [
+                    {
+                        "uid": "4f92ee0f-4dd8-4f0d-8749-1de18e792ba4",
+                        "fields": [
+                            {
+                                "uid": "b73ec937-391a-4c18-a30d-9f5e7cb7b97e",
+                                "type": "text",
+                                "handle": "firstName",
+                                "label": "First name",
+                                "instructions": "",
+                                "required": true,
+                                "hideLabel": false,
+                                "settings": {
+                                    "autocomplete": "given-name"
+                                }
+                            },
+                            {
+                                "uid": "70652122-81b3-4f02-bb0e-bf077f99e5c7",
+                                "type": "text",
+                                "handle": "lastName",
+                                "label": "Last name",
+                                "instructions": "",
+                                "required": false,
+                                "hideLabel": false,
+                                "settings": {
+                                    "autocomplete": "family-name"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "uid": "52ad8242-34dd-4d7e-9070-7a81d0be1fd4",
+                        "fields": [
+                            {
+                                "uid": "258926d8-9a06-45c5-a4ed-77e557a9bf8a",
+                                "type": "email",
+                                "handle": "email",
+                                "label": "Email",
+                                "instructions": "We only use it to reply.",
+                                "required": true,
+                                "hideLabel": false,
+                                "settings": {}
+                            }
+                        ]
+                    },
+                    {
+                        "uid": "a719a290-7b98-459f-8804-583eed84ab39",
+                        "fields": [
+                            {
+                                "uid": "b4c725b7-e389-4b78-8830-db38622e84e2",
+                                "type": "dropdown",
+                                "handle": "topic",
+                                "label": "Topic",
+                                "instructions": "",
+                                "required": false,
+                                "hideLabel": false,
+                                "settings": {
+                                    "options": [
+                                        {
+                                            "label": "Sales",
+                                            "value": "sales",
+                                            "selected": false
+                                        },
+                                        {
+                                            "label": "Support",
+                                            "value": "support",
+                                            "selected": false
+                                        },
+                                        {
+                                            "label": "Something else",
+                                            "value": "other",
+                                            "selected": false
+                                        }
+                                    ],
+                                    "placeholder": "Choose a topic"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "uid": "6bfb3dc0-d82c-472c-9c4e-7c867a66a4a4",
+                        "fields": [
+                            {
+                                "uid": "7930583c-0c8b-4502-9041-df6560d75d91",
+                                "type": "textarea",
+                                "handle": "message",
+                                "label": "Message",
+                                "instructions": "",
+                                "required": true,
+                                "hideLabel": false,
+                                "settings": {
+                                    "rows": 6
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "uid": "fb371527-2669-4a22-9fd3-ddfee9c86dec",
+                        "fields": [
+                            {
+                                "uid": "f4952216-bf9e-47e6-bb14-35fa417cecab",
+                                "type": "consent",
+                                "handle": "privacy",
+                                "label": "Privacy",
+                                "instructions": "",
+                                "required": true,
+                                "hideLabel": false,
+                                "settings": {}
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "translations": [
+        {
+            "site": null,
+            "language": "de",
+            "key": "b73ec937-391a-4c18-a30d-9f5e7cb7b97e.label",
+            "text": "Vorname"
+        }
+    ]
+}

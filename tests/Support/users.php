@@ -49,7 +49,7 @@ function savedUserWith(string $username, string ...$permissions): User
 function asUser(array $permissions, callable $callback): void
 {
     $name = 'qf-test-' . bin2hex(random_bytes(4));
-    $user = savedUserWith($name, 'accessCp', ...$permissions);
+    $user = savedUserWith($name, 'accessCp', 'accessPlugin-quick-forms', ...$permissions);
     try {
         $callback($name, $user);
     } finally {
@@ -101,5 +101,20 @@ function yiiQueriesDuring(callable $callback): int
     } finally {
         [$logger->messages, $logger->flushInterval] = [$messages, $flush];
         [$db->enableLogging, $db->enableProfiling] = [$logging, $profiling];
+    }
+}
+
+/**
+ * Lets the test server change project config, which this process has loaded already. The test has to put
+ * everything back the same way; then what's loaded here is right again.
+ */
+function lettingTheServerSave(callable $test): void
+{
+    $version = (new craft\db\Query())->select(['configVersion'])->from('{{%info}}')->scalar();
+    try {
+        $test();
+    } finally {
+        Craft::$app->getDb()->createCommand()->update('{{%info}}', ['configVersion' => $version])->execute();
+        Craft::$app->getCache()->flush();
     }
 }

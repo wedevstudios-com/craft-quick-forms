@@ -1,0 +1,137 @@
+<?php
+
+namespace wedevstudios\quickforms\services;
+
+use Craft;
+use craft\base\Component;
+use craft\models\Site;
+use DateTimeInterface;
+use wedevstudios\quickforms\Plugin;
+
+/**
+ * Fills in placeholders such as `{field:email}`, `{form.name}`, `{site.name}` and `{submission.id}` in subjects,
+ * messages, recipients and redirect addresses.
+ *
+ * This is a fixed list, not a template language: nothing is ever run, and what a placeholder brings in isn't
+ * looked at again, so an answer that contains `{form.name}` or `{{ … }}` stays as it is. Text for HTML is escaped
+ * by whoever prints it, after this; values in an address are encoded here, and values for an email header lose
+ * their line breaks here.
+ */
+class Placeholders extends Component
+{
+    /** Values as they are. */
+    public const TEXT = 'text';
+
+    /** Values encoded for a part of a URL; the rest of the address stays as written. */
+    public const URL = 'url';
+
+    /** One line, without control characters, for email headers. */
+    public const HEADER = 'header';
+
+    /** Anything written like a placeholder, known or not. */
+    private const PATTERN = '/\{([a-z][a-zA-Z0-9_]*(?:[.:][a-zA-Z0-9_]+)*)\}/';
+
+    /**
+     * The placeholders, for screens that list them.
+     *
+     * @return array<string, array{label: string, help: string}>
+     */
+    public static function definitions(): array
+    {
+        $define = static fn(string $label, string $help): array => ['label' => $label, 'help' => $help];
+
+        return [
+            'field:handle' => $define(Craft::t('quick-forms', 'Answer'), Craft::t('quick-forms', 'The answer to a field, by its handle')),
+            'form.name' => $define(Craft::t('quick-forms', 'Form name'), Craft::t('quick-forms', 'The form’s name')),
+            'form.handle' => $define(Craft::t('quick-forms', 'Form handle'), Craft::t('quick-forms', 'The form’s handle')),
+            'site.name' => $define(Craft::t('quick-forms', 'Site name'), Craft::t('quick-forms', 'The name of the site the form was sent from')),
+            'site.url' => $define(Craft::t('quick-forms', 'Site address'), Craft::t('quick-forms', 'The address of the site the form was sent from')),
+            'submission.id' => $define(Craft::t('quick-forms', 'Submission number'), Craft::t('quick-forms', 'The submission’s number')),
+            'submission.uid' => $define(Craft::t('quick-forms', 'Submission UID'), Craft::t('quick-forms', 'The submission’s unique ID')),
+            'submission.date' => $define(Craft::t('quick-forms', 'Date sent'), Craft::t('quick-forms', 'When the form was sent')),
+            'submission.url' => $define(Craft::t('quick-forms', 'Submission link'), Craft::t('quick-forms', 'The submission in the control panel')),
+        ];
+    }
+
+    /**
+     * Placeholders in a text that don't exist, or name a field the form doesn't have.
+     *
+     * @param array<string, mixed> $document
+     * @return string[]
+     */
+    public function unknown(string $template, array $document): array
+    {
+        $known = array_diff(array_keys(self::definitions()), ['field:handle']);
+        $documents = Plugin::getInstance()->getDocuments();
+        $unknown = [];
+        preg_match_all(self::PATTERN, $template, $matches);
+        foreach ($matches[1] as $name) {
+            if (in_array($name, $known, true)) {
+                continue;
+            }
+            if (str_starts_with($name, 'field:') && $documents->fieldByHandle($document, substr($name, 6)) !== null) {
+                continue;
+            }
+            $unknown[] = $name;
+        }
+
+        return array_values(array_unique($unknown));
+    }
+
+    /**
+     * A text with its placeholders filled in. Unknown placeholders and fields without an answer become nothing.
+     *
+     * @param array{document: array<string, mixed>, values?: array<string, mixed>, site?: ?Site, submission?: array{id?: int, uid?: string, date?: DateTimeInterface, url?: string}} $context
+     *   `values` holds the answers by field UID
+     * @param string $as {@see self::TEXT}, {@see self::URL} or {@see self::HEADER}
+     */
+    public function resolve(string $template, array $context, string $as = self::TEXT): string
+    {
+        $resolved = preg_replace_callback(self::PATTERN, function(array $match) use ($context, $as): string {
+            $value = $this->value($match[1], $context);
+
+            return match ($as) {
+                self::URL => rawurlencode($value),
+                self::HEADER => $this->oneLine($value),
+                default => $value,
+            };
+        }, $template) ?? '';
+
+        return $as === self::HEADER ? $this->oneLine($resolved) : $resolved;
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    private function value(string $name, array $context): string
+    {
+        $document = $context['document'];
+        $site = $context['site'] ?? null;
+        $submission = $context['submission'] ?? [];
+        if (str_starts_with($name, 'field:')) {
+            $field = Plugin::getInstance()->getDocuments()->fieldByHandle($document, substr($name, 6));
+            if ($field === null) {
+                return '';
+            }
+
+            return Plugin::getInstance()->getFieldTypes()->of($field)->valueAsText($context['values'][$field['uid']] ?? null);
+        }
+
+        return match ($name) {
+            'form.name' => (string)$document['name'],
+            'form.handle' => (string)$document['handle'],
+            'site.name' => $site?->getName() ?? '',
+            'site.url' => $site?->getBaseUrl() ?? '',
+            'submission.id' => isset($submission['id']) ? (string)$submission['id'] : '',
+            'submission.uid' => $submission['uid'] ?? '',
+            'submission.date' => isset($submission['date']) ? Craft::$app->getFormatter()->asDatetime($submission['date'], 'short') : '',
+            'submission.url' => $submission['url'] ?? '',
+            default => '',
+        };
+    }
+
+    private function oneLine(string $value): string
+    {
+        return trim((string)preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $value));
+    }
+}

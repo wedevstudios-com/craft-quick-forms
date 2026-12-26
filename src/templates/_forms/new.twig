@@ -1,0 +1,37 @@
+{# A new, empty form. The builder adds its fields. #}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% import '_includes/forms.twig' as forms %}
+<div class="qf qf-screen">
+  {{ forms.textField({
+    label: 'Name'|t('quick-forms'),
+    id: 'name',
+    name: 'name',
+    value: craft.app.request.getBodyParam('name'),
+    required: true,
+    maxlength: 255,
+    errors: errors.name ?? null,
+  }) }}
+  {{ forms.textField({
+    label: 'Handle'|t('quick-forms'),
+    instructions: 'How templates and the API name the form. Letters, digits and underscores, starting with a letter.'|t('quick-forms'),
+    id: 'handle',
+    name: 'handle',
+    class: 'code',
+    value: craft.app.request.getBodyParam('handle'),
+    required: true,
+    maxlength: 64,
+    errors: errors.handle ?? null,
+  }) }}
+  {{ forms.textField({
+    label: 'Group'|t('quick-forms'),
+    instructions: 'Optional. Forms in the same group are listed together.'|t('quick-forms'),
+    id: 'groupName',
+    name: 'groupName',
+    value: craft.app.request.getBodyParam('groupName'),
+    maxlength: 255,
+    list: 'qf-groups',
+  }) }}
+  <datalist id="qf-groups">
+    {% for group in groups %}<option value="{{ group }}">{% endfor %}
+  </datalist>
+</div>

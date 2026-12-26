@@ -1,0 +1,19 @@
+/* Quick Forms: the plugin's control panel screens. Only what's inside .qf. */
+.qf-toolbar {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+.qf-toolbar form {
+  gap: 8px;
+}
+.qf-actions .flex {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.qf .btn.small {
+  white-space: nowrap;
+}
+.qf table.data th[scope="row"] {
+  overflow-wrap: anywhere;
+}
