@@ -1,0 +1,132 @@
+<?php
+
+namespace wedevstudios\quickforms;
+
+use Craft;
+use craft\base\Model;
+use craft\base\Plugin as BasePlugin;
+use craft\console\Application as ConsoleApplication;
+use craft\events\RegisterUrlRulesEvent;
+use craft\events\RegisterUserPermissionsEvent;
+use craft\helpers\UrlHelper;
+use craft\services\UserPermissions;
+use craft\web\UrlManager;
+use wedevstudios\quickforms\helpers\ClassEvents;
+use wedevstudios\quickforms\helpers\Permissions;
+use wedevstudios\quickforms\models\Settings;
+
+/**
+ * Quick Forms plugin.
+ *
+ * Accessible, cache-proof forms for Craft CMS.
+ *
+ * @method static Plugin getInstance()
+ * @method Settings getSettings()
+ */
+class Plugin extends BasePlugin
+{
+    public const HANDLE = 'quick-forms';
+
+    /** Where the plugin keeps its settings structure in project config. */
+    public const PROJECT_CONFIG_PATH = 'quickForms';
+
+    public string $schemaVersion = '1.0.0';
+    public bool $hasCpSettings = true;
+    public bool $hasCpSection = true;
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function config(): array
+    {
+        return [
+            'components' => [],
+        ];
+    }
+
+    public function init(): void
+    {
+        parent::init();
+        // A reinstall in the same process makes a new instance; its predecessor's handlers must go first.
+        ClassEvents::detachAll();
+
+        if (Craft::$app instanceof ConsoleApplication) {
+            $this->controllerNamespace = 'wedevstudios\\quickforms\\console\\controllers';
+        }
+
+        $this->registerPermissions();
+        $this->registerCpRoutes();
+    }
+
+    public function getCpNavItem(): ?array
+    {
+        $item = parent::getCpNavItem();
+        if ($item === null) {
+            return null;
+        }
+        $subnav = $this->cpSubnav();
+        if ($subnav === []) {
+            return null;
+        }
+        $item['label'] = Craft::t(self::HANDLE, 'Forms');
+        $item['url'] = reset($subnav)['url'];
+        $item['subnav'] = $subnav;
+
+        return $item;
+    }
+
+    public function getSettingsResponse(): mixed
+    {
+        return Craft::$app->getResponse()->redirect(UrlHelper::cpUrl('quick-forms/settings'));
+    }
+
+    protected function createSettingsModel(): ?Model
+    {
+        return new Settings();
+    }
+
+    /**
+     * Subnav items the current user may see.
+     *
+     * @return array<string, array{label: string, url: string}>
+     */
+    private function cpSubnav(): array
+    {
+        $items = [];
+        if (Permissions::can(Permissions::VIEW_FORMS)) {
+            $items['forms'] = ['label' => Craft::t(self::HANDLE, 'Forms'), 'url' => 'quick-forms/forms'];
+        }
+        if (Permissions::can(Permissions::MANAGE_SETTINGS)) {
+            $items['settings'] = ['label' => Craft::t(self::HANDLE, 'Settings'), 'url' => 'quick-forms/settings'];
+        }
+
+        return $items;
+    }
+
+    private function registerPermissions(): void
+    {
+        ClassEvents::on(
+            UserPermissions::class,
+            UserPermissions::EVENT_REGISTER_PERMISSIONS,
+            static function(RegisterUserPermissionsEvent $event): void {
+                $event->permissions[] = [
+                    'heading' => Craft::t(self::HANDLE, 'Quick Forms'),
+                    'permissions' => Permissions::definitions(),
+                ];
+            }
+        );
+    }
+
+    private function registerCpRoutes(): void
+    {
+        ClassEvents::on(
+            UrlManager::class,
+            UrlManager::EVENT_REGISTER_CP_URL_RULES,
+            static function(RegisterUrlRulesEvent $event): void {
+                $event->rules['quick-forms'] = 'quick-forms/forms/index';
+                $event->rules['quick-forms/forms'] = 'quick-forms/forms/index';
+                $event->rules['quick-forms/settings'] = 'quick-forms/settings/index';
+            }
+        );
+    }
+}

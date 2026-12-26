@@ -1,0 +1,514 @@
+<?php
+
+namespace wedevstudios\quickforms\helpers;
+
+use Craft;
+use craft\base\ElementInterface;
+use craft\db\Connection;
+use craft\db\mysql\QueryBuilder as MysqlQueryBuilder;
+use craft\db\pgsql\QueryBuilder as PgsqlQueryBuilder;
+use craft\elements\User;
+use craft\helpers\ArrayHelper;
+use craft\web\View;
+use DateTime;
+use GuzzleHttp\Client;
+use GuzzleHttp\Utils as GuzzleUtils;
+use RuntimeException;
+use wedevstudios\quickforms\compat\craft5\Cache as Craft5Cache;
+use wedevstudios\quickforms\compat\craft5\Migrations as Craft5Migrations;
+use wedevstudios\quickforms\compat\craft5\QueueJob as Craft5QueueJob;
+use wedevstudios\quickforms\compat\craft5\TemplateRoots as Craft5TemplateRoots;
+use wedevstudios\quickforms\compat\craft6\Authorization;
+use wedevstudios\quickforms\compat\craft6\Cache;
+use wedevstudios\quickforms\compat\craft6\Counter;
+use wedevstudios\quickforms\compat\craft6\Encryption;
+use wedevstudios\quickforms\compat\craft6\Environment;
+use wedevstudios\quickforms\compat\craft6\Headers;
+use wedevstudios\quickforms\compat\craft6\Locale;
+use wedevstudios\quickforms\compat\craft6\Migrations;
+use wedevstudios\quickforms\compat\craft6\QueueJob;
+use wedevstudios\quickforms\compat\craft6\Scheduling;
+use wedevstudios\quickforms\compat\craft6\TemplateRoots;
+use wedevstudios\quickforms\Plugin;
+use yii\db\Expression;
+use yii\db\JsonExpression;
+
+/**
+ * The few things that differ between Craft 5 and Craft 6 (through its Yii 2 adapter), and between
+ * PostgreSQL, MySQL and MariaDB.
+ *
+ * Everything version-specific is decided here or in a class it chooses, so the rest of the plugin is
+ * written once.
+ */
+final class Compat
+{
+    /**
+     * What answers the plugin's HTTP requests instead of the network: a Guzzle handler. Only for tests.
+     *
+     * @var callable|null
+     */
+    public static $httpHandler = null;
+
+    private static ?bool $craft6 = null;
+
+    public static function isCraft6(): bool
+    {
+        return self::$craft6 ??= class_exists(\CraftCms\Cms\Cms::class);
+    }
+
+    /**
+     * The file that can override the plugin's settings, as people find it in their project.
+     */
+    public static function configFile(): string
+    {
+        return (self::isCraft6() ? 'config/craft/' : 'config/') . Plugin::HANDLE . '.php';
+    }
+
+    /**
+     * Whether the site runs in dev mode: Craft 5's devMode setting, or Laravel's APP_DEBUG on Craft 6.
+     */
+    public static function isDevMode(): bool
+    {
+        return self::isCraft6()
+            ? Environment::isDebug()
+            : Craft::$app->getConfig()->getGeneral()->devMode;
+    }
+
+    /**
+     * The name of the environment the site runs in, such as `production`: CRAFT_ENVIRONMENT on Craft 5,
+     * APP_ENV on Craft 6.
+     */
+    public static function environment(): string
+    {
+        return self::isCraft6() ? Environment::name() : (string)(Craft::$app->env ?? '');
+    }
+
+    /**
+     * Returns cached data, or makes it and caches it until something it was made from changes.
+     *
+     * @param callable(): mixed $make
+     * @param string[] $tags
+     */
+    public static function remember(string $key, callable $make, array $tags): mixed
+    {
+        return self::isCraft6() ? Cache::remember($key, $make, $tags) : Craft5Cache::remember($key, $make, $tags);
+    }
+
+    /**
+     * Makes what's being cached, here or in a template, depend on tags, and expire at a time.
+     *
+     * @param string[] $tags
+     */
+    public static function dependOn(array $tags, ?DateTime $expires = null): void
+    {
+        if (self::isCraft6()) {
+            Cache::depend($tags, $expires);
+        } else {
+            Craft5Cache::depend($tags, $expires);
+        }
+    }
+
+    /**
+     * @param string[] $tags
+     */
+    public static function invalidateTags(array $tags): void
+    {
+        if (self::isCraft6()) {
+            Cache::invalidate($tags);
+        } else {
+            Craft5Cache::invalidate($tags);
+        }
+    }
+
+    /**
+     * Counts one more event under a key and returns how many there were in the current window of `$seconds`.
+     *
+     * The count lives in Craft's cache, in plain PHP for both versions, so it doesn't depend on Yii's rate
+     * limiter (which Craft 6's project routes can bypass) or on Laravel's middleware. Windows are fixed: a
+     * key's count starts again at the next multiple of `$seconds`.
+     */
+    public static function countHit(string $key, int $seconds): int
+    {
+        $window = intdiv(time(), max(1, $seconds));
+        $cacheKey = 'quick-forms:hits:' . hash('sha256', $key) . ":$window";
+        if (self::isCraft6()) {
+            return Counter::increment($cacheKey, $seconds);
+        }
+        $cache = Craft::$app->getCache();
+        // Yii's caches have no atomic increment. Under heavy concurrency a few hits may go uncounted, which
+        // only makes a limit slightly more lenient.
+        $count = (int)$cache->get($cacheKey) + 1;
+        $cache->set($cacheKey, $count, $seconds + 1);
+
+        return $count;
+    }
+
+    /**
+     * How many events a key has had in the current window, without counting one.
+     */
+    public static function hits(string $key, int $seconds): int
+    {
+        $window = intdiv(time(), max(1, $seconds));
+        $cacheKey = 'quick-forms:hits:' . hash('sha256', $key) . ":$window";
+
+        return self::isCraft6() ? Counter::get($cacheKey) : (int)Craft::$app->getCache()->get($cacheKey);
+    }
+
+    /**
+     * Sets a header on the response to this request.
+     */
+    public static function setHeader(string $name, string $value): void
+    {
+        if (self::isCraft6()) {
+            Headers::set($name, $value);
+        } else {
+            Craft::$app->getResponse()->getHeaders()->set($name, $value);
+        }
+    }
+
+    /**
+     * Answers with a text that isn't HTML instead of the page a template made.
+     */
+    public static function answerAs(string $type, string $body): string
+    {
+        self::setHeader('Content-Type', "$type; charset=utf-8");
+        self::setHeader('X-Content-Type-Options', 'nosniff');
+        if (self::isCraft6()) {
+            Headers::onlyBody($body);
+        }
+
+        return $body;
+    }
+
+    /**
+     * The database the site runs on: `pgsql`, `mysql` or `mariadb`.
+     */
+    public static function database(): string
+    {
+        $db = Craft::$app->getDb();
+        if ($db->getDriverName() === 'pgsql') {
+            return 'pgsql';
+        }
+
+        // Craft's connection on both versions; Craft 6 declares Yii's.
+        return $db instanceof Connection && $db->getIsMaria() ? 'mariadb' : 'mysql';
+    }
+
+    public static function isPgsql(): bool
+    {
+        return Craft::$app->getDb()->getDriverName() === 'pgsql';
+    }
+
+    /**
+     * SQL for one value in a JSON column, as text: PostgreSQL's `#>>`, MySQL's `->>`, MariaDB's
+     * `JSON_UNQUOTE(JSON_EXTRACT())`.
+     *
+     * @param string[] $path Keys, such as a field's UID; quoted by Craft's query builder
+     */
+    public static function jsonValue(string $column, array $path): Expression
+    {
+        $builder = Craft::$app->getDb()->getQueryBuilder();
+        if (!$builder instanceof MysqlQueryBuilder && !$builder instanceof PgsqlQueryBuilder) {
+            throw new RuntimeException('Unknown database.');
+        }
+
+        return new Expression($builder->jsonExtract($column, $path));
+    }
+
+    /**
+     * A value for a JSON column, written the same way on every database. Yii encodes a string a second time on
+     * PostgreSQL and MySQL, and MariaDB's JSON columns are text, which takes no array.
+     *
+     * @param array<mixed> $value
+     */
+    public static function json(array $value): JsonExpression
+    {
+        return new JsonExpression($value);
+    }
+
+    /**
+     * SQL for one value in a JSON column as a number, for comparisons and sorting. Text that isn't a number
+     * gives null on every database instead of an error.
+     *
+     * @param string[] $path
+     */
+    public static function jsonNumber(string $column, array $path): Expression
+    {
+        $value = self::jsonValue($column, $path)->expression;
+
+        return new Expression(match (self::database()) {
+            'pgsql' => "(CASE WHEN ($value) ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ($value)::numeric END)",
+            default => "(CASE WHEN ($value) REGEXP '^-?[0-9]+(\\\\.[0-9]+)?$' THEN CAST(($value) AS DECIMAL(65,10)) END)",
+        });
+    }
+
+    /**
+     * A query condition on one value in a JSON column, with the same meaning on every database.
+     *
+     * @param string[] $path
+     * @param string $operator `=`, `!=`, `contains`, `starts` (without case), `empty` or `notEmpty`; numbers use `<`, `<=`, `>`, `>=`
+     * @return array<int|string, mixed>
+     */
+    public static function jsonCondition(string $column, array $path, string $operator, string|int|float|null $value = null): array
+    {
+        $text = self::jsonValue($column, $path);
+        // Text compares without case everywhere: MySQL's JSON values have a binary collation, MariaDB's don't.
+        $lower = new Expression("LOWER({$text->expression})");
+        $folded = mb_strtolower((string)$value);
+
+        return match ($operator) {
+            '=' => ['=', $lower, $folded],
+            '!=' => ['or', ['!=', $lower, $folded], ['is', $text, null]],
+            'contains' => ['like', $lower, $folded],
+            'starts' => ['like', $lower, strtr($folded, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%', false],
+            'empty' => ['or', ['is', $text, null], ['=', $text, '']],
+            'notEmpty' => ['and', ['not', ['is', $text, null]], ['!=', $text, '']],
+            '<', '<=', '>', '>=' => [$operator, self::jsonNumber($column, $path), (float)$value],
+            default => throw new RuntimeException("Unknown operator: $operator"),
+        };
+    }
+
+    /**
+     * A Guzzle client set up as Craft's own (config/guzzle.php and the HTTP proxy). Craft 5's
+     * `Craft::createGuzzleClient()` calls a function Guzzle has deprecated, so it's built here.
+     *
+     * @param array<string, mixed> $config
+     */
+    public static function httpClient(array $config = []): Client
+    {
+        if (self::$httpHandler !== null) {
+            $config['handler'] = self::$httpHandler;
+        }
+        if (self::isCraft6()) {
+            return Craft::createGuzzleClient($config);
+        }
+        $configService = Craft::$app->getConfig();
+        $merged = ArrayHelper::merge(
+            ['headers' => ['User-Agent' => 'Craft/' . Craft::$app->getVersion() . ' ' . GuzzleUtils::defaultUserAgent()]],
+            $configService->getConfigFromFile('guzzle'),
+            $config,
+        );
+        if ($configService->getGeneral()->httpProxy) {
+            $merged['proxy'] = $configService->getGeneral()->httpProxy;
+        }
+
+        return new Client($merged);
+    }
+
+    /**
+     * Craft's template view. Craft 6 declares the getter with Yii's base type; the object is Craft's.
+     */
+    public static function view(): View
+    {
+        $view = Craft::$app->getView();
+        if (!$view instanceof View) {
+            throw new RuntimeException('Craft’s view component is not a craft\\web\\View.');
+        }
+
+        return $view;
+    }
+
+    /**
+     * Runs a task (see `jobs\Tasks`) in the background: Craft's queue on Craft 5, Laravel's on Craft 6.
+     *
+     * @param array<string, scalar|null> $args IDs and other plain values only
+     * @param int $delay Seconds to wait first
+     */
+    public static function queue(string $task, array $args, string $description, int $delay = 0): void
+    {
+        if (self::isCraft6()) {
+            QueueJob::push($task, $args, $description, $delay);
+
+            return;
+        }
+
+        $job = new Craft5QueueJob(['task' => $task, 'args' => $args, 'description' => $description]);
+        $delay > 0 ? Craft::$app->getQueue()->delay($delay)->push($job) : Craft::$app->getQueue()->push($job);
+    }
+
+    /**
+     * Registers a task with Craft 6's scheduler, every five minutes. Craft 5 has no scheduler of its own:
+     * there the console command runs from cron.
+     *
+     * @param callable(): mixed $task
+     */
+    public static function scheduleEveryFiveMinutes(string $name, callable $task): void
+    {
+        if (self::isCraft6()) {
+            Scheduling::everyFiveMinutes($name, $task);
+        }
+    }
+
+    /**
+     * The key that's this site's own: Craft 5's security key, Craft 6's application key. Only for making others
+     * from it that don't give it away.
+     */
+    public static function siteSecret(): string
+    {
+        return self::isCraft6() ? Encryption::key() : (string)Craft::$app->getConfig()->getGeneral()->securityKey;
+    }
+
+    /**
+     * Encrypts a secret with the site's key (Craft 5's security key, Craft 6's application key), as text
+     * that fits in a database column.
+     */
+    public static function encrypt(string $value): string
+    {
+        if (self::isCraft6()) {
+            return Encryption::encrypt($value);
+        }
+
+        return base64_encode(Craft::$app->getSecurity()->encryptByKey($value, null));
+    }
+
+    /**
+     * Decrypts what {@see encrypt()} made; null when it can't, such as after the key changed.
+     */
+    public static function decrypt(string $value): ?string
+    {
+        if (self::isCraft6()) {
+            return Encryption::decrypt($value);
+        }
+        $raw = base64_decode($value, true);
+        $decrypted = $raw !== false ? Craft::$app->getSecurity()->decryptByKey($raw, null) : false;
+
+        return is_string($decrypted) ? $decrypted : null;
+    }
+
+    /**
+     * Makes a folder of templates available under a name, in site and control panel templates alike.
+     */
+    public static function registerTemplateRoot(string $name, string $path): void
+    {
+        if (self::isCraft6()) {
+            TemplateRoots::register($name, $path);
+        } else {
+            Craft5TemplateRoots::register($name, $path);
+        }
+    }
+
+    /**
+     * Runs a callback with Craft translating and formatting in the given language (such as a site's), then
+     * restores the language of the request.
+     *
+     * @template T
+     * @param callable(): T $callback
+     * @return T
+     */
+    public static function withLanguage(?string $language, callable $callback): mixed
+    {
+        if ($language === null || $language === '') {
+            return $callback();
+        }
+
+        if (self::isCraft6()) {
+            $previous = Locale::get();
+            Locale::set($language);
+            try {
+                return $callback();
+            } finally {
+                Locale::set($previous);
+            }
+        }
+
+        $previous = Craft::$app->language;
+        Craft::$app->language = $language;
+        try {
+            return $callback();
+        } finally {
+            Craft::$app->language = $previous;
+        }
+    }
+
+    /**
+     * The language Craft currently translates into.
+     */
+    public static function language(): string
+    {
+        return self::isCraft6() ? Locale::get() : Craft::$app->language;
+    }
+
+    /**
+     * The names of the plugin's migrations that have run, as Craft records them.
+     *
+     * @return string[]
+     */
+    public static function appliedMigrations(object $migrator): array
+    {
+        return self::isCraft6() ? Migrations::applied($migrator) : Craft5Migrations::applied($migrator);
+    }
+
+    /**
+     * Runs the plugin's migrations that aren't among `$had`, leaving the others recorded as run.
+     *
+     * @param string[] $had
+     */
+    public static function runMigrationsExcept(object $migrator, array $had): void
+    {
+        if (self::isCraft6()) {
+            Migrations::runExcept($migrator, $had);
+        } else {
+            Craft5Migrations::runExcept($migrator, $had);
+        }
+    }
+
+    /**
+     * Whether a user (the signed-in user by default) may view an element, after authorization events.
+     */
+    public static function canView(ElementInterface $element, ?User $user = null): bool
+    {
+        return self::authorize('view', $element, $user);
+    }
+
+    /**
+     * Whether a user (the signed-in user by default) may save an element, after authorization events.
+     */
+    public static function canSave(ElementInterface $element, ?User $user = null): bool
+    {
+        return self::authorize('save', $element, $user);
+    }
+
+    /**
+     * Says what's wrong with a model or an element, for whoever tried to save it.
+     */
+    public static function addError(object $model, string $attribute, string $message): void
+    {
+        if (method_exists($model, 'errors')) {
+            $model->errors()->add($attribute, $message);
+        } elseif (method_exists($model, 'addError')) {
+            $model->addError($attribute, $message);
+        }
+    }
+
+    /**
+     * Validation errors of a model or element, as `attribute => messages`. Craft 6 elements keep them in a
+     * Laravel message bag; everything else uses Yii's getErrors().
+     *
+     * @return array<string, string[]>
+     */
+    public static function errors(object $model): array
+    {
+        if (method_exists($model, 'errors')) {
+            return $model->errors()->getMessages();
+        }
+        if (method_exists($model, 'getErrors')) {
+            return $model->getErrors();
+        }
+
+        return [];
+    }
+
+    private static function authorize(string $ability, ElementInterface $element, ?User $user): bool
+    {
+        $user ??= Craft::$app->getUser()->getIdentity();
+        if ($user === null) {
+            return false;
+        }
+        if (self::isCraft6()) {
+            return Authorization::check($ability, $element, $user);
+        }
+        $elements = Craft::$app->getElements();
+
+        return $ability === 'view' ? $elements->canView($element, $user) : $elements->canSave($element, $user);
+    }
+}

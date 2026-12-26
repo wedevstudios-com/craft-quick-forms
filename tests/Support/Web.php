@@ -1,0 +1,174 @@
+<?php
+
+namespace wedevstudios\quickforms\tests\Support;
+
+use Craft;
+use GuzzleHttp\Client;
+use GuzzleHttp\Exception\TransferException;
+use Psr\Http\Message\ResponseInterface;
+use RuntimeException;
+
+/**
+ * Requests to the test site over HTTP. The first one starts PHP's web server on the same database, config and
+ * storage as the tests, and it stops with them.
+ *
+ * The server only sees what was committed: call `withoutTransaction()` first, and undo what the test changes.
+ */
+final class Web
+{
+    /** @var array<string, array{resource, int}> Servers by the environment they run in */
+    private static array $servers = [];
+
+    private static bool $stopsWithTests = false;
+
+    /**
+     * @param string $url With the host of one of the test sites
+     * @param array<string, string> $headers
+     * @param string $environment The name of the environment the site says it runs in. `locked` allows no admin changes;
+     *   `visitors` is like a live site, without developer mode and with a cache that lasts, which the tests can't clear
+     * @param array<string, mixed> $options More of Guzzle's request options, such as `form_params`
+     */
+    public static function get(string $url, array $headers = [], string $environment = 'production', string $method = 'GET', array $options = []): ResponseInterface
+    {
+        // What tests change in project config, which the server reads from the database.
+        Craft::$app->getProjectConfig()->saveModifiedConfigData();
+
+        $parts = parse_url($url);
+        $path = ($parts['path'] ?? '/') . (isset($parts['query']) ? "?{$parts['query']}" : '');
+
+        return self::request($method, $path, $environment, $options + [
+            'headers' => $headers + ['Host' => $parts['host'], 'X-Forwarded-Proto' => 'https'],
+        ]);
+    }
+
+    /**
+     * Opens a control panel screen or sends a form or JSON to an action, as a user.
+     *
+     * @param array<string, mixed>|null $form
+     * @param array<string, mixed>|null $json
+     * @param array<string, string> $headers
+     */
+    public static function cp(string $username, string $path, ?array $form = null, ?array $json = null, string $environment = 'production', array $headers = []): ResponseInterface
+    {
+        Craft::$app->getProjectConfig()->saveModifiedConfigData();
+
+        return self::request($form === null && $json === null ? 'GET' : 'POST', "/admin/$path", $environment, array_filter([
+            'form_params' => $form,
+            'json' => $json,
+        ], is_array(...)) + [
+            'headers' => $headers + [
+                'Host' => 'test.example.test',
+                'X-Forwarded-Proto' => 'https',
+                'X-Test-User' => $username,
+                // What a browser says about a form of the site itself; Craft 6 asks for nothing more.
+                'Sec-Fetch-Site' => 'same-origin',
+                'Origin' => 'https://test.example.test',
+            ] + ($json !== null ? ['Accept' => 'application/json'] : []),
+        ]);
+    }
+
+    /**
+     * The database queries that a request runs, as SQL.
+     *
+     * @param array<string, string> $headers
+     * @return string[]
+     */
+    public static function queries(string $url, array $headers = []): array
+    {
+        $file = getenv('QF_TEST_RUN') . '/storage/' . ($name = 'queries-' . bin2hex(random_bytes(6)) . '.json');
+        self::get($url, ['X-Test-Queries' => $name] + $headers, 'visitors');
+        for ($i = 0; $i < 100 && !is_file($file); $i++) {
+            usleep(20000);
+        }
+        $queries = json_decode((string)file_get_contents($file), true);
+        unlink($file);
+
+        return $queries;
+    }
+
+    /** @param array<string, mixed> $options */
+    private static function request(string $method, string $path, string $environment, array $options): ResponseInterface
+    {
+        $port = self::port($environment);
+        try {
+            return (new Client())->request($method, "http://127.0.0.1:$port$path", $options + [
+                'allow_redirects' => false,
+                'http_errors' => false,
+                'timeout' => 30,
+            ]);
+        } catch (TransferException $e) {
+            throw self::crash($environment, $e) ?? $e;
+        }
+    }
+
+    /** What to say when PHP itself crashed. Only this test fails then: the next request starts a new server. */
+    private static function crash(string $environment, TransferException $e): ?RuntimeException
+    {
+        for ($i = 0; $i < 25 && ($status = proc_get_status(self::$servers[$environment][0]))['running']; $i++) {
+            usleep(20000);
+        }
+        if ($status['running']) {
+            return null;
+        }
+        unset(self::$servers[$environment]);
+        $how = $status['signaled'] ? "signal {$status['termsig']}" : "exit code {$status['exitcode']}";
+        $log = array_slice(@file(self::log($environment), FILE_IGNORE_NEW_LINES) ?: [], -10);
+
+        return new RuntimeException('PHP ' . PHP_VERSION . "’s web server stopped with $how, now or after the request before this one. {$e->getMessage()}\n" . implode("\n", $log), 0, $e);
+    }
+
+    private static function log(string $environment): string
+    {
+        return getenv('QF_TEST_RUN') . "/storage/logs/web-$environment.log";
+    }
+
+    private static function port(string $environment): int
+    {
+        if (isset(self::$servers[$environment])) {
+            return self::$servers[$environment][1];
+        }
+
+        $socket = stream_socket_server('tcp://127.0.0.1:0');
+        $port = (int)substr((string)strrchr((string)stream_socket_get_name($socket, false), ':'), 1);
+        fclose($socket);
+        $log = self::log($environment);
+        $process = proc_open(
+            // PHP has its JIT compiler off by default, but GitHub's has it on, and the one of PHP 8.2 and 8.3 crashes.
+            [PHP_BINARY, '-d', 'memory_limit=512M', '-d', 'opcache.jit=disable', '-d', 'opcache.jit_buffer_size=0', '-S', "127.0.0.1:$port", dirname(__DIR__) . '/web.php'],
+            [1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']],
+            $pipes,
+            null,
+            [
+                'QF_TEST_ENVIRONMENT' => $environment,
+                'APP_ENV' => $environment,
+                'QF_TEST_AUTOLOAD' => CraftApp::isCraft6() ? getenv('QF_CRAFT6_ROOT') . '/vendor/autoload.php' : dirname(__DIR__, 2) . '/vendor/autoload.php',
+                // The tests have no session to keep a token in.
+                'CRAFT_ENABLE_CSRF_PROTECTION' => 'false',
+                'SESSION_DRIVER' => 'file',
+                'CRAFT_ALLOW_ADMIN_CHANGES' => $environment === 'locked' ? 'false' : 'true',
+            ] + ($environment === 'visitors' ? ['CRAFT_DEV_MODE' => 'false', 'APP_DEBUG' => 'false', 'CACHE_STORE' => 'file'] : []) + getenv(),
+        );
+        if (!is_resource($process)) {
+            throw new RuntimeException('Could not start the web server.');
+        }
+        self::$servers[$environment] = [$process, $port];
+        if (!self::$stopsWithTests) {
+            self::$stopsWithTests = true;
+            register_shutdown_function(static function(): void {
+                foreach (self::$servers as [$server]) {
+                    proc_terminate($server);
+                }
+            });
+        }
+        for ($i = 0; $i < 100; $i++) {
+            $connection = @fsockopen('127.0.0.1', $port, $code, $message, 0.1);
+            if ($connection) {
+                fclose($connection);
+
+                return $port;
+            }
+            usleep(50000);
+        }
+        throw new RuntimeException("The web server didn’t start; see $log.");
+    }
+}

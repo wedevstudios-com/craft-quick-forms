@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'Change advanced form settings' => 'Erweiterte Formulareinstellungen ändern',
+    'Create forms' => 'Formulare erstellen',
+    'Default retention period' => 'Standard-Aufbewahrungsdauer',
+    'Delete forms' => 'Formulare löschen',
+    'Delete submissions' => 'Einsendungen löschen',
+    'Edit forms' => 'Formulare bearbeiten',
+    'Edit submissions, notes and statuses' => 'Einsendungen, Notizen und Status bearbeiten',
+    'Export submissions' => 'Einsendungen exportieren',
+    'Forms' => 'Formulare',
+    'How many days new forms keep their submissions. Each form can change its own period.' => 'Wie viele Tage neue Formulare ihre Einsendungen aufbewahren. Jedes Formular kann seine eigene Dauer festlegen.',
+    'Manage Quick Forms settings' => 'Einstellungen von Quick Forms verwalten',
+    'No forms yet.' => 'Noch keine Formulare.',
+    'Quick Forms' => 'Quick Forms',
+    'Review the spam folder' => 'Den Spam-Ordner prüfen',
+    'Search, export and erase personal data' => 'Personenbezogene Daten suchen, exportieren und löschen',
+    'Settings' => 'Einstellungen',
+    'Settings can’t be changed in this environment, because admin changes are turned off.' => 'Die Einstellungen können in dieser Umgebung nicht geändert werden, weil Admin-Änderungen ausgeschaltet sind.',
+    'Spam protection, privacy, integrations, payments, redirects and anything that sends data elsewhere.' => 'Spamschutz, Datenschutz, Integrationen, Zahlungen, Weiterleitungen und alles, was Daten an andere Stellen sendet.',
+    'This includes every submission of every form.' => 'Das umfasst jede Einsendung jedes Formulars.',
+    'View forms' => 'Formulare ansehen',
+    'View submissions' => 'Einsendungen ansehen',
+];

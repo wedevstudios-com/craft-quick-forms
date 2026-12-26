@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'Change advanced form settings' => 'Cambiar los ajustes avanzados de los formularios',
+    'Create forms' => 'Crear formularios',
+    'Default retention period' => 'Periodo de conservación predeterminado',
+    'Delete forms' => 'Eliminar formularios',
+    'Delete submissions' => 'Eliminar envíos',
+    'Edit forms' => 'Editar formularios',
+    'Edit submissions, notes and statuses' => 'Editar envíos, notas y estados',
+    'Export submissions' => 'Exportar envíos',
+    'Forms' => 'Formularios',
+    'How many days new forms keep their submissions. Each form can change its own period.' => 'Cuántos días conservan sus envíos los formularios nuevos. Cada formulario puede cambiar su propio periodo.',
+    'Manage Quick Forms settings' => 'Gestionar los ajustes de Quick Forms',
+    'No forms yet.' => 'Todavía no hay formularios.',
+    'Quick Forms' => 'Quick Forms',
+    'Review the spam folder' => 'Revisar la carpeta de spam',
+    'Search, export and erase personal data' => 'Buscar, exportar y borrar datos personales',
+    'Settings' => 'Ajustes',
+    'Settings can’t be changed in this environment, because admin changes are turned off.' => 'Los ajustes no se pueden cambiar en este entorno porque los cambios de administración están desactivados.',
+    'Spam protection, privacy, integrations, payments, redirects and anything that sends data elsewhere.' => 'Protección contra spam, privacidad, integraciones, pagos, redirecciones y todo lo que envía datos a otro lugar.',
+    'This includes every submission of every form.' => 'Esto incluye cada envío de cada formulario.',
+    'View forms' => 'Ver formularios',
+    'View submissions' => 'Ver envíos',
+];

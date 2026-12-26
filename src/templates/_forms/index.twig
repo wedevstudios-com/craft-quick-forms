@@ -1,0 +1,8 @@
+{# The list of forms. #}
+<div class="qf qf-screen">
+  {% if forms is empty %}
+    <div class="zilch">
+      <p>{{ 'No forms yet.'|t('quick-forms') }}</p>
+    </div>
+  {% endif %}
+</div>

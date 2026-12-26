@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'Change advanced form settings' => 'Modifier les paramètres avancés des formulaires',
+    'Create forms' => 'Créer des formulaires',
+    'Default retention period' => 'Durée de conservation par défaut',
+    'Delete forms' => 'Supprimer des formulaires',
+    'Delete submissions' => 'Supprimer des envois',
+    'Edit forms' => 'Modifier les formulaires',
+    'Edit submissions, notes and statuses' => 'Modifier les envois, les notes et les statuts',
+    'Export submissions' => 'Exporter les envois',
+    'Forms' => 'Formulaires',
+    'How many days new forms keep their submissions. Each form can change its own period.' => 'Nombre de jours pendant lesquels les nouveaux formulaires conservent leurs envois. Chaque formulaire peut choisir sa propre durée.',
+    'Manage Quick Forms settings' => 'Gérer les paramètres de Quick Forms',
+    'No forms yet.' => 'Aucun formulaire pour l’instant.',
+    'Quick Forms' => 'Quick Forms',
+    'Review the spam folder' => 'Examiner le dossier de spam',
+    'Search, export and erase personal data' => 'Rechercher, exporter et effacer des données personnelles',
+    'Settings' => 'Paramètres',
+    'Settings can’t be changed in this environment, because admin changes are turned off.' => 'Les paramètres ne peuvent pas être modifiés dans cet environnement, car les modifications d’administration sont désactivées.',
+    'Spam protection, privacy, integrations, payments, redirects and anything that sends data elsewhere.' => 'Protection contre le spam, confidentialité, intégrations, paiements, redirections et tout ce qui envoie des données ailleurs.',
+    'This includes every submission of every form.' => 'Cela comprend chaque envoi de chaque formulaire.',
+    'View forms' => 'Voir les formulaires',
+    'View submissions' => 'Voir les envois',
+];

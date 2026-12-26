@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'Change advanced form settings' => 'Geavanceerde formulierinstellingen wijzigen',
+    'Create forms' => 'Formulieren maken',
+    'Default retention period' => 'Standaard bewaartermijn',
+    'Delete forms' => 'Formulieren verwijderen',
+    'Delete submissions' => 'Inzendingen verwijderen',
+    'Edit forms' => 'Formulieren bewerken',
+    'Edit submissions, notes and statuses' => 'Inzendingen, notities en statussen bewerken',
+    'Export submissions' => 'Inzendingen exporteren',
+    'Forms' => 'Formulieren',
+    'How many days new forms keep their submissions. Each form can change its own period.' => 'Hoeveel dagen nieuwe formulieren hun inzendingen bewaren. Elk formulier kan een eigen termijn kiezen.',
+    'Manage Quick Forms settings' => 'Instellingen van Quick Forms beheren',
+    'No forms yet.' => 'Nog geen formulieren.',
+    'Quick Forms' => 'Quick Forms',
+    'Review the spam folder' => 'De spammap nakijken',
+    'Search, export and erase personal data' => 'Persoonsgegevens zoeken, exporteren en wissen',
+    'Settings' => 'Instellingen',
+    'Settings can’t be changed in this environment, because admin changes are turned off.' => 'Instellingen kunnen in deze omgeving niet worden gewijzigd, omdat beheerderswijzigingen zijn uitgeschakeld.',
+    'Spam protection, privacy, integrations, payments, redirects and anything that sends data elsewhere.' => 'Spambescherming, privacy, integraties, betalingen, doorverwijzingen en alles wat gegevens naar elders stuurt.',
+    'This includes every submission of every form.' => 'Dit omvat elke inzending van elk formulier.',
+    'View forms' => 'Formulieren bekijken',
+    'View submissions' => 'Inzendingen bekijken',
+];

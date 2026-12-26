@@ -1,0 +1,20 @@
+{# The plugin's settings. #}
+{% import '_includes/forms.twig' as forms %}
+<div class="qf qf-screen">
+  {% if readOnly %}
+    <p class="warning has-icon">
+      <span class="icon" aria-hidden="true"></span>
+      <span>{{ 'Settings can’t be changed in this environment, because admin changes are turned off.'|t('quick-forms') }}</span>
+    </p>
+  {% endif %}
+  {{ forms.textField({
+    label: 'Default retention period'|t('quick-forms'),
+    instructions: 'How many days new forms keep their submissions. Each form can change its own period.'|t('quick-forms'),
+    id: 'defaultRetentionDays',
+    name: 'settings[defaultRetentionDays]',
+    type: 'number',
+    value: settings.defaultRetentionDays,
+    disabled: true,
+    size: 6,
+  }) }}
+</div>

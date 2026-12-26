@@ -1,0 +1,17 @@
+# Left out of the package Composer installs.
+/.github export-ignore
+/builder export-ignore
+/tests export-ignore
+/ecs.php export-ignore
+/phpstan.neon export-ignore
+/phpstan.craft6.neon export-ignore
+/phpunit.xml export-ignore
+/phpunit.craft6.xml export-ignore
+/package.json export-ignore
+/package-lock.json export-ignore
+/DEVELOPMENT.md export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+
+# The builder's bundle is built from /builder and committed, so sites need no Node.
+/src/web/assets/builder/dist/** linguist-generated=true -diff

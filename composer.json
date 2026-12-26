@@ -1,0 +1,100 @@
+{
+    "name": "wedevstudios/craft-quick-forms",
+    "description": "Accessible, cache-proof forms for Craft CMS: a drag-and-drop builder, conditions, multi-page forms, an inbox with approvals, notifications, spam protection without keys, integrations, payments and a privacy centre.",
+    "type": "craft-plugin",
+    "keywords": [
+        "craft",
+        "cms",
+        "craftcms",
+        "craft-plugin",
+        "forms",
+        "form builder",
+        "contact form",
+        "submissions",
+        "multi-page forms",
+        "conditional logic",
+        "spam protection",
+        "accessibility",
+        "gdpr",
+        "webhooks",
+        "payments"
+    ],
+    "license": "proprietary",
+    "authors": [
+        {
+            "name": "WeDevStudios",
+            "homepage": "https://wedevstudios.com"
+        }
+    ],
+    "support": {
+        "email": "support@wedevstudios.com",
+        "issues": "https://github.com/wedevstudios-com/craft-quick-forms/issues?state=open",
+        "source": "https://github.com/wedevstudios-com/craft-quick-forms",
+        "docs": "https://github.com/wedevstudios-com/craft-quick-forms/blob/main/docs/README.md"
+    },
+    "require": {
+        "php": "^8.2",
+        "ext-dom": "*",
+        "ext-intl": "*",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "craftcms/cms": "^5.12.0 || ^6.0.0-beta.5"
+    },
+    "require-dev": {
+        "craftcms/commerce": "^5.7",
+        "craftcms/ecs": "dev-main",
+        "craftcms/phpstan": "dev-main",
+        "pestphp/pest": "^3.8 || ^4.0 || ^5.0",
+        "phpstan/phpstan": "^2.1",
+        "vlucas/phpdotenv": "^5.4"
+    },
+    "suggest": {
+        "craftcms/yii2-adapter": "Required on Craft CMS 6. It can't be installed on Craft CMS 5."
+    },
+    "autoload": {
+        "psr-4": {
+            "wedevstudios\\quickforms\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "wedevstudios\\quickforms\\tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "name": "Quick Forms",
+        "handle": "quick-forms",
+        "developer": "WeDevStudios",
+        "developerUrl": "https://wedevstudios.com",
+        "developerEmail": "support@wedevstudios.com",
+        "documentationUrl": "https://github.com/wedevstudios-com/craft-quick-forms/blob/main/docs/README.md",
+        "changelogUrl": "https://raw.githubusercontent.com/wedevstudios-com/craft-quick-forms/main/CHANGELOG.md",
+        "class": "wedevstudios\\quickforms\\Plugin"
+    },
+    "scripts": {
+        "check-cs": "ecs check --ansi",
+        "fix-cs": "ecs check --ansi --fix",
+        "phpstan": "phpstan --memory-limit=1G",
+        "phpstan:craft6": "cd tests && ../../../craft6/vendor/bin/phpstan analyse -c ../phpstan.craft6.neon --memory-limit=2G --autoload-file=../../../craft6/vendor/autoload.php",
+        "test": "pest",
+        "test:pgsql": "QF_TEST_DB=pgsql pest",
+        "test:mysql": "QF_TEST_DB=mysql pest",
+        "test:mariadb": "QF_TEST_DB=mariadb pest",
+        "test:craft6": "php tests/pest-craft6",
+        "test:js": "node --test tests/js/*.test.mjs",
+        "test:all": "php tests/run-all",
+        "check": "php tests/run-all --with-checks"
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "config": {
+        "sort-packages": true,
+        "platform-check": false,
+        "allow-plugins": {
+            "craftcms/plugin-installer": true,
+            "yiisoft/yii2-composer": true,
+            "pestphp/pest-plugin": true,
+            "php-http/discovery": true
+        }
+    }
+}

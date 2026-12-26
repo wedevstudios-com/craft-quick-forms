@@ -1,0 +1,7 @@
+.qf-builder {
+  min-block-size: 12rem;
+}
+
+.qf-builder__note {
+  color: var(--light-text-color, #596673);
+}

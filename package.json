@@ -1,0 +1,21 @@
+{
+  "name": "craft-quick-forms-builder",
+  "private": true,
+  "description": "Builds the form builder of Quick Forms. The built files in src/web/assets/builder/dist are committed.",
+  "license": "proprietary",
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "build": "vite build --config builder/vite.config.mjs",
+    "watch": "vite build --config builder/vite.config.mjs --watch",
+    "test": "node --test tests/js/"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright-core": "1.66.1",
+    "preact": "11.3.0",
+    "vite": "8.4.6"
+  }
+}
