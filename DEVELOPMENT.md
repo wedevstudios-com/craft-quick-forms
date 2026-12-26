@@ -38,13 +38,17 @@ Notes for working on the plugin. Not shipped (see `.gitattributes`).
 | A form of three pages in a browser: rules, a calculation, a repeater, save and resume, the review, the funnel | `FUNNEL_DB=craft_dev node tests/browser/pages-check.mjs http://localhost:8080` |
 | The same on a page Blitz serves from its cache (the lab site) | `FUNNEL_DB=qf_lab node tests/browser/pages-check.mjs http://localhost:8087 http://localhost:8087/qf-order` |
 | The same on a saved HTML copy of the page, as a CDN would serve it | `SAVED_COPY=copy.html node tests/browser/pages-check.mjs http://localhost:8081 http://localhost:8081/qf-saved-order` |
+| Uploads and signatures in a browser, with and without the script, with axe | `node tests/browser/uploads-check.mjs http://localhost:8080` |
+| The virus scan against a real ClamAV daemon (skipped without the variable) | `QF_TEST_CLAMD=tcp://127.0.0.1:3310 vendor/bin/pest --filter=ClamAV` |
 
 The form pages of the test site (`tests/_craft/templates/qf`) are linked into both development sites by
 `php tests/dev-site update craft5|craft6`: `/qf/form?form=fixtureContact&theme=bootstrap` shows a form in a theme.
 The same command imports two forms made from the contact fixture: `fixtureContact`, which takes posts without
 JavaScript, for `front-axe.mjs`, and `fixtureSpam`, with the default spam checks and a message for what they catch,
-for `spam-check.mjs`; and `fixtureOrder` (`tests/fixtures/forms/order.json`), a form of three pages for
-`pages-check.mjs`. It keeps the plugin's rows when it makes the tables again, decoding JSON columns first: their
+for `spam-check.mjs`; `fixtureOrder` (`tests/fixtures/forms/order.json`), a form of three pages for
+`pages-check.mjs`; and `fixtureClaim` (`tests/fixtures/forms/claim.json`), with upload and signature fields, for
+`uploads-check.mjs`. It also makes the private `qfUploads` volume (`qf-uploads` beside the site's web folder) and
+chooses it for uploads. It keeps the plugin's rows when it makes the tables again, decoding JSON columns first: their
 text, inserted as it is, would be stored as a JSON string.
 
 The lab site (`~/craft/qf-lab`, port 8087) has Blitz, with every page cached (`config/blitz.php`), the plugin linked
@@ -292,6 +296,57 @@ Tested in `tests/Integration/RateLimitTest.php` on the same six combinations.
 - **URL parameters:** a field's `prefill` names the parameter that fills it in (read by `prefill.js`, never by the
   server, so cached pages stay the same for everyone). `captureUtm` and `captureParameters` (an allow-list) keep
   those parameters with the submission, in `meta.parameters`; the page sends them as `qf[params][…]`.
+
+## Uploads, signatures and PDFs (phase 6)
+
+- **One way in for every file.** With the script, `dist/fields/uploads.js` sends each file as it's chosen
+  (`qf[do]=upload`, with the form's start stamp, an empty honeypot and the field's handle) and the page keeps only a
+  token per file, in `handle[]` hidden inputs; Remove sends `qf[do]=discard`. Without it, the form posts as
+  `multipart/form-data` and `Uploads::withFiles()` turns PHP's files into `models\IncomingFile`s among the answers.
+  Both go through `Uploads::check()`, and the field's own checks count the files and verify the tokens.
+- **The checks, in order:** a volume is chosen; size (the field's limit, PHP's and Craft's, 6 MB on Craft Cloud;
+  512 KB for a drawn signature) and upload errors; an extension the field lists that Craft's `allowedFileExtensions`
+  allows and `Uploads::TYPES` knows, never one of `Uploads::DENIED`, also not in the middle of the name
+  (`invoice.php.pdf`); the content's sniffed type (`finfo`) and the type the browser declared must match the
+  extension; images are drawn again with GD (or Imagick), upright as the EXIF orientation said, which drops their
+  metadata (GPS position included) and anything after the pixels; SVG only with `allowSvgUploads`, cleaned by
+  `enshrined/svg-sanitize` as Craft cleans its own; other files are refused with markup in their first kilobyte,
+  where browsers sniff; then the optional virus scan. Each refusal is a sentence the visitor can act on.
+- **Storage:** an asset in the chosen volume, which must have no public URLs (`Settings::validateUploadVolume()`),
+  in `quick-forms/<form handle>`, named with 32 random hex characters and the extension. The visitor's name is kept
+  only in the `quickforms_uploads` row, cleaned of folders, control characters and direction marks. Assets are made
+  on the server from a copy in Craft's temp folder, not from Craft's upload action, so guests can upload on both
+  Craft versions without asset permissions (open item 2). Don't give anyone Craft's permissions for that volume.
+- **Tokens:** `<upload uid>.<HMAC of the upload and the field, with the site's secret>`, so a token works only for
+  its field, and a forged or changed one is refused. A row is `pending` until the post that uses it is stored, then
+  `attached` to the submission; a pending row expires after `pendingUploadHours`, or as late as a resume link that
+  holds it (`Uploads::keepUntil()`). Uploads are rate-limited per form and connection (60 an hour).
+- **After errors without the script,** the files that passed their checks are kept as pending uploads and shown
+  again as ticked "Keep" boxes holding their tokens; the script turns those into its own list.
+- **Signatures** (`fields\Signature`): the pad (`dist/fields/signature.js`) draws with pointer events into a
+  600×200 canvas and puts a PNG data URL in a hidden input; a typed name is always offered, and is all there is
+  without the script or with drawing off. A drawing goes through the same checks as a PNG upload. A submission keeps
+  `{typed}`, `{drawing: <upload uid>}` or both. Resume links and partial entries keep only a typed name.
+- **Cleanup:** `Uploads::deleteAbandoned()` with Craft's garbage collection, in batches of 500: expired pending
+  uploads, and attached ones whose submission is gone (Craft's garbage collection deletes trashed submissions in
+  SQL, which leaves their uploads without one). A submission deleted for good deletes its uploads at once
+  (`Submission::beforeDelete()` finds them before Craft deletes the row). The five-minute task comes with the
+  scheduler in a later phase.
+- **Downloads:** `UploadsController::actionDownload()` at `quick-forms/uploads/<uid>` in the control panel needs
+  "view submissions" and Craft's view check on the submission, and always answers with `Content-Disposition:
+  attachment`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox` and
+  `Cache-Control: private, no-store`, so a file is never shown or run in the control panel's origin.
+- **Virus scan** (`services\Scanner`): a ClamAV daemon by `tcp://host:port`, `unix:///path` or an environment
+  variable, sent the file with `zINSTREAM` in 8 KB chunks. When it can't be reached, `whenScannerFails` refuses the
+  file (the default) or keeps it unchecked. The tests use a fake clamd (`Support\FakeClamd`); the `clamav/clamav`
+  image runs on Apple silicon with `--platform linux/amd64`.
+- **PDFs** (`services\Pdfs`): Dompdf with remote files, PHP and JavaScript off, and its folders limited to the
+  templates, the web root and its own fonts. The template is the form's `pdfTemplate` (a path in the project's
+  templates folder) or `_quick-forms/pdf`; it gets `submission`, `form`, `title`, `date` and `fields` (each with its
+  label, text, files and signature, a drawing as a data URI). `quick-forms/submissions/<id>/pdf` downloads one; PDF
+  attachments to emails come with notifications in phase 7.
+- **Direct uploads** to a cloud filesystem (Craft 5.13's) aren't used yet: `Compat::directUploads()` says no, and
+  every file goes through the checks on the server.
 
 ## Repository
 

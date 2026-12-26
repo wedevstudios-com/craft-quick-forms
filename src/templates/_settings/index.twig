@@ -53,6 +53,65 @@
   }) }}
 
   <hr>
+  <h2>{{ 'Uploads'|t('quick-forms') }}</h2>
+  <p>{{ 'Files visitors send with upload fields, and drawn signatures, are kept as assets in a volume whose files have no public URLs, under a name of their own. Only people who may see a submission can download its files.'|t('quick-forms') }}</p>
+  {{ forms.selectField({
+    label: 'Volume for uploads'|t('quick-forms'),
+    instructions: volumes|length > 1
+      ? 'Forms can have upload fields once a volume is chosen. Don’t give anyone Craft’s permissions for this volume’s assets: what they see of a submission is what Quick Forms lets them see.'|t('quick-forms')
+      : 'Create a volume whose filesystem has no public URLs first, outside the web root. Forms can have upload fields once it’s chosen here.'|t('quick-forms'),
+    id: 'uploadVolume',
+    name: 'settings[uploadVolume]',
+    options: volumes,
+    value: settings.uploadVolume,
+    disabled: readOnly,
+    errors: settings.getErrors('uploadVolume'),
+  }) }}
+  {{ forms.textField({
+    label: 'Keep unsent uploads for'|t('quick-forms'),
+    instructions: 'Hours a file waits for its form to be sent before it’s deleted. Files in answers saved for later wait as long as the link to them works.'|t('quick-forms'),
+    id: 'pendingUploadHours',
+    name: 'settings[pendingUploadHours]',
+    type: 'number',
+    min: 1,
+    max: 720,
+    value: settings.pendingUploadHours,
+    disabled: readOnly,
+    size: 6,
+    errors: settings.getErrors('pendingUploadHours'),
+  }) }}
+  {{ forms.lightswitchField({
+    label: 'Allow SVG images'|t('quick-forms'),
+    instructions: 'SVG images can hold scripts. When this is on, upload fields can take them, and they’re cleaned of scripts and outside references before they’re kept.'|t('quick-forms'),
+    id: 'allowSvgUploads',
+    name: 'settings[allowSvgUploads]',
+    on: settings.allowSvgUploads,
+    disabled: readOnly,
+  }) }}
+  {{ forms.autosuggestField({
+    label: 'Virus scanner'|t('quick-forms'),
+    instructions: 'Optional. The address of a ClamAV daemon (clamd) that checks each upload, such as {tcp} or {unix}, or an environment variable that holds it.'|t('quick-forms', {tcp: '`tcp://127.0.0.1:3310`', unix: '`unix:///var/run/clamav/clamd.ctl`'}),
+    id: 'virusScanner',
+    name: 'settings[virusScanner]',
+    value: settings.virusScanner,
+    suggestEnvVars: true,
+    disabled: readOnly,
+    errors: settings.getErrors('virusScanner'),
+  }) }}
+  {{ forms.selectField({
+    label: 'When the scanner can’t be reached'|t('quick-forms'),
+    id: 'whenScannerFails',
+    name: 'settings[whenScannerFails]',
+    options: [
+      {label: 'Refuse the file'|t('quick-forms'), value: 'refuse'},
+      {label: 'Keep the file unchecked'|t('quick-forms'), value: 'accept'},
+    ],
+    value: settings.whenScannerFails,
+    disabled: readOnly,
+    errors: settings.getErrors('whenScannerFails'),
+  }) }}
+
+  <hr>
   <h2>{{ 'Spam protection'|t('quick-forms') }}</h2>
   <p>{{ 'Forms check every post with a honeypot, a time trap, a proof of work and a rate limit, which need no keys. Each form can turn them off in its own settings. The rules below apply to every form that uses content rules.'|t('quick-forms') }}</p>
   {{ forms.textField({

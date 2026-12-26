@@ -11,7 +11,8 @@
  * size and colour. Only what the plugin prints (inside `[data-qf-root]`) is checked.
  * Then the form of three pages (`fixtureOrder`, tests/fixtures/forms/order.json) in each theme: its first page, its
  * second with two repeater items, the review step, and all its pages at once as a browser without JavaScript gets
- * them.
+ * them. Then the form with upload and signature fields (`fixtureClaim`, tests/fixtures/forms/claim.json): as it
+ * loads, with a file listed and another refused, and with a file kept after a post with errors without JavaScript.
  * Set CHROME to use another browser than Playwright's own. Exits 1 if anything is serious or critical.
  */
 import { readFileSync } from 'node:fs';
@@ -134,6 +135,32 @@ for (const theme of themes) {
   const noScript = await plain.newPage();
   await noScript.goto(url);
   await check(noScript, `${theme}: three pages without JavaScript`, theme);
+  await plain.close();
+}
+
+// The form with upload and signature fields.
+const receipt = { name: 'Receipt.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n') };
+for (const theme of themes) {
+  const url = `${root}/qf/form?form=fixtureClaim&theme=${theme}`;
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.waitForSelector('[data-qf-field="signature"] canvas:visible');
+  await check(page, `${theme}: uploads and a signature`, theme);
+  await page.setInputFiles('input[type="file"][id$="-receipts"]', receipt);
+  await page.waitForSelector('[data-qf-field="receipts"] [data-qf-file]');
+  await page.setInputFiles('input[type="file"][id$="-photo"]', { name: 'photo.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a') });
+  await page.waitForSelector('[data-qf-field="photo"] [data-qf-error]:not([hidden])');
+  await check(page, `${theme}: a file listed and a file refused`, theme);
+  await context.close();
+
+  const plain = await browser.newContext();
+  await plain.route(/\/quick-forms\.js/, (route) => route.abort());
+  const noScript = await plain.newPage();
+  await noScript.goto(url);
+  await noScript.setInputFiles('input[type="file"][id$="-receipts"]', receipt);
+  await Promise.all([noScript.waitForNavigation(), noScript.evaluate(() => document.querySelector('[data-qf] form, form[data-qf-form]').submit())]);
+  await check(noScript, `${theme}: a file kept after a post with errors, without JavaScript`, theme);
   await plain.close();
 }
 

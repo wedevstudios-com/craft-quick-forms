@@ -1,0 +1,13 @@
+{#- An upload field: what it takes, the file input, and the files sent already, which stay while they're ticked. -#}
+<p class="{{ classes.help }}" id="{{ field.id }}-rules">{{ field.rules }}</p>
+<input{{ field.attributes|raw }}>
+<ul class="{{ classes.fileList }}" data-qf-files{% if not field.files %} hidden{% endif %}>
+  {%- for file in field.files %}
+  <li class="{{ classes.fileItem }}" data-qf-file data-qf-token="{{ file.token }}" data-qf-name="{{ file.name }}" data-qf-size="{{ file.size }}">
+    <span class="{{ classes.choice }}">
+      <input type="checkbox" class="{{ classes.choiceInput }}" id="{{ field.id }}-file-{{ loop.index }}" name="{{ field.name }}[]" value="{{ file.token }}" checked>
+      <label for="{{ field.id }}-file-{{ loop.index }}" class="{{ classes.choiceLabel }}">{{ field.keepLabel }} <span class="{{ classes.fileName }}">{{ file.name }}</span> ({{ file.size }})</label>
+    </span>
+  </li>
+  {%- endfor %}
+</ul>

@@ -3,6 +3,7 @@
 use wedevstudios\quickforms\tests\Support\IntegrationTestCase;
 
 require_once __DIR__ . '/Support/users.php';
+require_once __DIR__ . '/Support/uploads.php';
 
 uses(IntegrationTestCase::class)->in('Integration');
 

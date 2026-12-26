@@ -14,6 +14,7 @@ final class Table
     public const SPAM = '{{%quickforms_spam}}';
     public const DRAFTS = '{{%quickforms_drafts}}';
     public const FUNNEL = '{{%quickforms_funnel}}';
+    public const UPLOADS = '{{%quickforms_uploads}}';
 
     /**
      * Every table the plugin makes, in the order they can be dropped.
@@ -23,6 +24,7 @@ final class Table
     public static function all(): array
     {
         return [
+            self::UPLOADS,
             self::FUNNEL,
             self::DRAFTS,
             self::SPAM,

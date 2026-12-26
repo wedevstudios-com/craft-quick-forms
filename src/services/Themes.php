@@ -27,6 +27,8 @@ final class Themes extends Component
         // Pages, calculations, groups, repeaters and tables, the review step and resume links.
         'pageTitle', 'progress', 'progressText', 'progressBar', 'secondaryButton', 'output', 'group', 'items', 'item',
         'itemTitle', 'table', 'review', 'reviewTitle', 'reviewList', 'reviewTerm', 'reviewAnswer', 'saved', 'savedLink',
+        // Uploads and signatures.
+        'fileInput', 'fileList', 'fileItem', 'fileName', 'signature', 'signaturePad',
     ];
 
     /**
@@ -136,6 +138,12 @@ final class Themes extends Component
             'reviewAnswer' => 'pb-3 text-gray-800',
             'saved' => 'rounded-md border-2 border-gray-900 p-4 text-gray-900',
             'savedLink' => 'break-all font-semibold underline',
+            'fileInput' => 'block w-full text-gray-900 file:mr-4 file:rounded-md file:border file:border-gray-900 file:bg-white file:px-4 file:py-2 file:font-semibold',
+            'fileList' => 'space-y-2',
+            'fileItem' => 'flex flex-wrap items-center justify-between gap-2 rounded-md border border-gray-300 px-3 py-2',
+            'fileName' => 'break-all text-gray-900',
+            'signature' => 'space-y-2',
+            'signaturePad' => 'block h-40 w-full touch-none rounded-md border border-gray-500 bg-white',
         ];
     }
 
@@ -198,6 +206,12 @@ final class Themes extends Component
             'reviewAnswer' => 'col-sm-8',
             'saved' => 'alert alert-info',
             'savedLink' => 'text-break fw-semibold',
+            'fileInput' => 'form-control',
+            'fileList' => 'list-group mt-2',
+            'fileItem' => 'list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2',
+            'fileName' => 'text-break',
+            'signature' => 'mb-2',
+            'signaturePad' => 'd-block w-100 border rounded bg-white',
         ];
     }
 }

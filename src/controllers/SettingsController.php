@@ -4,6 +4,7 @@ namespace wedevstudios\quickforms\controllers;
 
 use Craft;
 use craft\web\Response;
+use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\helpers\Permissions;
 use wedevstudios\quickforms\models\Settings;
 use wedevstudios\quickforms\Plugin;
@@ -38,6 +39,7 @@ final class SettingsController extends BaseController
                 'settings' => $settings ?? Plugin::getInstance()->getSettings(),
                 'readOnly' => $readOnly,
                 'services' => self::services(),
+                'volumes' => self::volumes(),
             ]);
         if (!$readOnly) {
             $screen->action('quick-forms/settings/save');
@@ -76,6 +78,23 @@ final class SettingsController extends BaseController
         }
 
         return $this->asSuccess(Craft::t('quick-forms', 'Settings saved.'));
+    }
+
+    /**
+     * The volumes uploads can go to: those whose files have no public URLs.
+     *
+     * @return list<array{label: string, value: string}>
+     */
+    private static function volumes(): array
+    {
+        $options = [['label' => Craft::t('quick-forms', 'None: forms can’t take files'), 'value' => '']];
+        foreach (Craft::$app->getVolumes()->getAllVolumes() as $volume) {
+            if (!Compat::volumeHasUrls($volume)) {
+                $options[] = ['label' => Craft::t('site', $volume->name), 'value' => (string)$volume->uid];
+            }
+        }
+
+        return $options;
     }
 
     /**

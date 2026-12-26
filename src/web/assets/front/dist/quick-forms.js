@@ -179,6 +179,8 @@ export function modulesOf(form) {
     ['items', '[data-qf-items]'],
     ['rules', '[data-qf-logic]'],
     ['pages', '[data-qf-paged], [data-qf-resume]'],
+    ['uploads', '[data-qf-upload]'],
+    ['signature', '[data-qf-signature]'],
   ]) {
     if (has(selector) && !names.includes(name)) {
       names.push(name);
@@ -188,13 +190,14 @@ export function modulesOf(form) {
 }
 
 /**
- * Sends one of the script's other requests for a form (`qf[do]`: validate, save, resume, partial, count), with
+ * Sends one of the script's other requests for a form (`qf[do]`: validate, save, resume, partial, count, upload,
+ * discard), with
  * the form's answers or without, and returns the JSON answer, or null. With `beacon`, it's sent as the page goes
  * on and nothing comes back.
  *
  * @param {HTMLFormElement} form
  * @param {string} action
- * @param {Record<string, string>} [extra]
+ * @param {Record<string, string|Blob>} [extra]
  * @param {{answers?: boolean, beacon?: boolean}} [options]
  * @returns {Promise<object|null>}
  */
@@ -332,7 +335,8 @@ function enhance(form) {
 
   // Modules get the core's helpers with the form, not by importing this file: a query string on its URL would
   // make that a second copy.
-  const api = { request, showFormErrors, clearErrors, announce, json, config };
+  // `context` gives the form's stamp, which a module's own posts (an upload) need.
+  const api = { request, showFormErrors, clearErrors, announce, json, config, context: start };
   // A form with pages shows its first page only, at once; if the pages module can't load, all of them again.
   const pages = form.hasAttribute('data-qf-paged') ? [...form.querySelectorAll('[data-qf-page]:not([data-qf-off])')] : [];
   pages.forEach((page, i) => {

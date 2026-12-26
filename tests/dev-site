@@ -22,6 +22,7 @@ use craft\elements\User;
 use wedevstudios\quickforms\db\Table;
 use wedevstudios\quickforms\helpers\Permissions;
 use wedevstudios\quickforms\migrations\Install;
+use wedevstudios\quickforms\Plugin;
 use wedevstudios\quickforms\tests\Support\SeedProject;
 
 $pluginRoot = dirname(__DIR__);
@@ -49,6 +50,20 @@ if ($version === 'craft5') {
 require __DIR__ . '/bootstrap-craft6.php';
 require __DIR__ . '/Support/users.php';
 Dotenv\Dotenv::createUnsafeImmutable(__DIR__)->safeLoad();
+
+/**
+ * A private volume for uploads (`qfUploads`, outside the web root), chosen in the plugin's settings unless another
+ * one is.
+ */
+function uploadsVolume(string $webPath): void
+{
+    $uid = SeedProject::uploadsVolume($webPath);
+    $plugin = Plugin::getInstance();
+    $chosen = $plugin->getSettings()->uploadVolume;
+    if ($chosen === '' || Craft::$app->getVolumes()->getVolumeByUid($chosen) === null) {
+        Craft::$app->getPlugins()->savePluginSettings($plugin, ['uploadVolume' => $uid] + $plugin->getSettings()->getAttributes());
+    }
+}
 
 /**
  * Links the test site's pages with forms (`qf/form?form=…&theme=…`, `qf/entry`) into the site's templates, or
@@ -126,6 +141,8 @@ function importFixtures(string $pluginRoot): void
     }
     // Three pages, with rules, a calculation, a repeater, a review step and resume links, for pages-check.mjs.
     \wedevstudios\quickforms\Plugin::getInstance()->getFormFiles()->import((string)file_get_contents("$pluginRoot/tests/fixtures/forms/order.json"));
+    // Two upload fields and a signature, for uploads-check.mjs.
+    \wedevstudios\quickforms\Plugin::getInstance()->getFormFiles()->import((string)file_get_contents("$pluginRoot/tests/fixtures/forms/claim.json"));
 }
 
 function setPermissions(User $editor): void
@@ -178,11 +195,16 @@ if ($action === 'update') {
     }
     $transaction->commit();
     linkTemplates($site, $version, true);
+    uploadsVolume($webPath);
     importFixtures($pluginRoot);
     $editor = User::find()->username('qf-editor')->status(null)->one();
     if ($editor !== null) {
         setPermissions($editor);
     }
+    // Craft saves project config changes (the uploads volume, the plugin's settings) at the end of a request,
+    // which this script doesn't have.
+    Craft::$app->getProjectConfig()->saveModifiedConfigData();
+    Craft::$app->getProjectConfig()->writeYamlFiles(true);
     echo "Updated $version.\n";
     exit;
 }
@@ -195,6 +217,7 @@ if (!$password) {
 if ($action === 'seed') {
     SeedProject::create($webPath, "http://localhost:$port/", "http://uk.localhost:$port/");
     linkTemplates($site, $version, true);
+    uploadsVolume($webPath);
     importFixtures($pluginRoot);
 }
 
@@ -211,6 +234,7 @@ foreach (['qf-admin', 'qf-editor'] as $username) {
     }
 }
 setPermissions($user);
-// Craft writes these files at the end of a request, which this script doesn't have.
+// Craft saves project config at the end of a request, which this script doesn't have.
+Craft::$app->getProjectConfig()->saveModifiedConfigData();
 Craft::$app->getProjectConfig()->writeYamlFiles(true);
 echo $action === 'seed' ? "Added the seed project to $version.\n" : "Added the users to $version.\n";

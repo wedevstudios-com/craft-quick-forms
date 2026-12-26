@@ -38,6 +38,8 @@ final class Submit extends Component
         $plugin = Plugin::getInstance();
         $translations = $plugin->getTranslations();
         $document = $translations->apply($form->document, $translations->forSite($form->id, $site));
+        // Files sent with the post, without the script, join the tokens of those the script sent before.
+        $input = $plugin->getUploads()->withFiles($document, $input);
 
         return Compat::withLanguage($site->language, fn(): SubmitResult => $this->run($form, $document, $input, $site));
     }
@@ -49,9 +51,13 @@ final class Submit extends Component
      * - `save`: keep the answers for a resume link (forms with `allowResume`);
      * - `resume`: the answers and page a resume token (`qf[resume]`) holds;
      * - `partial`: keep unfinished answers under the visit's key (`qf[partial]`, forms with `savePartials`);
-     * - `count`: count a step of the funnel (`qf[step]`: `view` or `page:<uid>`).
+     * - `count`: count a step of the funnel (`qf[step]`: `view` or `page:<uid>`);
+     * - `upload`: check and keep one file for an upload field (`qf[field]`, the file as `file`), and answer with
+     *   a token for the form's post to hold;
+     * - `discard`: delete a file sent with `upload` that the visitor took back (`qf[field]`, `qf[token]`).
      *
-     * Nothing here stores a submission or runs the spam checks; `save` and `partial` count against the rate limit.
+     * Nothing here stores a submission or runs the spam checks; `save` and `partial` count against the rate limit,
+     * and `upload` against a limit of its own, and needs the form's stamp.
      *
      * @param array<string, mixed> $input
      * @return array{0: int, 1: array<string, mixed>}
@@ -70,7 +76,7 @@ final class Submit extends Component
             switch ($do) {
                 case 'validate':
                     $page = is_string($qf['page'] ?? null) ? $qf['page'] : '';
-                    [, $errors] = $this->check($document, $this->answers($document, $input), $page);
+                    [, $errors] = $this->check($document, $this->answers($document, $plugin->getUploads()->withFiles($document, $input)), $page);
 
                     return [200, $errors === []
                         ? ['success' => true]
@@ -88,13 +94,14 @@ final class Submit extends Component
                     $plugin->getSpam()->count($form, $ip);
                     $pages = array_column($document['pages'], 'uid');
                     $page = in_array($qf['page'] ?? null, $pages, true) ? $qf['page'] : null;
-                    $answers = $this->answers($document, $input);
+                    $answers = $plugin->getUploads()->forDraft($form, $document, $this->answers($document, $input), $do === 'partial');
                     if ($do === 'partial') {
                         $plugin->getDrafts()->savePartial($form, $site, (string)$key, $answers, $page);
 
                         return [200, ['success' => true]];
                     }
                     $saved = $plugin->getDrafts()->saveForLater($form, $site, $answers, $page, $key);
+                    $plugin->getUploads()->keepUntil($document, $answers, $saved['expires']);
 
                     return [200, [
                         'success' => true,
@@ -110,7 +117,12 @@ final class Submit extends Component
                     foreach ($plugin->getDocuments()->fieldsOf($document) as $uid => $field) {
                         $type = $plugin->getFieldTypes()->of($field);
                         if ($type::hasValue() && !$type::isComputed() && array_key_exists($uid, $draft['answers'])) {
-                            $values[$field['handle']] = $type->logicValue($draft['answers'][$uid]);
+                            $values[$field['handle']] = match ($field['type']) {
+                                // The files still waiting, with what the visitor sees of them.
+                                'file' => $plugin->getUploads()->resumeFiles($form, $field, $draft['answers'][$uid]),
+                                'signature' => ['typed' => $draft['answers'][$uid]['typed'] ?? null],
+                                default => $type->logicValue($draft['answers'][$uid]),
+                            };
                         }
                     }
 
@@ -119,6 +131,22 @@ final class Submit extends Component
                     $step = $qf['step'] ?? null;
 
                     return [200, ['success' => is_string($step) && $step !== 'start' && $step !== 'submit' && $plugin->getFunnel()->count($form, $step)]];
+                case 'upload':
+                case 'discard':
+                    $field = null;
+                    foreach ($plugin->getUploads()->fileFields($document) as $candidate) {
+                        if ($candidate['type'] === 'file' && $candidate['handle'] === ($qf['field'] ?? null)) {
+                            $field = $candidate;
+                        }
+                    }
+                    if ($field === null) {
+                        return [400, ['success' => false, 'message' => Craft::t('quick-forms', 'This form can’t do that.')]];
+                    }
+                    if ($do === 'discard') {
+                        return [200, ['success' => $plugin->getUploads()->discard($form, $field['uid'], $qf['token'] ?? null)]];
+                    }
+
+                    return $plugin->getUploads()->receive($form, $field, $qf, $ip);
             }
 
             return [400, ['success' => false, 'message' => Craft::t('quick-forms', 'This form can’t do that.')]];
@@ -238,7 +266,9 @@ final class Submit extends Component
         // 3 and 4. The rules and calculations, then validation of what shows, against the form as it is now.
         [$logic, $errors] = $this->check($document, $values);
         if ($errors !== []) {
-            return new SubmitResult(false, $values, $errors, (string)$settings['errorMessage']);
+            // Files that passed their checks are kept for a while, so a visitor without the script needn't
+            // choose them again once they've fixed the other answers.
+            return new SubmitResult(false, $plugin->getUploads()->keepChecked($form, $document, $values, $errors), $errors, (string)$settings['errorMessage']);
         }
         if (!$logic['submit']) {
             return new SubmitResult(false, $values, formError: Craft::t('quick-forms', 'This form can’t be sent with these answers.'));
@@ -260,7 +290,9 @@ final class Submit extends Component
         // 5. Store, unless the form keeps nothing. A resume link or partial entry for these answers goes.
         $submission = null;
         if ($settings['storeData']) {
+            [$values, $uploads] = $plugin->getUploads()->prepare($form, $document, $values);
             $submission = $this->store($form, $document, $values, $site, $logic['status'], $this->parameters($settings, $qf));
+            $plugin->getUploads()->attach($uploads, (int)$submission->id);
         }
         $plugin->getDrafts()->forget($form, Drafts::RESUME, $qf['resume'] ?? null);
         $plugin->getDrafts()->forget($form, Drafts::PARTIAL, $qf['partial'] ?? null);

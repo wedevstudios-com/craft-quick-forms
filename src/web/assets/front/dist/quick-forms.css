@@ -362,3 +362,77 @@
 :where(.qf-saved > .qf-button--secondary) {
   justify-self: start;
 }
+
+:where(.qf-file-input) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  font: inherit;
+}
+
+:where(.qf-file-input)::file-selector-button {
+  min-block-size: 2.75rem;
+  margin-inline-end: 0.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--qf-text);
+  border-radius: var(--qf-radius);
+  background: #fff;
+  color: var(--qf-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+:where(.qf-file-input):focus-visible {
+  outline: 3px solid var(--qf-focus);
+  outline-offset: 2px;
+}
+
+:where(.qf-file-list) {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:where(.qf-file-item) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--qf-border);
+  border-radius: var(--qf-radius);
+}
+
+:where(.qf-file-name) {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+:where(.qf-file-item .qf-button--secondary) {
+  min-block-size: 2.25rem;
+  padding: 0.25rem 0.75rem;
+}
+
+:where(.qf-signature) {
+  display: grid;
+  gap: 0.5rem;
+}
+
+:where(.qf-signature-pad) {
+  box-sizing: border-box;
+  display: block;
+  inline-size: 100%;
+  block-size: 10rem;
+  border: 1px solid var(--qf-border);
+  border-radius: var(--qf-radius);
+  background: #fff;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+:where(.qf-signature > .qf-button--secondary) {
+  justify-self: start;
+}

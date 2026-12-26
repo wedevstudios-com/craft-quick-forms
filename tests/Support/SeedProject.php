@@ -230,34 +230,46 @@ final class SeedProject
      */
     private static function volumes(string $webPath, string $baseUrl): void
     {
-        $uploadsPath = dirname($webPath) . '/qf-uploads';
-        foreach (["$webPath/qf-images", $uploadsPath] as $path) {
-            if (!is_dir($path)) {
-                mkdir($path, 0775, true);
-            }
+        self::volume('qfImages', 'Images', true, $baseUrl . 'qf-images/', "$webPath/qf-images");
+        self::uploadsVolume($webPath);
+    }
+
+    /**
+     * The private volume for what visitors upload, outside the web root, made if it isn't there. Returns its UID.
+     */
+    public static function uploadsVolume(string $webPath): string
+    {
+        $volume = Craft::$app->getVolumes()->getVolumeByHandle('qfUploads');
+        if ($volume === null) {
+            self::volume('qfUploads', 'Form uploads', false, null, dirname($webPath) . '/qf-uploads');
+            $volume = Craft::$app->getVolumes()->getVolumeByHandle('qfUploads');
         }
-        foreach ([
-            ['qfImages', 'Images', true, $baseUrl . 'qf-images/', "$webPath/qf-images"],
-            ['qfUploads', 'Form uploads', false, null, $uploadsPath],
-        ] as [$handle, $name, $hasUrls, $url, $path]) {
-            $fs = new Local(['name' => $name, 'handle' => $handle, 'hasUrls' => $hasUrls, 'url' => $url, 'path' => $path]);
-            self::check(Craft::$app->getFs()->saveFilesystem($fs), $fs);
-            $volume = new Volume([
-                'name' => $name,
-                'handle' => $handle,
-                'propagationMethod' => PropagationMethod::All,
-                'altTranslationMethod' => Compat::isCraft6() ? TranslationMethod::Site : 'site',
-                // On Craft 6 it's the volume that says whether its files have URLs, not the filesystem.
-                ...(Compat::isCraft6() ? ['hasUrls' => $hasUrls] : []),
-            ]);
-            $volume->setFsHandle($handle);
-            $layout = new FieldLayout(['type' => (new ReflectionClass(Asset::class))->getName()]);
-            $tab = new FieldLayoutTab(['name' => 'Content', 'layout' => $layout]);
-            $tab->setElements([self::craft(AssetTitleField::class), self::craft(AltField::class)]);
-            $layout->setTabs([$tab]);
-            $volume->setFieldLayout($layout);
-            self::check(Craft::$app->getVolumes()->saveVolume($volume), $volume);
+
+        return (string)$volume->uid;
+    }
+
+    private static function volume(string $handle, string $name, bool $hasUrls, ?string $url, string $path): void
+    {
+        if (!is_dir($path)) {
+            mkdir($path, 0775, true);
         }
+        $fs = new Local(['name' => $name, 'handle' => $handle, 'hasUrls' => $hasUrls, 'url' => $url, 'path' => $path]);
+        self::check(Craft::$app->getFs()->saveFilesystem($fs), $fs);
+        $volume = new Volume([
+            'name' => $name,
+            'handle' => $handle,
+            'propagationMethod' => PropagationMethod::All,
+            'altTranslationMethod' => Compat::isCraft6() ? TranslationMethod::Site : 'site',
+            // On Craft 6 it's the volume that says whether its files have URLs, not the filesystem.
+            ...(Compat::isCraft6() ? ['hasUrls' => $hasUrls] : []),
+        ]);
+        $volume->setFsHandle($handle);
+        $layout = new FieldLayout(['type' => (new ReflectionClass(Asset::class))->getName()]);
+        $tab = new FieldLayoutTab(['name' => 'Content', 'layout' => $layout]);
+        $tab->setElements([self::craft(AssetTitleField::class), self::craft(AltField::class)]);
+        $layout->setTabs([$tab]);
+        $volume->setFieldLayout($layout);
+        self::check(Craft::$app->getVolumes()->saveVolume($volume), $volume);
     }
 
     private static function fields(): void

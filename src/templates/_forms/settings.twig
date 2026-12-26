@@ -363,6 +363,16 @@
           maxlength: 500,
           errors: errors['settings.captureParameters'] ?? null,
         }) }}
+        {{ forms.textField({
+          label: 'PDF template'|t('quick-forms'),
+          instructions: 'A template in your project’s templates folder for this form’s PDFs, such as {example}. Leave it empty for the standard layout.'|t('quick-forms', {example: '`_pdfs/claim`'}),
+          id: 'pdfTemplate',
+          name: 'settings[pdfTemplate]',
+          class: 'code',
+          value: settings.pdfTemplate,
+          maxlength: 500,
+          errors: errors['settings.pdfTemplate'] ?? null,
+        }) }}
       {% endif %}
     </div>
   </div>

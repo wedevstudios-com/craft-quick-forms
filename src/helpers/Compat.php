@@ -69,6 +69,117 @@ final class Compat
     }
 
     /**
+     * Whether a volume's files have public URLs. Craft 6 says so on the volume, Craft 5 on its filesystem.
+     */
+    public static function volumeHasUrls(object $volume): bool
+    {
+        if (self::isCraft6()) {
+            return (bool)$volume->hasUrls;
+        }
+
+        return (bool)$volume->getFs()->hasUrls;
+    }
+
+    /**
+     * The files a post sent under a field's name (`name[]`), as PHP received them, with those of empty file inputs
+     * left out.
+     *
+     * @return list<\wedevstudios\quickforms\models\IncomingFile>
+     */
+    public static function uploadedFiles(string $name): array
+    {
+        $files = [];
+        if (self::isCraft6()) {
+            $files = \wedevstudios\quickforms\compat\craft6\Uploads::incoming($name);
+        } else {
+            foreach (\yii\web\UploadedFile::getInstancesByName($name) as $file) {
+                $files[] = new \wedevstudios\quickforms\models\IncomingFile($file->name, $file->tempName, (string)$file->type, (int)$file->size, $file->error);
+            }
+        }
+
+        return array_values(array_filter($files, static fn($file) => $file->error !== UPLOAD_ERR_NO_FILE));
+    }
+
+    /**
+     * Readies a new asset for its volume, to be created from its `tempFilePath`: Craft 6 sets the volume and the
+     * create scenario its own way.
+     */
+    public static function prepareNewAsset(object $asset, int $volumeId): void
+    {
+        if (self::isCraft6()) {
+            \wedevstudios\quickforms\compat\craft6\Uploads::prepareAsset($asset, $volumeId);
+        } else {
+            \wedevstudios\quickforms\compat\craft5\Uploads::prepareAsset($asset, $volumeId);
+        }
+    }
+
+    /**
+     * Craft's `allowedFileExtensions` (`assets.allowedFileExtensions` on Craft 6), in lower case.
+     *
+     * @return list<string>
+     */
+    public static function allowedFileExtensions(): array
+    {
+        $extensions = self::isCraft6()
+            ? \wedevstudios\quickforms\compat\craft6\Uploads::allowedFileExtensions()
+            : \wedevstudios\quickforms\compat\craft5\Uploads::allowedFileExtensions();
+
+        return array_map('strtolower', $extensions);
+    }
+
+    /**
+     * The largest file a visitor can send through PHP: the least of PHP's own limits, Craft's `maxUploadFileSize`
+     * (`assets.maxUploadFileSize` on Craft 6), and Craft Cloud's 6 MB for uploads through PHP.
+     */
+    public static function maxUploadBytes(): int
+    {
+        $bytes = static function(string|int|null $value): int {
+            if ($value === null || $value === '' || $value === 0 || $value === '0') {
+                return PHP_INT_MAX;
+            }
+            if (is_int($value)) {
+                return $value;
+            }
+            $number = (float)$value;
+            $unit = strtolower(substr(trim($value), -1));
+
+            return (int)($number * match ($unit) {
+                'g' => 1024 ** 3,
+                'm' => 1024 ** 2,
+                'k' => 1024,
+                default => 1,
+            });
+        };
+        $limits = [
+            $bytes(ini_get('upload_max_filesize') ?: null),
+            $bytes(ini_get('post_max_size') ?: null),
+            $bytes(self::isCraft6() ? \wedevstudios\quickforms\compat\craft6\Uploads::maxUploadFileSize() : \wedevstudios\quickforms\compat\craft5\Uploads::maxUploadFileSize()),
+        ];
+        if (self::onCraftCloud()) {
+            $limits[] = 6 * 1024 * 1024;
+        }
+
+        return min($limits);
+    }
+
+    /** Whether the site runs on Craft Cloud. */
+    public static function onCraftCloud(): bool
+    {
+        return class_exists('craft\\cloud\\Module') || (string)getenv('CRAFT_CLOUD') === '1';
+    }
+
+    /**
+     * Whether Craft can take uploads straight to the volume, without going through PHP: Craft 5.13's direct
+     * uploads. Not yet: 5.13 isn't out, and Craft 6's upload sessions are for the control panel. Until then every
+     * upload goes through {@see \wedevstudios\quickforms\services\Uploads}, within {@see maxUploadBytes()}; this
+     * is where a direct path is switched on once it can be tested.
+     */
+    public static function directUploads(): bool
+    {
+        return false;
+    }
+
+    /**
      * The file that can override the plugin's settings, as people find it in their project.
      */
     public static function configFile(): string

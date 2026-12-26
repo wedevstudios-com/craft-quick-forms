@@ -33,8 +33,10 @@ use wedevstudios\quickforms\services\FormFiles;
 use wedevstudios\quickforms\services\Forms;
 use wedevstudios\quickforms\services\Funnel;
 use wedevstudios\quickforms\services\Logic;
+use wedevstudios\quickforms\services\Pdfs;
 use wedevstudios\quickforms\services\Placeholders;
 use wedevstudios\quickforms\services\Renderer;
+use wedevstudios\quickforms\services\Scanner;
 use wedevstudios\quickforms\services\Spam;
 use wedevstudios\quickforms\services\Starters;
 use wedevstudios\quickforms\services\Statuses;
@@ -42,6 +44,7 @@ use wedevstudios\quickforms\services\Submit;
 use wedevstudios\quickforms\services\Themes;
 use wedevstudios\quickforms\services\Tokens;
 use wedevstudios\quickforms\services\Translations;
+use wedevstudios\quickforms\services\Uploads;
 use wedevstudios\quickforms\web\twig\Extension;
 use wedevstudios\quickforms\web\twig\Variable;
 use yii\base\Event;
@@ -81,8 +84,10 @@ class Plugin extends BasePlugin
                 'funnel' => Funnel::class,
                 'forms' => Forms::class,
                 'logic' => Logic::class,
+                'pdfs' => Pdfs::class,
                 'placeholders' => Placeholders::class,
                 'renderer' => Renderer::class,
+                'scanner' => Scanner::class,
                 'spam' => Spam::class,
                 'starters' => Starters::class,
                 'statuses' => Statuses::class,
@@ -90,6 +95,7 @@ class Plugin extends BasePlugin
                 'themes' => Themes::class,
                 'tokens' => Tokens::class,
                 'translations' => Translations::class,
+                'uploads' => Uploads::class,
             ],
         ];
     }
@@ -158,6 +164,11 @@ class Plugin extends BasePlugin
         return $this->get('logic');
     }
 
+    public function getPdfs(): Pdfs
+    {
+        return $this->get('pdfs');
+    }
+
     public function getPlaceholders(): Placeholders
     {
         return $this->get('placeholders');
@@ -176,6 +187,11 @@ class Plugin extends BasePlugin
     public function getStatuses(): Statuses
     {
         return $this->get('statuses');
+    }
+
+    public function getScanner(): Scanner
+    {
+        return $this->get('scanner');
     }
 
     public function getSpam(): Spam
@@ -201,6 +217,11 @@ class Plugin extends BasePlugin
     public function getTranslations(): Translations
     {
         return $this->get('translations');
+    }
+
+    public function getUploads(): Uploads
+    {
+        return $this->get('uploads');
     }
 
     public function getCpNavItem(): ?array
@@ -280,6 +301,8 @@ class Plugin extends BasePlugin
                 $event->rules['quick-forms/forms/<formId:\\d+>/settings/<section:[a-z]+>'] = 'quick-forms/forms/settings';
                 $event->rules['quick-forms/forms/<formId:\\d+>/versions'] = 'quick-forms/forms/versions';
                 $event->rules['quick-forms/submissions'] = 'quick-forms/submissions/index';
+                $event->rules['quick-forms/uploads/<uid:[0-9a-f-]{36}>'] = 'quick-forms/uploads/download';
+                $event->rules['quick-forms/submissions/<submissionId:\\d+>/pdf'] = 'quick-forms/submissions/pdf';
                 $event->rules['quick-forms/settings'] = 'quick-forms/settings/index';
             }
         );
@@ -336,11 +359,14 @@ class Plugin extends BasePlugin
     {
         // Forms in the trash longer than `softDeleteDuration` go for good, with their versions and translations.
         // The spam folder keeps what it caught for `spamRetentionDays`; resume links and partial entries go when they
-        // expire.
+        // expire. Uploads whose form was never sent go once they expire, with their files.
         ClassEvents::on(Gc::class, Gc::EVENT_RUN, static function(): void {
             Compat::hardDelete(Table::FORMS);
             Plugin::getInstance()->getSpam()->deleteExpired();
             Plugin::getInstance()->getDrafts()->deleteExpired();
+            while (Plugin::getInstance()->getUploads()->deleteAbandoned() === 500) {
+                // Another batch.
+            }
         });
     }
 }

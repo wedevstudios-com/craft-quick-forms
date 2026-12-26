@@ -58,6 +58,9 @@ class Submission extends Element
     /** @var array<string, mixed> Where and how it was sent: `page`, and `ip` when the form keeps it */
     private array $meta = [];
 
+    /** @var list<array{id: int|string, assetId: int|string|null}> Uploads to delete once the submission is deleted for good */
+    private array $uploadsToDelete = [];
+
     public static function displayName(): string
     {
         return Craft::t('quick-forms', 'Submission');
@@ -283,6 +286,33 @@ class Submission extends Element
         }
 
         parent::afterSave($isNew);
+    }
+
+    /**
+     * A submission deleted for good takes its uploads with it. One that Craft's garbage collection deletes from the
+     * trash leaves them without a submission, and the next cleanup deletes them ({@see \wedevstudios\quickforms\services\Uploads::deleteAbandoned()}).
+     */
+    public function beforeDelete(): bool
+    {
+        if (!parent::beforeDelete()) {
+            return false;
+        }
+        // Craft deletes the row before afterDelete(), and the uploads then lose their link to the submission.
+        if ($this->hardDelete && $this->id !== null) {
+            $this->uploadsToDelete = Plugin::getInstance()->getUploads()->ofSubmissions([(int)$this->id]);
+        }
+
+        return true;
+    }
+
+    public function afterDelete(): void
+    {
+        if ($this->uploadsToDelete !== []) {
+            Plugin::getInstance()->getUploads()->delete($this->uploadsToDelete);
+            $this->uploadsToDelete = [];
+        }
+
+        parent::afterDelete();
     }
 
     /**

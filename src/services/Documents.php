@@ -39,7 +39,7 @@ class Documents extends Component
     public const ADVANCED_SETTINGS = [
         'afterSubmit', 'redirectEntry', 'redirectUrl', 'retentionDays', 'storeData', 'storeIp',
         'honeypot', 'minSeconds', 'proofOfWork', 'rateLimit', 'contentRules', 'acceptWithoutScript', 'spamResponse',
-        'captcha', 'spamService', 'savePartials', 'captureUtm', 'captureParameters',
+        'captcha', 'spamService', 'savePartials', 'captureUtm', 'captureParameters', 'pdfTemplate',
     ];
 
     /** The URL parameters `captureUtm` keeps. */
@@ -122,6 +122,8 @@ class Documents extends Component
             // URL parameters kept with each submission: the five utm_ ones, and any listed.
             'captureUtm' => ['type' => 'bool', 'default' => false],
             'captureParameters' => ['type' => 'string', 'max' => 500, 'default' => ''],
+            // A template in the project for the form's PDFs; the plugin's `_quick-forms/pdf` when there's none.
+            'pdfTemplate' => ['type' => 'string', 'max' => 500, 'default' => ''],
         ];
     }
 
@@ -202,6 +204,7 @@ class Documents extends Component
                     }
                     $handles[$key] = true;
                     $errors += $this->checkFieldRules($field, $path);
+                    $errors += $this->checkUploads($field, $path, $normalized['settings']['storeData']);
                     $inner = [];
                     foreach ($field['settings']['fields'] ?? [] as $i => $sub) {
                         $subPath = "$path.settings.fields.$i";
@@ -224,6 +227,9 @@ class Documents extends Component
         }
         if ($settings['afterSubmit'] === 'url' && !$this->isRedirectUrl($settings['redirectUrl'])) {
             $errors['settings.redirectUrl'] = Craft::t('quick-forms', 'Give an address that starts with https://, http:// or /.');
+        }
+        if ($settings['pdfTemplate'] !== '' && preg_match('~^[A-Za-z0-9_][A-Za-z0-9_\-]*(/[A-Za-z0-9_][A-Za-z0-9_\-.]*)*$~', $settings['pdfTemplate']) !== 1) {
+            $errors['settings.pdfTemplate'] = Craft::t('quick-forms', 'Give the path of a template in your project’s templates folder, such as {example}.', ['example' => '_pdfs/claim']);
         }
         foreach (preg_split('/[\s,]+/', trim($settings['captureParameters'])) ?: [] as $name) {
             if ($name !== '' && preg_match(FieldType::PARAMETER_PATTERN, $name) !== 1) {
@@ -550,6 +556,31 @@ class Documents extends Component
         }
 
         return $errors;
+    }
+
+    /**
+     * Fields that keep files need a volume to keep them in, and a form that keeps its submissions: a file belongs
+     * to one.
+     *
+     * @param array<string, mixed> $field
+     * @return array<string, string>
+     */
+    private function checkUploads(array $field, string $path, mixed $storeData): array
+    {
+        $keepsFiles = $field['type'] === 'file' || ($field['type'] === 'signature' && ($field['settings']['allowDrawing'] ?? true));
+        if (!$keepsFiles) {
+            return [];
+        }
+        if (Plugin::getInstance()->getUploads()->volume() === null) {
+            return ["$path.type" => $field['type'] === 'file'
+                ? Craft::t('quick-forms', 'Choose a volume for uploads in the Quick Forms settings before adding a file upload field.')
+                : Craft::t('quick-forms', 'Choose a volume for uploads in the Quick Forms settings, or let people only type their name.'), ];
+        }
+        if ($storeData === false) {
+            return ["$path.type" => Craft::t('quick-forms', 'Files are kept with submissions, so this form must keep its submissions.')];
+        }
+
+        return [];
     }
 
     /**

@@ -57,3 +57,11 @@
 - In the builder: a Logic tab with each field's conditions, conditions on pages, a "Form rules" dialog, a formula
   box that says at once what's wrong, the fields inside a group, repeater or table, and "Try answers" in the
   preview.
+- File upload fields: the kinds of file, the largest size and the most files per field, sent as they're chosen
+  with the script and with the post without it. Every file is checked on the server (its extension, its content and
+  the type the browser gave, executable names and double extensions refused, markup refused), images are drawn
+  again without their metadata (such as where a photo was taken), and an optional ClamAV daemon scans each one.
+  Files are kept in a private volume under names of their own and only people who may see the submission can
+  download them. Files never sent are deleted with Craft's garbage collection once a day has passed, by default.
+- Signature fields: draw with a mouse, finger or pen, or type a full name, which is always possible.
+- PDFs of submissions, with a template of the form's own if it has one.

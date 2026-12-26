@@ -1,0 +1,41 @@
+{#-
+  Quick Forms: the PDF of a submission. Replace it with templates/_quick-forms/pdf.twig in your project, or give a
+  form its own in its settings. It gets `title`, `date`, `submission`, `form`, and `fields`: each field with an
+  answer, as `label`, `text`, `files` (`name`, `size`) and `signature` (`typed`, `image`).
+-#}
+<!doctype html>
+<html lang="{{ submission.language ?: craft.app.language }}">
+<head>
+  <meta charset="utf-8">
+  <title>{{ title }}</title>
+  <style>
+    @page { margin: 18mm 15mm; }
+    body { font-family: "DejaVu Sans", sans-serif; font-size: 10pt; line-height: 1.45; color: #1a1a1a; }
+    h1 { font-size: 16pt; margin: 0 0 2mm; }
+    .meta { color: #555; margin: 0 0 8mm; }
+    dl { margin: 0; }
+    dt { font-weight: bold; margin-top: 4mm; padding-top: 3mm; border-top: 0.3mm solid #ccc; }
+    dd { margin: 1mm 0 0; white-space: pre-wrap; }
+    .signature { max-width: 70mm; max-height: 25mm; border-bottom: 0.3mm solid #1a1a1a; }
+    ul { margin: 0; padding-left: 5mm; }
+  </style>
+</head>
+<body>
+  <h1>{{ title }}</h1>
+  <p class="meta">{{ 'Sent {date}'|t('quick-forms', {date: date|datetime('long')}) }} · #{{ submission.id }}</p>
+  <dl>
+    {%- for field in fields %}
+      <dt>{{ field.label }}</dt>
+      <dd>
+        {%- if field.signature and field.signature.image -%}
+          <img class="signature" src="{{ field.signature.image }}" alt="{{ 'Signature'|t('quick-forms') }}">
+        {%- elseif field.files -%}
+          <ul>{% for file in field.files %}<li>{{ file.name }} ({{ file.size }})</li>{% endfor %}</ul>
+        {%- else -%}
+          {{ field.text ?: '—' }}
+        {%- endif -%}
+      </dd>
+    {%- endfor %}
+  </dl>
+</body>
+</html>

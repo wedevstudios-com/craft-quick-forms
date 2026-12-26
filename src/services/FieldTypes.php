@@ -42,6 +42,8 @@ class FieldTypes extends Component
                 fields\Group::class,
                 fields\Repeater::class,
                 fields\Table::class,
+                fields\FileUpload::class,
+                fields\Signature::class,
                 fields\Heading::class,
                 fields\Paragraph::class,
             ]]);

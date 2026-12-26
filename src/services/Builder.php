@@ -6,6 +6,7 @@ use Craft;
 use craft\base\Component;
 use wedevstudios\quickforms\fields\FieldType;
 use wedevstudios\quickforms\fields\TextLike;
+use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\helpers\Permissions;
 use wedevstudios\quickforms\logic\Resolver;
 use wedevstudios\quickforms\models\Form;
@@ -244,6 +245,11 @@ class Builder extends Component
             'table.max' => [$t('Most rows'), '', self::TAB_CHECKS],
             'addLabel' => [$t('Add button'), $t('Such as “Add another person”. Empty uses “Add another” and the item’s name.'), self::TAB_LOOK],
             'itemLabel' => [$t('Name of one item'), $t('Such as “Person”: items are numbered “Person 1”, “Person 2”.'), self::TAB_LOOK],
+            'extensions' => [$t('Kinds of file'), $t('Extensions separated by commas, such as pdf, jpg, png. Craft’s allowedFileExtensions setting must allow each one.'), self::TAB_CHECKS],
+            'maxSize' => [$t('Largest file, in MB'), Craft::t('quick-forms', 'This site takes files up to {max}.', ['max' => Uploads::size(Compat::maxUploadBytes())]), self::TAB_CHECKS],
+            'maxFiles' => [$t('Most files'), '', self::TAB_CHECKS],
+            'signature.allowDrawing' => [$t('Let people draw their signature'), $t('Off: people type their full name. Typing is always possible, for people who can’t draw.'), self::TAB_GENERAL],
+            'signature.statement' => [$t('What people sign'), $t('Such as “I confirm these details are true.”'), self::TAB_GENERAL],
         ];
     }
 

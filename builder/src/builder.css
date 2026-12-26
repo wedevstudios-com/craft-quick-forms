@@ -823,6 +823,14 @@
   font-family: var(--code-font, ui-monospace, monospace);
   color: var(--qfb-light);
 }
+.qfb-sample--file {
+  border-style: dashed;
+  color: var(--qfb-light);
+}
+.qfb-sample--signature {
+  font-size: 1.5em;
+  color: var(--qfb-light);
+}
 .qfb-test {
   margin: 8px 0 12px;
 }

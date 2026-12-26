@@ -146,6 +146,35 @@ class Install extends Migration
         $this->addForeignKey(null, Table::DRAFTS, ['formId'], Table::FORMS, ['id'], 'CASCADE');
         $this->addForeignKey(null, Table::DRAFTS, ['siteId'], CraftTable::SITES, ['id'], 'SET NULL');
 
+        // Files visitors sent, and drawn signatures: each an asset in the uploads volume. An upload is `pending` from
+        // when it's sent until its form is, and is deleted once it expires; then `attached` to its submission. A
+        // submission that's gone leaves its uploads unattached, and the cleanup deletes them too.
+        $this->createTable(Table::UPLOADS, [
+            'id' => $this->primaryKey(),
+            'formId' => $this->integer()->notNull(),
+            'fieldUid' => $this->uid()->notNull(),
+            'submissionId' => $this->integer(),
+            'assetId' => $this->integer(),
+            // `pending` or `attached`.
+            'state' => $this->string(10)->notNull(),
+            // `file` or `signature`.
+            'kind' => $this->string(10)->notNull(),
+            // The file's name on the visitor's device, for people; the asset has a name of its own.
+            'name' => $this->string(255)->notNull(),
+            'mimeType' => $this->string(100)->notNull(),
+            'size' => $this->bigInteger()->notNull(),
+            'dateExpires' => $this->dateTime(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createIndex(null, Table::UPLOADS, ['uid'], true);
+        $this->createIndex(null, Table::UPLOADS, ['state', 'dateExpires']);
+        $this->createIndex(null, Table::UPLOADS, ['submissionId']);
+        $this->addForeignKey(null, Table::UPLOADS, ['formId'], Table::FORMS, ['id'], 'CASCADE');
+        $this->addForeignKey(null, Table::UPLOADS, ['submissionId'], Table::SUBMISSIONS, ['id'], 'SET NULL');
+        $this->addForeignKey(null, Table::UPLOADS, ['assetId'], CraftTable::ELEMENTS, ['id'], 'SET NULL');
+
         // How far visitors get, counted per form and day without cookies: `view`, `start`, `page:<uid>`, `submit`.
         $this->createTable(Table::FUNNEL, [
             'id' => $this->primaryKey(),

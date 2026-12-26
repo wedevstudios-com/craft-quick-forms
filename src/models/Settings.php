@@ -61,6 +61,24 @@ final class Settings extends Model
     public string $cleantalkApiKey = '';
     public string $oopspamApiKey = '';
 
+    /** The UID of the volume uploads go to: one whose files have no public URLs. None until an admin chooses one. */
+    public string $uploadVolume = '';
+
+    /** Whether upload fields may take SVG images, which can hold scripts. They're cleaned when they do. */
+    public bool $allowSvgUploads = false;
+
+    /**
+     * A ClamAV daemon that checks each upload, as `tcp://host:port` or `unix:///path/to/clamd.sock`, or an
+     * environment variable that holds one. None by default.
+     */
+    public string $virusScanner = '';
+
+    /** What happens to an upload when the virus scanner can't be reached: `refuse` it, or `accept` it unchecked. */
+    public string $whenScannerFails = 'refuse';
+
+    /** How many hours an upload waits for its form to be sent before it's deleted. Saved answers keep theirs longer. */
+    public int $pendingUploadHours = 24;
+
     /** The settings that are keys, which the settings screen shows as environment variable fields. */
     public const KEYS = [
         'turnstileSiteKey', 'turnstileSecretKey', 'recaptchaSiteKey', 'recaptchaSecretKey', 'hcaptchaSiteKey',
@@ -78,12 +96,47 @@ final class Settings extends Model
             [['spamRetentionDays'], 'integer', 'min' => 1, 'max' => 365],
             [['maxLinks'], 'integer', 'min' => 0, 'max' => 1000],
             [['recaptchaMinScore'], 'number', 'min' => 0, 'max' => 1],
-            [['storeIpAddresses', 'includeCss', 'detectGibberish', 'captchaAfterConsent'], 'boolean'],
+            [['storeIpAddresses', 'includeCss', 'detectGibberish', 'captchaAfterConsent', 'allowSvgUploads'], 'boolean'],
+            [['pendingUploadHours'], 'integer', 'min' => 1, 'max' => 720],
+            [['whenScannerFails'], 'in', 'range' => ['refuse', 'accept']],
+            [['uploadVolume'], 'validateUploadVolume'],
+            [['virusScanner'], 'validateScanner'],
             [['theme'], 'in', 'range' => ['plain', 'tailwind', 'bootstrap']],
             [self::LISTS, 'string', 'max' => 65000],
             [self::KEYS, 'string', 'max' => 500],
             [self::KEYS, 'validateKey'],
         ];
+    }
+
+    /**
+     * Uploads may only go to a volume whose files have no public URLs: anything else would let anyone who guesses a
+     * file's address download what visitors sent.
+     */
+    public function validateUploadVolume(string $attribute): void
+    {
+        if ($this->uploadVolume === '') {
+            return;
+        }
+        $volume = \Craft::$app->getVolumes()->getVolumeByUid($this->uploadVolume);
+        if ($volume === null) {
+            $this->addError($attribute, \Craft::t('quick-forms', 'That volume doesn’t exist.'));
+        } elseif (\wedevstudios\quickforms\helpers\Compat::volumeHasUrls($volume)) {
+            $this->addError($attribute, \Craft::t('quick-forms', 'Files in that volume have public URLs. Choose a volume without them, so only people who may see submissions can download what visitors upload.'));
+        }
+    }
+
+    /**
+     * The scanner's address: a TCP or Unix socket of clamd, or an environment variable that holds one.
+     */
+    public function validateScanner(string $attribute): void
+    {
+        $value = trim($this->virusScanner);
+        if ($value === '' || preg_match('/^\$[A-Z_][A-Z0-9_]*$/', $value) === 1) {
+            return;
+        }
+        if (preg_match('~^(tcp://[A-Za-z0-9.\-\[\]:]+:\d{1,5}|unix:///\S+)$~', $value) !== 1) {
+            $this->addError($attribute, \Craft::t('quick-forms', 'Give clamd’s address as {tcp} or {unix}, or an environment variable that holds it.', ['tcp' => 'tcp://127.0.0.1:3310', 'unix' => 'unix:///var/run/clamav/clamd.ctl']));
+        }
     }
 
     /**

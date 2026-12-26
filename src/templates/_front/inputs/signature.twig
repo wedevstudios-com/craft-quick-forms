@@ -1,0 +1,13 @@
+{#- A signature: a pad to draw on, which the script shows, and a name to type, which works everywhere. -#}
+{%- if field.settings.statement %}<p class="{{ classes.paragraph }}">{{ field.settings.statement|nl2br }}</p>{% endif -%}
+{%- if field.signature.draw %}
+<div class="{{ classes.signature }}" data-qf-signature="{{ field.signature.config }}" hidden>
+  <p class="{{ classes.label }}" id="{{ field.id }}-pad-label">{{ field.signature.padLabel }}</p>
+  <canvas class="{{ classes.signaturePad }}" role="img" aria-labelledby="{{ field.id }}-pad-label {{ field.id }}-pad-state" width="600" height="200"></canvas>
+  <span class="{{ classes.visuallyHidden }}" id="{{ field.id }}-pad-state" data-qf-pad-state></span>
+  <input type="hidden" name="{{ field.name }}[drawing]" value="" data-qf-drawing>
+  <button type="button" class="{{ classes.secondaryButton }}" data-qf-clear>{{ field.signature.clearLabel }}</button>
+</div>
+{%- endif %}
+<label for="{{ field.id }}" class="{{ classes.label }}">{{ field.signature.typedLabel }}</label>
+<input{{ field.attributes|raw }}>

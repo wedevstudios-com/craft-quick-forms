@@ -79,7 +79,10 @@ export function answers(spec, posted) {
       case 'calc':
         continue;
       case 'bool':
-        value = value !== undefined && value !== null && value !== '' && value !== '0';
+        // A signature posts its parts: it's given when one of them is.
+        value = value && typeof value === 'object'
+          ? Object.values(value).some((part) => part !== undefined && part !== null && part !== '')
+          : value !== undefined && value !== null && value !== '' && value !== '0';
         break;
       case 'list':
         value = Array.isArray(value) ? value.filter((item) => item !== '') : (value ? [value] : []);

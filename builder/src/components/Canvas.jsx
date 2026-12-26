@@ -172,6 +172,10 @@ function Sample({ field }) {
       );
     case 'paragraph':
       return <span class="qfb-sample qfb-sample--text">{String(settings.text ?? '').slice(0, 160)}</span>;
+    case 'file':
+      return <span class="qfb-sample qfb-sample--box qfb-sample--file">⇪ {String(settings.extensions ?? '').slice(0, 80)}</span>;
+    case 'signature':
+      return <span class="qfb-sample qfb-sample--box qfb-sample--tall qfb-sample--signature">{settings.allowDrawing === false ? '' : '✍'}</span>;
     default:
       return <span class="qfb-sample qfb-sample--box">{settings.placeholder ?? ''}</span>;
   }

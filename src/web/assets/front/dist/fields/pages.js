@@ -49,6 +49,17 @@ export function describe(wrapper) {
   if (output) {
     return [output.textContent.trim()].filter(Boolean);
   }
+  const files = wrapper.querySelector('[data-qf-files]');
+  if (files) {
+    return [...files.querySelectorAll('[data-qf-file]')]
+      .filter((item) => !item.querySelector('input[type="checkbox"]:not(:checked)'))
+      .map((item) => item.dataset.qfName ?? '')
+      .filter(Boolean);
+  }
+  const pad = wrapper.querySelector('[data-qf-signature]');
+  if (pad && pad.querySelector('[data-qf-drawing]')?.value) {
+    return [String(JSON.parse(pad.dataset.qfSignature || '{}').drawn ?? '')].filter(Boolean);
+  }
   const items = [...wrapper.querySelectorAll('[data-qf-item]')].filter((item) => !item.closest('template'));
   if (items.length) {
     return items.map((item) => {
@@ -115,6 +126,13 @@ export function restore(form, values) {
       wrapper.dispatchEvent(new CustomEvent('qf:setitems', { detail: { count: answers.length } }));
       const items = [...wrapper.querySelectorAll('[data-qf-item]')].filter((item) => !item.closest('template'));
       answers.forEach((answer, i) => items[i] && fillSubs(items[i], answer));
+    } else if (wrapper.querySelector('[data-qf-files]')) {
+      // Files sent before the answers were saved: the uploads module shows them again.
+      wrapper.dispatchEvent(new CustomEvent('qf:setfiles', { detail: { files: Array.isArray(value) ? value : [] } }));
+    } else if (wrapper.querySelector('[data-qf-typed]')) {
+      // A signature: only a typed name is kept.
+      const typed = wrapper.querySelector('[data-qf-typed]');
+      typed.value = value && typeof value === 'object' && typeof value.typed === 'string' ? value.typed : '';
     } else if (wrapper.querySelector('[data-qf-sub]')) {
       fillSubs(wrapper, value && typeof value === 'object' ? value : {});
     } else {

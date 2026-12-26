@@ -1,0 +1,119 @@
+{
+    "quickForms": 1,
+    "status": "enabled",
+    "group": "Website",
+    "form": {
+        "schema": 1,
+        "uid": "b01a1b54-16e4-43cc-a1aa-92ac8e6d6ff6",
+        "handle": "fixtureClaim",
+        "name": "Expense claim (fixture)",
+        "settings": {
+            "submitLabel": "Send the claim",
+            "allowResume": true,
+            "acceptWithoutScript": true,
+            "rateLimit": 1000,
+            "minSeconds": 0,
+            "proofOfWork": false
+        },
+        "pages": [
+            {
+                "uid": "fb5898b7-9d52-4795-afda-0ae347a6697f",
+                "label": "Claim",
+                "rows": [
+                    {
+                        "uid": "6762d4ec-3f01-49a4-a85f-80e4f67aade1",
+                        "fields": [
+                            {
+                                "uid": "980111f0-39b1-4573-ac65-50595557a55c",
+                                "type": "text",
+                                "handle": "fullName",
+                                "label": "Your name",
+                                "instructions": "",
+                                "required": true,
+                                "hideLabel": false,
+                                "settings": {
+                                    "autocomplete": "name"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "uid": "5617a095-39fe-4e80-a91d-06a793b6656e",
+                        "fields": [
+                            {
+                                "uid": "4241ee15-011b-4ee0-ae58-4e3d57da30dd",
+                                "type": "email",
+                                "handle": "email",
+                                "label": "Email",
+                                "instructions": "",
+                                "required": true,
+                                "hideLabel": false,
+                                "settings": {
+                                    "autocomplete": "email"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "uid": "e8134abc-24ad-4198-ac9c-b5e65dec3863",
+                        "fields": [
+                            {
+                                "uid": "52d21948-6b41-4844-aed4-d28fec5623f7",
+                                "type": "file",
+                                "handle": "receipts",
+                                "label": "Receipts",
+                                "instructions": "Photos or scans of each receipt.",
+                                "required": true,
+                                "hideLabel": false,
+                                "settings": {
+                                    "extensions": "pdf, jpg, jpeg, png",
+                                    "maxSize": 2,
+                                    "maxFiles": 3
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "uid": "dcfeea19-1fab-4967-acfd-f9d25e400c94",
+                        "fields": [
+                            {
+                                "uid": "20b88d63-5d0c-4cd7-add3-f796841884ae",
+                                "type": "file",
+                                "handle": "photo",
+                                "label": "A photo of the item",
+                                "instructions": "",
+                                "required": false,
+                                "hideLabel": false,
+                                "settings": {
+                                    "extensions": "jpg, jpeg, png, webp",
+                                    "maxSize": 2,
+                                    "maxFiles": 1
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "uid": "57eee40a-7f91-4d2b-ab9a-42bab6d52df6",
+                        "fields": [
+                            {
+                                "uid": "c2ad837d-3b51-4d34-af18-a68be387d754",
+                                "type": "signature",
+                                "handle": "signature",
+                                "label": "Signature",
+                                "instructions": "",
+                                "required": true,
+                                "hideLabel": false,
+                                "settings": {
+                                    "allowDrawing": true,
+                                    "statement": "I confirm these expenses are true and were for work."
+                                }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ],
+        "rules": []
+    },
+    "translations": []
+}

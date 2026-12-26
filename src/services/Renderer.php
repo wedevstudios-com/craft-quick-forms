@@ -8,6 +8,8 @@ use craft\helpers\Html;
 use craft\helpers\Json;
 use Twig\Markup;
 use wedevstudios\quickforms\fields\Composite;
+use wedevstudios\quickforms\fields\FileUpload;
+use wedevstudios\quickforms\fields\Signature;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\models\Form;
 use wedevstudios\quickforms\models\SubmitResult;
@@ -198,6 +200,8 @@ final class Renderer extends Component
             'formAttributes' => Html::renderTagAttributes([
                 'method' => 'post',
                 'accept-charset' => 'UTF-8',
+                // Without the script, files go with the post.
+                'enctype' => array_filter($plugin->getUploads()->fileFields($document), static fn(array $field) => $field['type'] === 'file') !== [] ? 'multipart/form-data' : null,
                 'class' => $classes['form'] ?: null,
                 'data-qf' => true,
                 'data-qf-form' => $form->uid,
@@ -286,6 +290,7 @@ final class Renderer extends Component
 
         $options = [];
         $parts = [];
+        $extra = [];
         $attributes = null;
         $focusId = $id;
         $input = $type::inputTemplate();
@@ -334,6 +339,67 @@ final class Renderer extends Component
             foreach ($field['settings']['options'] as $option) {
                 $options[] = ['label' => (string)$option['label'], 'value' => (string)$option['value'], 'selected' => (string)$option['value'] === $chosen];
             }
+        } elseif ($type instanceof FileUpload) {
+            // The files sent already, which stay unless the visitor unticks them (the script shows Remove buttons).
+            $uploads = Plugin::getInstance()->getUploads();
+            $files = $isSub ? [] : $uploads->shown($field, $value);
+            $describedBy = implode(' ', array_filter([$instructions !== '' ? "$id-help" : null, "$id-rules", $errors !== [] ? "$id-error" : null]));
+            $attributes = Html::renderTagAttributes([
+                'id' => $id,
+                'name' => $name . '[]',
+                ...$type->inputAttributes(),
+                'class' => trim($classes['fileInput'] . ($errors !== [] ? " {$classes['inputInvalid']}" : '')) ?: null,
+                'required' => $required && $files === [],
+                'aria-describedby' => $describedBy,
+                'data-qf-upload' => Json::encode([
+                    'max' => $type->maxFiles(),
+                    'bytes' => $type->maxBytes(),
+                    'extensions' => $uploads->extensions($field),
+                    'text' => [
+                        'sending' => Craft::t('quick-forms', 'Sending “{name}”…'),
+                        'sent' => Craft::t('quick-forms', '“{name}” is sent.'),
+                        'removed' => Craft::t('quick-forms', '“{name}” is removed.'),
+                        'remove' => Craft::t('quick-forms', 'Remove'),
+                        'failed' => Craft::t('quick-forms', '“{name}” couldn’t be sent. Check your connection and try again.'),
+                        'tooBig' => Craft::t('quick-forms', '“{name}” is too big. Files can be at most {max}.', ['max' => Uploads::size($type->maxBytes())]),
+                        'wrongType' => Craft::t('quick-forms', '“{name}” isn’t a kind of file this field takes. It takes {list}.', ['list' => implode(', ', array_map(static fn($item) => ".$item", $uploads->extensions($field)))]),
+                        'tooMany' => Craft::t('quick-forms', '“{label}” takes {count, plural, =1{one file} other{# files}} at most.', ['label' => $type->label(), 'count' => $type->maxFiles()]),
+                    ],
+                ]),
+            ] + $control);
+            $extra = [
+                'files' => $files,
+                'rules' => $type->rules(),
+                'name' => $name,
+                'keepLabel' => Craft::t('quick-forms', 'Keep'),
+            ];
+        } elseif ($type instanceof Signature) {
+            $draw = (bool)($field['settings']['allowDrawing'] ?? true) && Plugin::getInstance()->getUploads()->volume() !== null;
+            $attributes = Html::renderTagAttributes([
+                'type' => 'text',
+                'id' => $id,
+                'name' => "{$name}[typed]",
+                'value' => is_array($value) ? (string)($value['typed'] ?? '') : '',
+                'autocomplete' => 'name',
+                'class' => trim($classes['input'] . ($errors !== [] ? " {$classes['inputInvalid']}" : '')) ?: null,
+                'required' => $required && !$draw,
+                'data-qf-typed' => true,
+            ] + $control);
+            $extra = [
+                'name' => $name,
+                'signature' => [
+                    'draw' => $draw,
+                    'typedLabel' => $draw ? Craft::t('quick-forms', 'Or type your full name') : Craft::t('quick-forms', 'Type your full name'),
+                    'padLabel' => Craft::t('quick-forms', 'Draw your signature'),
+                    'clearLabel' => Craft::t('quick-forms', 'Clear the drawing'),
+                    'config' => Json::encode([
+                        'empty' => Craft::t('quick-forms', 'Signature pad, empty. If you can’t draw, type your full name instead.'),
+                        'signed' => Craft::t('quick-forms', 'Signature pad, with your signature.'),
+                        'cleared' => Craft::t('quick-forms', 'The drawing is cleared.'),
+                        'drawn' => Craft::t('quick-forms', 'Signed with a drawing'),
+                    ]),
+                ],
+            ];
         } elseif ($type instanceof Composite) {
             $parts = $this->parts($type, $formId, $classes, $value, $template, $name, $id);
         } elseif ($type::isComputed()) {
@@ -356,7 +422,7 @@ final class Renderer extends Component
             ] + $control);
         }
 
-        return $parts + [
+        return $parts + $extra + [
             'uid' => $field['uid'],
             'type' => $field['type'],
             'handle' => $field['handle'],
