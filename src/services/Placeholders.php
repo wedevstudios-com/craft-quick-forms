@@ -56,6 +56,7 @@ class Placeholders extends Component
             'submission.uid' => $define(Craft::t('quick-forms', 'Submission UID'), Craft::t('quick-forms', 'The submission’s unique ID')),
             'submission.date' => $define(Craft::t('quick-forms', 'Date sent'), Craft::t('quick-forms', 'When the form was sent')),
             'submission.url' => $define(Craft::t('quick-forms', 'Submission link'), Craft::t('quick-forms', 'The submission in the control panel')),
+            'submission.editUrl' => $define(Craft::t('quick-forms', 'Link to change the answers'), Craft::t('quick-forms', 'For forms that let people change their answers. Anyone with the link can, so use it only in the email to the person who sent the form.')),
         ];
     }
 
@@ -139,6 +140,7 @@ class Placeholders extends Component
             'submission.uid' => $submission['uid'] ?? '',
             'submission.date' => isset($submission['date']) ? Craft::$app->getFormatter()->asDatetime($submission['date'], 'short') : '',
             'submission.url' => $submission['url'] ?? '',
+            'submission.editUrl' => $submission['editUrl'] ?? '',
             default => '',
         };
     }

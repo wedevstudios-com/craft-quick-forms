@@ -1,0 +1,96 @@
+{#- A new export, or a saved one's settings. -#}
+{% import '_includes/forms.twig' as forms %}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% set criteria = values.criteria ?? {} %}
+<div class="qf qf-screen">
+  {% if values.profileId ?? null %}{{ hiddenInput('profileId', values.profileId) }}{% endif %}
+  {{ forms.selectField({
+    label: 'Form'|t('quick-forms'),
+    id: 'formId',
+    name: 'formId',
+    options: [{label: '—', value: ''}]|merge(formNames|map((name, id) => {label: name, value: id})|values),
+    value: values.formId ?? '',
+    required: true,
+    errors: errors.formId ?? null,
+  }) }}
+  {{ forms.radioGroupField({
+    label: 'Format'|t('quick-forms'),
+    id: 'format',
+    name: 'format',
+    options: formats|map((label, value) => {label: label, value: value})|values,
+    value: values.format ?? 'csv',
+    errors: errors.format ?? null,
+  }) }}
+  {% if criteria.ids ?? [] is not empty %}
+    {{ hiddenInput('criteria[ids]', criteria.ids|join(',')) }}
+    <p>{{ '{count, plural, =1{One chosen submission} other{# chosen submissions}}, as far as they match what’s below.'|t('quick-forms', {count: criteria.ids|length}) }}</p>
+  {% endif %}
+  {{ forms.checkboxGroupField({
+    label: 'Statuses'|t('quick-forms'),
+    instructions: 'None ticked: every status.'|t('quick-forms'),
+    id: 'statuses',
+    name: 'criteria[statuses]',
+    options: statuses|map(s => {label: s.name|t('site'), value: s.uid}),
+    values: criteria.statuses ?? [],
+  }) }}
+  <div class="flex qf-toolbar">
+    {{ forms.textField({
+      label: 'Sent from'|t('quick-forms'),
+      id: 'from',
+      name: 'criteria[from]',
+      type: 'date',
+      value: criteria.from ?? '',
+    }) }}
+    {{ forms.textField({
+      label: 'Sent until'|t('quick-forms'),
+      id: 'to',
+      name: 'criteria[to]',
+      type: 'date',
+      value: criteria.to ?? '',
+    }) }}
+  </div>
+
+  <hr>
+  {{ forms.lightswitchField({
+    label: 'Save these settings'|t('quick-forms'),
+    instructions: 'To run this export again from the list, or on a schedule.'|t('quick-forms'),
+    id: 'save',
+    name: 'save',
+    on: values.save ?? false,
+    toggle: 'qf-export-profile',
+  }) }}
+  <div id="qf-export-profile"{% if not (values.save ?? false) %} class="hidden"{% endif %}>
+    {{ forms.textField({
+      label: 'Name'|t('quick-forms'),
+      id: 'name',
+      name: 'name',
+      value: values.name ?? '',
+      maxlength: 255,
+      errors: errors.name ?? null,
+    }) }}
+    {{ forms.selectField({
+      label: 'Runs'|t('quick-forms'),
+      id: 'schedule',
+      name: 'schedule',
+      options: schedules|map((label, value) => {label: label, value: value})|values,
+      value: values.schedule ?? '',
+      errors: errors.schedule ?? null,
+    }) }}
+    {{ forms.lightswitchField({
+      label: 'Only submissions since the last run'|t('quick-forms'),
+      id: 'sinceLastRun',
+      name: 'criteria[sinceLastRun]',
+      on: criteria.sinceLastRun ?? false,
+    }) }}
+    {{ forms.elementSelectField({
+      label: 'Email the file to'|t('quick-forms'),
+      instructions: 'People who can export submissions get a link to the file each time it runs.'|t('quick-forms'),
+      id: 'recipients',
+      name: 'recipients',
+      elementType: 'craft\\elements\\User',
+      elements: recipientUsers,
+      limit: 20,
+      errors: errors.recipients ?? null,
+    }) }}
+  </div>
+</div>

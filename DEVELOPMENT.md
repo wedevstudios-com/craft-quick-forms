@@ -41,6 +41,8 @@ Notes for working on the plugin. Not shipped (see `.gitattributes`).
 | Uploads and signatures in a browser, with and without the script, with axe | `node tests/browser/uploads-check.mjs http://localhost:8080` |
 | The virus scan against a real ClamAV daemon (skipped without the variable) | `QF_TEST_CLAMD=tcp://127.0.0.1:3310 vendor/bin/pest --filter=ClamAV` |
 | A form's notifications in a browser: the insert menus, formatting, the sender check, the preview, saving and a mistake, with axe; sends no email | `QF_DEV_PASSWORD=… node tests/browser/notifications-check.mjs http://localhost:8080 qf-admin` |
+| The inbox in a browser: the slide-out by Enter and double-click, a note, a status, the focus on closing, the submission and edit pages, an export downloaded, with axe | `QF_DEV_PASSWORD=… node tests/browser/inbox-check.mjs http://localhost:8080 qf-admin` |
+| The index and exports with 100,000 submissions, against their budgets (skipped without the variable) | `QF_BENCH=1 vendor/bin/pest tests/Bench`, and the same with `php tests/pest-craft6` |
 | Real delivery over SMTP into Mailpit, through each way a site sends (skipped without the variable) | `QF_MAILPIT=127.0.0.1:1126:8126 vendor/bin/pest --filter=MailDelivery`, and the same with `php tests/pest-craft6` |
 
 The form pages of the test site (`tests/_craft/templates/qf`) are linked into both development sites by
@@ -423,6 +425,90 @@ Tested in `tests/Integration/MailDeliveryTest.php`, against a Mailpit container
   `quick-forms`). Craft 5 has no scheduler: add `*/5 * * * * php craft quick-forms/schedule` to cron. Without it,
   Craft's garbage collection still sweeps emails, but lost jobs wait longer and the digest doesn't go.
 - **Not yet:** subjects and messages aren't translated per site; a notification has one text for every site.
+
+## The inbox, approvals and exports (phase 8)
+
+- **One way in.** `services\Inbox` does everything the team does with a submission: its status, its assignee, notes,
+  replies to the person who sent it, approval steps, changes to the answers, and the activity log
+  (`quickforms_activity`, names and labels only, never answers). The submission screen, its slide-out, the index's
+  bulk actions (`elements\actions\*`) and the console all call it, so permissions are checked in one place, on the
+  server.
+- **Status permissions.** A status marked `restricted` (Settings → Statuses) gets a permission of its own,
+  `quick-forms:setstatus:<uid>`, under "edit submissions". Moving a submission into or out of such a status needs
+  it (`Inbox::canSetStatus()`); the screens only offer the statuses a person may use, and the server refuses the
+  others, one by one in bulk actions too. Approval steps set statuses as the workflow, whatever the approver's
+  permissions.
+- **Approval steps.** A form has up to five (`approvalSteps` in its document), each with up to 20 approvers (users
+  who must also be able to see submissions). A new submission starts at step 1 and its approvers get an email;
+  approving moves on to the next step, rejecting ends it, and either end can set a status (`approvedStatus`,
+  `rejectedStatus`). Admins may decide any step. The index has a "Waiting for my approval" source.
+- **The index.** Sources by form and status, "Assigned to me" and "Waiting for my approval"; columns for the
+  assignee, the approval, the site and each field the form has; condition rules for the form, the assignee, the
+  approval and an answer (equals, contains, includes); and bulk actions to change the status, assign, mark as spam
+  and send the notifications again. On Craft 6 the columns per form come from `compat\craft6\IndexColumns`, as
+  `defineSourceTableAttributes` isn't bridged.
+- **The submission.** On its own page and in a slide-out (`cp.js`, `QuickForms.inbox`), opened by a click, Enter or
+  a double-click on a row: the answers, the status and assignee, notes (up to 10,000 characters), a reply by email
+  to the address the person gave (20 an hour per user, sent through the plugin's email log), the approval, and the
+  activity. Escape closes it and the focus goes back to the link that opened it. The edit page changes answers,
+  checked as a post to the form would be against the form as it is now; files, signatures, groups, repeaters and
+  tables keep what they were.
+- **Edit links.** With `allowEditing`, `{submission.editUrl}` in a notification is the page the form was sent from
+  with a token in the fragment (never in a server's log or a cache): the submission's ID and an expiry
+  (`editDays`, up to 90) signed with the site's key and the submission's UID. The front-end script reads it, loads
+  the answers and posts them back with the token.
+- **Public submissions.** With `publicSubmissions`, `craft.quickForms.publicSubmissions('handle', {limit, offset})`
+  lists submissions whose status is marked `public`, newest first, with only the answers to `publicFields`, as text.
+  Files and signatures never show.
+- **Exports** (`services\Exports`, `exports\*Writer`). CSV, Excel (`.xlsx`, when PHP has `ZipArchive`) and JSON, of
+  a form's submissions filtered by status, dates or a selection in the index. Each export is a row in
+  `quickforms_exports` and a queue job (`Tasks` `exportStep`) that writes 1,000 submissions, in order of ID after the
+  last one written, to `storage/quick-forms/exports/<uid>.<ext>.part`, records how far it got and how many bytes it
+  wrote, and queues itself again. A step that stops is started again by the sweep after 10 minutes, cuts the file
+  back to the bytes recorded and carries on, so an interrupted export resumes without a row twice. CSV cells that
+  start with `=`, `+`, `-`, `@`, a tab or a carriage return, and aren't numbers, get a `'` in front; Excel cells are
+  text or numbers, never formulas. Files are kept for 24 hours (7 days for scheduled ones) and downloaded only by their owner, an admin or a
+  recipient who may still export, with `no-store`.
+- **Saved exports.** Settings of an export can be saved with a name, run again from the list, and run daily, weekly
+  or monthly by the scheduler, to up to 20 users who get an email with the link; "only what's new since the last
+  run" exports what was sent after the previous run.
+- **Speed.** `QF_BENCH=1 vendor/bin/pest tests/Bench` (or `php tests/pest-craft6 tests/Bench`; `QF_BENCH_ROWS` for
+  another number, 100,000 by default) copies a submission to that many rows and times the index and an export
+  against budgets for 100,000 rows (`BENCH_BUDGETS`, scaled for other numbers), and saves the times in
+  `.test-runs/bench-craft{5,6}-{db}-{rows}.json`. `QF_BENCH_QUERIES=1` prints the index page's repeated queries;
+  `QF_BENCH_SQL=1` on Craft 6 prints each query, its time and its plan. Times in ms on this Mac with 100,000
+  submissions (2026-12-26):
+
+  | | C5 pgsql | C5 mysql | C5 mariadb | C6 pgsql | C6 mysql | C6 mariadb |
+  |---|---|---|---|---|---|---|
+  | Index page (HTTP, 100 rows) | 217 | 328 | 297 | 372 | 661 | 571 |
+  | Index count (HTTP) | 179 | 445 | 320 | 332 | 522 | 372 |
+  | Newest first (query) | 44 | 124 | 120 | 49 | 130 | 534 |
+  | A status | 35 | 64 | 60 | 42 | 56 | 61 |
+  | An answer equals | 100 | 427 | 1021 | 133 | 260 | 1038 |
+  | A choice includes | 146 | 232 | 487 | 152 | 494 | 1172 |
+  | A page far in | 85 | 136 | 129 | 184 | 269 | 326 |
+  | Export, slowest step of 1,000 | 122 | 145 | 105 | 224 | 456 | 123 |
+  | Export, all 100,000 (s) | 8.5 | 8.6 | 6.4 | 10.9 | 22.1 | 9.3 |
+
+  The index page makes 21 queries on Craft 5 and 24 on Craft 6, however many rows it shows: the assignees' names
+  are looked up once per page (`Inbox::userNames()`). Submissions are ordered by their own table's `dateCreated`
+  with an index on `(formId, dateCreated)`, not by `elements.dateCreated`. Craft 6 on MariaDB still starts its join
+  from `elements_sites` and sorts, about 500 ms; on MySQL it doesn't. Answer filters read the JSON of every
+  submission of the form, about a second on MariaDB at 100,000.
+- **A million submissions (open item 9).** Run once on Craft 5 with PostgreSQL (`QF_BENCH_ROWS=1000000`,
+  2026-12-26): the index page 2.4 s over HTTP and its count 1.4 s, newest first 442 ms, a status 389 ms, an answer
+  equals 978 ms, a choice includes 1.2 s, a page far in 607 ms; the export of all of them took 204 s in 1,001 steps
+  (136 MB of CSV), its steps no slower at the end (69 ms) than at the start (66 ms), the slowest 484 ms. Big sites
+  are usable; answer filters are the slow part, and would need an index of answers to go further.
+- **Craft 6's index.** The element index is a Vue screen that renders no template markup and runs no template
+  JavaScript (`{% js %}` waits for `Craft.whenReady`, which never fires there), so `cp.js` starts the inbox itself
+  on the submissions path, and the Export button isn't in the header. Craft 6 follows a row's link itself as the
+  button is pressed and released, so `cp.js` listens on the window, in the capture phase, before it. There is no
+  `Craft.elementIndex` to refresh: after a change in the slide-out, closing it reloads the page and puts the focus
+  back on the same submission's link.
+- **The queue.** Exports and emails are queue jobs. Craft 6's development site has no worker: run
+  `php artisan queue:work --stop-when-empty` (or `queue:listen`) to see an export finish.
 
 ## Repository
 

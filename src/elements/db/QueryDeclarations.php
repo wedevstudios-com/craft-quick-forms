@@ -9,6 +9,8 @@ namespace wedevstudios\quickforms\elements\db;
  * - `['=', 'table.column', $valueOrValues]`, `['<', …]`, `['<=', …]`, `['>', …]`, `['>=', …]`
  * - `['null', 'table.column']`, `['notNull', 'table.column']`
  * - `['and', $condition, …]`, `['or', $condition, …]`, `['not', $condition]`
+ * - `['yii', $condition]`: a condition in Yii's array syntax, such as `Compat::jsonCondition()` gives, which Craft 6
+ *   builds as SQL with Craft's Yii connection
  *
  * Filters apply a query param with Craft's param syntax (`'not 5'`, `['and', '>= 1', '< 9']`, …):
  * `[kind, 'table.column', $value]`, where kind is `param`, `paramCi` (case-insensitive), `numeric`,

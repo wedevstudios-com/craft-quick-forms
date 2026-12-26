@@ -61,7 +61,7 @@ class Alerts extends Component
             Craft::t('quick-forms', 'Later failures in the next hour aren’t sent separately. The log shows them all: {url}', ['url' => UrlHelper::cpUrl('quick-forms/emails', ['state' => Emails::FAILED])]),
         ];
 
-        return $this->queue(Emails::KIND_ALERT, $to, $subject, $lines);
+        return $this->message(Emails::KIND_ALERT, $to, $subject, $lines);
     }
 
     /**
@@ -129,14 +129,17 @@ class Alerts extends Component
             $lines[] = Craft::t('quick-forms', 'These forms had answers before but none in the last {days} days, so they may be broken: {forms}', ['days' => self::QUIET_DAYS, 'forms' => implode(', ', $names)]);
         }
 
-        return $this->queue(Emails::KIND_DIGEST, $to, Craft::t('quick-forms', 'Your forms on {site} yesterday', ['site' => $site->getName()]), $lines);
+        return $this->message(Emails::KIND_DIGEST, $to, Craft::t('quick-forms', 'Your forms on {site} yesterday', ['site' => $site->getName()]), $lines);
     }
 
     /**
+     * Queues a short message to the site's own people (alerts, the digest, approval requests): plain lines, with web
+     * addresses as links, in the default layout, from the site's sender.
+     *
      * @param string[] $to
      * @param string[] $lines Paragraphs, or list items that start with `- `
      */
-    private function queue(string $kind, array $to, string $subject, array $lines): int
+    public function message(string $kind, array $to, string $subject, array $lines, ?int $formId = null, ?int $submissionId = null): int
     {
         $plugin = Plugin::getInstance();
         $site = Craft::$app->getSites()->getPrimarySite();
@@ -157,6 +160,8 @@ class Alerts extends Component
         }
         $from = Compat::mailFrom($site->id);
         $id = $plugin->getEmails()->create([
+            'formId' => $formId,
+            'submissionId' => $submissionId,
             'kind' => $kind,
             'siteId' => $site->id,
             'language' => $site->language,

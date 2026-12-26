@@ -5,6 +5,7 @@ namespace wedevstudios\quickforms\services;
 use Craft;
 use craft\base\Component;
 use craft\db\Query;
+use craft\elements\User;
 use craft\helpers\Db;
 use craft\helpers\StringHelper;
 use craft\models\Site;
@@ -297,6 +298,8 @@ final class Spam extends Component
             throw $e;
         }
 
+        $plugin->getInbox()->startApproval($submission);
+
         // Nothing was sent for it while it was spam: its notifications go now, as they would have then.
         $site ??= Craft::$app->getSites()->getPrimarySite();
         try {
@@ -316,6 +319,50 @@ final class Spam extends Component
      *
      * @param int[] $ids
      */
+    /**
+     * Moves a submission to the spam folder: its answers go there as a post someone marked as spam, and the
+     * submission is deleted for good, with its files.
+     *
+     * @return int|null The spam row's ID
+     */
+    public function demote(Submission $submission, User $user): ?int
+    {
+        $form = $submission->getForm();
+        if ($form === null || $submission->id === null) {
+            return null;
+        }
+        $now = Db::prepareDateForDb(new DateTime());
+        $answers = [];
+        foreach ($submission->getAnswers() as $uid => $value) {
+            $answers[$uid] = $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : $value;
+        }
+        $transaction = Craft::$app->getDb()->beginTransaction();
+        try {
+            Craft::$app->getDb()->createCommand()->insert(Table::SPAM, [
+                'formId' => $form->id,
+                'formVersion' => $submission->formVersion ?? $form->version,
+                'fromSiteId' => $submission->fromSiteId,
+                'language' => $submission->language,
+                'reasons' => Compat::json([['reason' => 'marked', 'detail' => mb_substr(Inbox::userName($user), 0, 255)]]),
+                'answers' => Compat::json($answers),
+                'meta' => Compat::json(array_diff_key($submission->getMeta(), ['notSpam' => true])),
+                'dateCreated' => Db::prepareDateForDb($submission->dateCreated ?? new DateTime()),
+                'dateUpdated' => $now,
+                'uid' => StringHelper::UUID(),
+            ])->execute();
+            $id = (int)Craft::$app->getDb()->getLastInsertID(Table::SPAM);
+            if (!Craft::$app->getElements()->deleteElement($submission, true)) {
+                throw new \RuntimeException("Couldn’t delete submission $submission->id.");
+            }
+            $transaction->commit();
+        } catch (\Throwable $e) {
+            $transaction->rollBack();
+            throw $e;
+        }
+
+        return $id;
+    }
+
     public function delete(array $ids): int
     {
         return $ids === [] ? 0 : Craft::$app->getDb()->createCommand()->delete(Table::SPAM, ['id' => array_map('intval', $ids)])->execute();

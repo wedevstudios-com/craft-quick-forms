@@ -40,6 +40,7 @@ class Documents extends Component
         'afterSubmit', 'redirectEntry', 'redirectUrl', 'retentionDays', 'storeData', 'storeIp',
         'honeypot', 'minSeconds', 'proofOfWork', 'rateLimit', 'contentRules', 'acceptWithoutScript', 'spamResponse',
         'captcha', 'spamService', 'savePartials', 'captureUtm', 'captureParameters', 'pdfTemplate',
+        'approvalSteps', 'approvedStatus', 'rejectedStatus', 'allowEditing', 'editDays', 'publicSubmissions', 'publicFields',
     ];
 
     /** The URL parameters `captureUtm` keeps. */
@@ -124,6 +125,16 @@ class Documents extends Component
             'captureParameters' => ['type' => 'string', 'max' => 500, 'default' => ''],
             // A template in the project for the form's PDFs; the plugin's `_quick-forms/pdf` when there's none.
             'pdfTemplate' => ['type' => 'string', 'max' => 500, 'default' => ''],
+            // The inbox: approval steps a new submission goes through, and the status it ends in.
+            'approvalSteps' => ['type' => 'steps', 'max' => Inbox::MAX_STEPS, 'default' => []],
+            'approvedStatus' => ['type' => 'status', 'default' => ''],
+            'rejectedStatus' => ['type' => 'status', 'default' => ''],
+            // Changing one's answers later, by a signed link in a notification.
+            'allowEditing' => ['type' => 'bool', 'default' => false],
+            'editDays' => ['type' => 'int', 'min' => 1, 'max' => Inbox::MAX_EDIT_DAYS, 'default' => 7],
+            // Submissions with a public status shown on the site, with only these fields (handles, by commas).
+            'publicSubmissions' => ['type' => 'bool', 'default' => false],
+            'publicFields' => ['type' => 'string', 'max' => 2000, 'default' => ''],
         ];
     }
 

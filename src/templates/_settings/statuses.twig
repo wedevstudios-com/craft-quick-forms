@@ -1,0 +1,125 @@
+{#
+  Submission statuses, kept in project config: their order, colour, which is the default, which need their own
+  permission, and which let their submissions show on the site.
+#}
+{% import '_includes/forms.twig' as forms %}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% set editing = posted.uid ?? null %}
+<div class="qf qf-screen">
+  <p class="qf-intro">{{ 'New submissions get the default status. A restricted status needs its own permission, under “Edit submissions”, to move submissions into or out of it. A public status lets its submissions show on the site, for forms that allow it.'|t('quick-forms') }}</p>
+
+  <table class="data fullwidth">
+    <caption class="visually-hidden">{{ 'Submission statuses'|t('quick-forms') }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ 'Name'|t('quick-forms') }}</th>
+        <th scope="col">{{ 'Handle'|t('quick-forms') }}</th>
+        <th scope="col">{{ 'Default'|t('quick-forms') }}</th>
+        <th scope="col">{{ 'Restricted'|t('quick-forms') }}</th>
+        <th scope="col">{{ 'Public'|t('quick-forms') }}</th>
+        {% if not readOnly %}<th scope="col"><span class="visually-hidden">{{ 'Actions'|t('quick-forms') }}</span></th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for status in statuses %}
+        <tr>
+          <th scope="row"><span class="status {{ status.color }}" aria-hidden="true"></span>{{ status.name|t('site') }}</th>
+          <td><code>{{ status.handle }}</code></td>
+          <td>{{ status.isDefault ? 'Yes'|t('app') : '' }}</td>
+          <td>{{ status.restricted ? 'Yes'|t('app') : '' }}</td>
+          <td>{{ status.public ? 'Yes'|t('app') : '' }}</td>
+          {% if not readOnly %}
+            <td class="qf-actions">
+              <div class="flex">
+                <a class="btn small" href="{{ cpUrl('quick-forms/settings/statuses', {uid: status.uid}) }}">{{ 'Edit'|t('quick-forms') }}<span class="visually-hidden"> {{ status.name|t('site') }}</span></a>
+                {% for direction in ['up', 'down'] %}
+                  {% if (direction == 'up' and not loop.parent.loop.first) or (direction == 'down' and not loop.parent.loop.last) %}
+                    <form method="post" accept-charset="UTF-8">
+                      {{ actionInput('quick-forms/settings/reorder-statuses') }}
+                      {{ csrfInput() }}
+                      {{ hiddenInput('uid', status.uid) }}
+                      {{ hiddenInput('direction', direction) }}
+                      <button type="submit" class="btn small">{{ direction == 'up' ? 'Move up'|t('quick-forms') : 'Move down'|t('quick-forms') }}<span class="visually-hidden"> {{ status.name|t('site') }}</span></button>
+                    </form>
+                  {% endif %}
+                {% endfor %}
+                {% if not status.isDefault %}
+                  <form method="post" accept-charset="UTF-8">
+                    {{ actionInput('quick-forms/settings/delete-status') }}
+                    {{ csrfInput() }}
+                    {{ hiddenInput('uid', status.uid) }}
+                    <button type="submit" class="btn small">{{ 'Delete'|t('quick-forms') }}<span class="visually-hidden"> {{ status.name|t('site') }}</span></button>
+                  </form>
+                {% endif %}
+              </div>
+            </td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if readOnly %}
+    <p class="light">{{ 'Statuses can’t be changed in this environment, because admin changes are turned off.'|t('quick-forms') }}</p>
+  {% else %}
+    <hr>
+    <h2 id="status-form">{{ editing ? 'Edit “{name}”'|t('quick-forms', {name: posted.name}) : 'Add a status'|t('quick-forms') }}</h2>
+    <form method="post" accept-charset="UTF-8" aria-labelledby="status-form">
+      {{ actionInput('quick-forms/settings/save-status') }}
+      {{ csrfInput() }}
+      {% if editing %}{{ hiddenInput('uid', editing) }}{% endif %}
+      {{ forms.textField({
+        label: 'Name'|t('quick-forms'),
+        id: 'status-name',
+        name: 'name',
+        value: posted.name ?? '',
+        maxlength: 50,
+        errors: errors.name is defined ? [errors.name] : [],
+        required: true,
+      }) }}
+      {{ forms.textField({
+        label: 'Handle'|t('quick-forms'),
+        instructions: 'Used in templates, such as {example}.'|t('quick-forms', {example: '`status: \'inProgress\'`'}),
+        id: 'status-handle',
+        name: 'handle',
+        value: posted.handle ?? '',
+        class: 'code',
+        errors: errors.handle is defined ? [errors.handle] : [],
+        required: true,
+      }) }}
+      {{ forms.selectField({
+        label: 'Colour'|t('quick-forms'),
+        id: 'status-color',
+        name: 'color',
+        options: colors,
+        value: posted.color ?? 'grey',
+        errors: errors.color is defined ? [errors.color] : [],
+      }) }}
+      {{ forms.lightswitchField({
+        label: 'The default'|t('quick-forms'),
+        instructions: 'New submissions get this status.'|t('quick-forms'),
+        id: 'status-default',
+        name: 'isDefault',
+        on: posted.isDefault ?? false,
+      }) }}
+      {{ forms.lightswitchField({
+        label: 'Restricted'|t('quick-forms'),
+        instructions: 'Moving submissions into or out of this status needs its own permission.'|t('quick-forms'),
+        id: 'status-restricted',
+        name: 'restricted',
+        on: posted.restricted ?? false,
+      }) }}
+      {{ forms.lightswitchField({
+        label: 'Public'|t('quick-forms'),
+        instructions: 'Its submissions can show on the site, with only the fields a form chooses, for forms that allow it.'|t('quick-forms'),
+        id: 'status-public',
+        name: 'public',
+        on: posted.public ?? false,
+      }) }}
+      <div class="buttons">
+        <button type="submit" class="btn submit">{{ editing ? 'Save status'|t('quick-forms') : 'Add status'|t('quick-forms') }}</button>
+        {% if editing %}<a class="btn" href="{{ cpUrl('quick-forms/settings/statuses') }}">{{ 'Cancel'|t('app') }}</a>{% endif %}
+      </div>
+    </form>
+  {% endif %}
+</div>

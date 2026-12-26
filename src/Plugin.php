@@ -30,10 +30,12 @@ use wedevstudios\quickforms\services\Documents;
 use wedevstudios\quickforms\services\Drafts;
 use wedevstudios\quickforms\services\EmailLayouts;
 use wedevstudios\quickforms\services\Emails;
+use wedevstudios\quickforms\services\Exports;
 use wedevstudios\quickforms\services\FieldTypes;
 use wedevstudios\quickforms\services\FormFiles;
 use wedevstudios\quickforms\services\Forms;
 use wedevstudios\quickforms\services\Funnel;
+use wedevstudios\quickforms\services\Inbox;
 use wedevstudios\quickforms\services\Logic;
 use wedevstudios\quickforms\services\Notifications;
 use wedevstudios\quickforms\services\Pdfs;
@@ -89,6 +91,8 @@ class Plugin extends BasePlugin
                 'formFiles' => FormFiles::class,
                 'funnel' => Funnel::class,
                 'forms' => Forms::class,
+                'inbox' => Inbox::class,
+                'exports' => Exports::class,
                 'logic' => Logic::class,
                 'notifications' => Notifications::class,
                 'pdfs' => Pdfs::class,
@@ -141,7 +145,8 @@ class Plugin extends BasePlugin
         $emails = $this->getEmails()->sweep();
         $digest = $this->getAlerts()->digest();
 
-        return $emails + [
+        return $emails + $this->getExports()->sweep() + [
+            'exportsScheduled' => $this->getExports()->runScheduled(),
             'digest' => $digest !== null ? 1 : 0,
             'spam' => $this->getSpam()->deleteExpired(),
             'drafts' => $this->getDrafts()->deleteExpired(),
@@ -152,6 +157,11 @@ class Plugin extends BasePlugin
     public function getAlerts(): Alerts
     {
         return $this->get('alerts');
+    }
+
+    public function getExports(): Exports
+    {
+        return $this->get('exports');
     }
 
     public function getBuilder(): Builder
@@ -182,6 +192,11 @@ class Plugin extends BasePlugin
     public function getEmails(): Emails
     {
         return $this->get('emails');
+    }
+
+    public function getInbox(): Inbox
+    {
+        return $this->get('inbox');
     }
 
     public function getFieldTypes(): FieldTypes
@@ -330,6 +345,9 @@ class Plugin extends BasePlugin
         if (Permissions::can(Permissions::VIEW_SUBMISSIONS)) {
             $items['emails'] = ['label' => Craft::t(self::HANDLE, 'Emails'), 'url' => 'quick-forms/emails'];
         }
+        if (Permissions::can(Permissions::VIEW_SUBMISSIONS) && Permissions::can(Permissions::EXPORT_SUBMISSIONS)) {
+            $items['exports'] = ['label' => Craft::t(self::HANDLE, 'Exports'), 'url' => 'quick-forms/exports'];
+        }
         if (Permissions::can(Permissions::MANAGE_SETTINGS)) {
             $items['settings'] = ['label' => Craft::t(self::HANDLE, 'Settings'), 'url' => 'quick-forms/settings'];
         }
@@ -367,11 +385,18 @@ class Plugin extends BasePlugin
                 $event->rules['quick-forms/forms/<formId:\\d+>/versions'] = 'quick-forms/forms/versions';
                 $event->rules['quick-forms/forms/<formId:\\d+>/notifications'] = 'quick-forms/builder/notifications';
                 $event->rules['quick-forms/emails'] = 'quick-forms/emails/index';
+                $event->rules['quick-forms/exports'] = 'quick-forms/exports/index';
+                $event->rules['quick-forms/exports/new'] = 'quick-forms/exports/new';
+                $event->rules['quick-forms/exports/<exportId:\\d+>/status'] = 'quick-forms/exports/status';
+                $event->rules['quick-forms/exports/<exportId:\\d+>/download'] = 'quick-forms/exports/download';
                 $event->rules['quick-forms/emails/<emailId:\\d+>'] = 'quick-forms/emails/view';
                 $event->rules['quick-forms/settings/layouts'] = 'quick-forms/settings/layouts';
+                $event->rules['quick-forms/settings/statuses'] = 'quick-forms/settings/statuses';
                 $event->rules['quick-forms/submissions'] = 'quick-forms/submissions/index';
                 $event->rules['quick-forms/uploads/<uid:[0-9a-f-]{36}>'] = 'quick-forms/uploads/download';
                 $event->rules['quick-forms/submissions/<submissionId:\\d+>/pdf'] = 'quick-forms/submissions/pdf';
+                $event->rules['quick-forms/submissions/<submissionId:\\d+>'] = 'quick-forms/submissions/view';
+                $event->rules['quick-forms/submissions/<submissionId:\\d+>/edit'] = 'quick-forms/submissions/edit';
                 $event->rules['quick-forms/settings'] = 'quick-forms/settings/index';
             }
         );
@@ -382,6 +407,8 @@ class Plugin extends BasePlugin
         ClassEvents::on(Elements::class, Elements::EVENT_REGISTER_ELEMENT_TYPES, static function(RegisterComponentTypesEvent $event): void {
             $event->types[] = Submission::class;
         });
+        // A form's source offers its answers as columns.
+        Compat::registerSourceColumns(Submission::class, static fn(string $source): array => ($form = Submission::formOfSource($source)) !== null ? Submission::answerColumns($form) : []);
     }
 
     /**
@@ -436,8 +463,9 @@ class Plugin extends BasePlugin
             while (Plugin::getInstance()->getUploads()->deleteAbandoned() === 500) {
                 // Another batch.
             }
-            // A site whose scheduler doesn't run still gets lost emails sent, later.
+            // A site whose scheduler doesn't run still gets lost emails sent, later, and old exports deleted.
             Plugin::getInstance()->getEmails()->sweep();
+            Plugin::getInstance()->getExports()->sweep();
         });
     }
 }

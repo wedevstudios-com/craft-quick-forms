@@ -16,6 +16,10 @@ final class Table
     public const FUNNEL = '{{%quickforms_funnel}}';
     public const UPLOADS = '{{%quickforms_uploads}}';
     public const EMAILS = '{{%quickforms_emails}}';
+    public const NOTES = '{{%quickforms_notes}}';
+    public const ACTIVITY = '{{%quickforms_activity}}';
+    public const EXPORT_PROFILES = '{{%quickforms_exportprofiles}}';
+    public const EXPORTS = '{{%quickforms_exports}}';
 
     /**
      * Every table the plugin makes, in the order they can be dropped.
@@ -25,6 +29,10 @@ final class Table
     public static function all(): array
     {
         return [
+            self::EXPORTS,
+            self::EXPORT_PROFILES,
+            self::ACTIVITY,
+            self::NOTES,
             self::EMAILS,
             self::UPLOADS,
             self::FUNNEL,

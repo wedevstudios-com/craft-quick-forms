@@ -7,7 +7,7 @@ use craft\web\AssetBundle;
 use craft\web\assets\cp\CpAsset as CraftCpAsset;
 
 /**
- * Styles of the plugin's control panel screens. They only style what's inside `.qf`.
+ * Styles of the plugin's control panel screens, which only style what's inside `.qf`, and the inbox's slide-out.
  */
 class CpAsset extends AssetBundle
 {
@@ -16,6 +16,7 @@ class CpAsset extends AssetBundle
         $this->sourcePath = __DIR__ . '/dist';
         $this->depends = [CraftCpAsset::class];
         $this->css = ['cp.css'];
+        $this->js = ['cp.js'];
 
         parent::init();
     }

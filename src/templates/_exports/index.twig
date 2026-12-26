@@ -1,0 +1,106 @@
+{#- Exports: recent ones with their progress and files, and saved export profiles. -#}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% set states = {
+  queued: 'Waiting'|t('quick-forms'),
+  running: 'Exporting'|t('quick-forms'),
+  done: 'Ready'|t('quick-forms'),
+  failed: 'Failed'|t('quick-forms'),
+} %}
+<div class="qf qf-screen" data-qf-exports>
+  <div class="flex qf-toolbar">
+    <a class="btn submit add icon" href="{{ cpUrl('quick-forms/exports/new') }}">{{ 'New export'|t('quick-forms') }}</a>
+  </div>
+  <p class="qf-intro">{{ 'Exports are written in the background, and their files kept for a day (a week for scheduled ones). Only the person who started one, the people its schedule emails, and admins can download it.'|t('quick-forms') }}</p>
+
+  <h2>{{ 'Recent exports'|t('quick-forms') }}</h2>
+  {% if exports is empty %}
+    <p class="qf-empty">{{ 'No exports yet.'|t('quick-forms') }}</p>
+  {% else %}
+    <table class="data fullwidth">
+      <caption class="visually-hidden">{{ 'Recent exports'|t('quick-forms') }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ 'File'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Form'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Started'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Status'|t('quick-forms') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for export in exports %}
+          {% set busy = export.state in ['queued', 'running'] %}
+          <tr>
+            <th scope="row">
+              {%- if export.state == 'done' and export.canDownload -%}
+                <a href="{{ cpUrl('quick-forms/exports/' ~ export.id ~ '/download') }}" download>{{ export.fileName }}</a>
+              {%- else -%}
+                {{ export.fileName }}
+              {%- endif -%}
+            </th>
+            <td>{{ formNames[export.formId] ?? '—' }}</td>
+            <td>{{ export.dateCreated|datetime('short') }}</td>
+            <td{% if busy and export.canDownload %} data-qf-export-status="{{ cpUrl('quick-forms/exports/' ~ export.id ~ '/status') }}"{% endif %}>
+              <span data-qf-export-text>
+                {{- states[export.state] ?? export.state }}
+                {%- if busy %} · {{ '{done} of {total}'|t('quick-forms', {done: export.done|number, total: export.total|number}) }}{% endif %}
+                {%- if export.state == 'done' %} · {{ '{count, plural, =1{one submission} other{# submissions}}'|t('quick-forms', {count: export.total}) }}{% endif %}
+                {%- if export.state == 'failed' and export.error %} · {{ export.error }}{% endif -%}
+              </span>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+
+  <hr>
+  <h2>{{ 'Saved exports'|t('quick-forms') }}</h2>
+  {% if profiles is empty %}
+    <p class="qf-empty">{{ 'Tick “Save these settings” on a new export to keep it here, to run again or on a schedule.'|t('quick-forms') }}</p>
+  {% else %}
+    <table class="data fullwidth">
+      <caption class="visually-hidden">{{ 'Saved exports'|t('quick-forms') }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ 'Name'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Form'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Format'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Runs'|t('quick-forms') }}</th>
+          <th scope="col"><span class="visually-hidden">{{ 'Actions'|t('quick-forms') }}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for profile in profiles %}
+          <tr>
+            <th scope="row"><a href="{{ cpUrl('quick-forms/exports/new', {profileId: profile.id}) }}">{{ profile.name }}</a></th>
+            <td>{{ formNames[profile.formId] ?? '—' }}</td>
+            <td>{{ formats[profile.format] ?? profile.format }}</td>
+            <td>{{ schedules[profile.schedule] ?? '' }}{% if profile.lastRunAt %} · <span class="light">{{ 'Last run {date}'|t('quick-forms', {date: profile.lastRunAt|datetime('short')}) }}</span>{% endif %}</td>
+            <td class="qf-actions">
+              <div class="flex">
+                <form method="post" accept-charset="UTF-8">
+                  {{ actionInput('quick-forms/exports/run-profile') }}
+                  {{ csrfInput() }}
+                  {{ hiddenInput('profileId', profile.id) }}
+                  <button type="submit" class="btn small">{{ 'Run now'|t('quick-forms') }}<span class="visually-hidden"> {{ profile.name }}</span></button>
+                </form>
+                <form method="post" accept-charset="UTF-8">
+                  {{ actionInput('quick-forms/exports/delete-profile') }}
+                  {{ csrfInput() }}
+                  {{ hiddenInput('profileId', profile.id) }}
+                  <button type="submit" class="btn small">{{ 'Delete'|t('quick-forms') }}<span class="visually-hidden"> {{ profile.name }}</span></button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+</div>
+{% js at endBody %}
+window.QuickForms.exportProgress({{ {
+  states: states,
+  of: '{done} of {total}'|t('quick-forms'),
+}|json_encode|raw }});
+{% endjs %}

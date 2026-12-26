@@ -106,6 +106,9 @@ abstract class IntegrationTestCase extends TestCase
     private static function forgetCachedData(): void
     {
         Craft::$app->getCache()->flush();
+        // Craft keeps the list of permissions for the request, and drops ones it doesn't list when it saves a
+        // user's: a status a later test adds would have none.
+        Craft::$app->getUserPermissions()->reset();
         self::settleCaches();
     }
 

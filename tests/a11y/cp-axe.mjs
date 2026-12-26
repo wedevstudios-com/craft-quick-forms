@@ -67,9 +67,11 @@ while (queue.length > 0) {
   const response = await page.goto(url);
   if (!response?.ok()) {
     bad++;
-    console.log(`${pattern} answered ${response?.status()}`);
+    console.log(`${pattern} answered ${response?.status()} (${url})`);
     continue;
   }
+  // Where a redirect led counts as seen too.
+  seen.add(patternOf(page.url()));
   if (!await page.locator('.qf').first().waitFor({ timeout: 8000 }).then(() => true, () => false)) {
     console.log(`${pattern} has nothing of the plugin's`);
     continue;
@@ -77,7 +79,8 @@ while (queue.length > 0) {
   await check(pattern, '.qf');
   checked++;
   const links = await page.locator('a[href]').evaluateAll((list) => list.map((link) => link.href));
-  queue.push(...links.filter((link) => link.startsWith(section) && !/export|download|delete/.test(link)));
+  // Not a form's file to download, a file, or a deletion; and without a fragment, which only moves in the page.
+  queue.push(...links.map((link) => link.replace(/#.*$/, '')).filter((link) => link.startsWith(section) && !/forms\/export|download|delete/.test(link)));
 }
 await browser.close();
 console.log(`${checked} screens checked at ${widths.join(' and ')} pixels: ${bad === 0 ? 'nothing serious or critical' : `${bad} serious or critical`}.`);

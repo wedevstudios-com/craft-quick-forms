@@ -9,6 +9,7 @@ use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\helpers\Permissions;
 use wedevstudios\quickforms\models\Settings;
 use wedevstudios\quickforms\Plugin;
+use wedevstudios\quickforms\services\Statuses;
 use wedevstudios\quickforms\spam\Providers;
 use wedevstudios\quickforms\web\Access;
 use yii\web\BadRequestHttpException;
@@ -28,6 +29,10 @@ final class SettingsController extends BaseController
             'layouts' => Access::view(Permissions::MANAGE_SETTINGS),
             'save-layout' => Access::change(Permissions::MANAGE_SETTINGS),
             'delete-layout' => Access::change(Permissions::MANAGE_SETTINGS),
+            'statuses' => Access::view(Permissions::MANAGE_SETTINGS),
+            'save-status' => Access::change(Permissions::MANAGE_SETTINGS),
+            'delete-status' => Access::change(Permissions::MANAGE_SETTINGS),
+            'reorder-statuses' => Access::change(Permissions::MANAGE_SETTINGS),
         ];
     }
 
@@ -139,6 +144,113 @@ final class SettingsController extends BaseController
         Plugin::getInstance()->getEmailLayouts()->delete((string)$this->request->getRequiredBodyParam('uid'));
 
         return $this->asSuccess(Craft::t('quick-forms', 'Layout deleted.'));
+    }
+
+    /**
+     * Submission statuses: the list, and the form to add one or change the one in `?uid=`.
+     *
+     * @param array<string, string> $errors Errors of a status that didn't save, by setting
+     * @param array<string, mixed>|null $status What was posted
+     */
+    public function actionStatuses(array $errors = [], ?array $status = null): Response
+    {
+        $statuses = Plugin::getInstance()->getStatuses();
+        $uid = $this->request->getQueryParam('uid');
+        $editing = is_string($uid) ? $statuses->get($uid) : null;
+
+        return $this->asCpScreen()
+            ->title(Craft::t('quick-forms', 'Submission statuses'))
+            ->selectedSubnavItem('settings')
+            ->addCrumb(Craft::t('quick-forms', 'Settings'), 'quick-forms/settings')
+            ->contentTemplate('quick-forms/_settings/statuses', [
+                'statuses' => array_values($statuses->all()),
+                'colors' => array_map(static fn(string $color): array => ['value' => $color, 'label' => match ($color) {
+                    'green' => Craft::t('quick-forms', 'Green'),
+                    'orange' => Craft::t('quick-forms', 'Orange'),
+                    'red' => Craft::t('quick-forms', 'Red'),
+                    'yellow' => Craft::t('quick-forms', 'Yellow'),
+                    'pink' => Craft::t('quick-forms', 'Pink'),
+                    'purple' => Craft::t('quick-forms', 'Purple'),
+                    'blue' => Craft::t('quick-forms', 'Blue'),
+                    'turquoise' => Craft::t('quick-forms', 'Turquoise'),
+                    'light' => Craft::t('quick-forms', 'Light grey'),
+                    'grey' => Craft::t('quick-forms', 'Grey'),
+                    default => Craft::t('quick-forms', 'Black'),
+                }], Statuses::COLORS),
+                'readOnly' => !$this->allowsAdminChanges(),
+                'errors' => $errors,
+                'posted' => $status ?? $editing,
+            ]);
+    }
+
+    public function actionSaveStatus(): ?YiiResponse
+    {
+        $this->requireAdminChanges();
+        $statuses = Plugin::getInstance()->getStatuses();
+        $status = [
+            'uid' => $this->request->getBodyParam('uid') ?: null,
+            'name' => (string)$this->request->getBodyParam('name', ''),
+            'handle' => (string)$this->request->getBodyParam('handle', ''),
+            'color' => (string)$this->request->getBodyParam('color', 'grey'),
+            'isDefault' => (bool)$this->request->getBodyParam('isDefault'),
+            'restricted' => (bool)$this->request->getBodyParam('restricted'),
+            'public' => (bool)$this->request->getBodyParam('public'),
+        ];
+        if ($status['uid'] !== null) {
+            $current = $statuses->get($status['uid']) ?? throw new BadRequestHttpException();
+            $status['sortOrder'] = $current['sortOrder'];
+        }
+        try {
+            $statuses->save($status);
+        } catch (InvalidFormException $e) {
+            return $this->asFailure(Craft::t('quick-forms', 'The status wasn’t saved.'), ['errors' => $e->errors], [
+                'errors' => $e->errors,
+                'status' => $status,
+            ]);
+        }
+
+        return $this->asSuccess(Craft::t('quick-forms', 'Status saved.'), [], 'quick-forms/settings/statuses');
+    }
+
+    public function actionDeleteStatus(): ?YiiResponse
+    {
+        $this->requireAdminChanges();
+        try {
+            Plugin::getInstance()->getStatuses()->delete((string)$this->request->getRequiredBodyParam('uid'));
+        } catch (InvalidFormException $e) {
+            return $this->asFailure(implode(' ', $e->errors));
+        }
+
+        return $this->asSuccess(Craft::t('quick-forms', 'Status removed. Its submissions now count as having the default status.'), [], 'quick-forms/settings/statuses');
+    }
+
+    /**
+     * Moves a status up or down the list.
+     */
+    public function actionReorderStatuses(): ?YiiResponse
+    {
+        $this->requireAdminChanges();
+        $statuses = Plugin::getInstance()->getStatuses();
+        $uids = array_keys($statuses->all());
+        $uid = (string)$this->request->getRequiredBodyParam('uid');
+        $at = array_search($uid, $uids, true);
+        if ($at === false) {
+            throw new BadRequestHttpException();
+        }
+        $to = $this->request->getBodyParam('direction') === 'up' ? $at - 1 : $at + 1;
+        if ($to >= 0 && $to < count($uids)) {
+            [$uids[$at], $uids[$to]] = [$uids[$to], $uids[$at]];
+            $statuses->reorder($uids);
+        }
+
+        return $this->asSuccess(Craft::t('quick-forms', 'Statuses reordered.'), [], 'quick-forms/settings/statuses');
+    }
+
+    private function requireAdminChanges(): void
+    {
+        if (!$this->allowsAdminChanges()) {
+            throw new ForbiddenHttpException(Craft::t('quick-forms', 'Settings can’t be changed in this environment, because admin changes are turned off.'));
+        }
     }
 
     /**

@@ -71,6 +71,7 @@ abstract class ElementQueryBase extends ElementQuery
             'notNull' => ['not', [$condition[1] => null]],
             'and', 'or' => array_merge([$op], array_map(self::toYii(...), array_slice($condition, 1))),
             'not' => ['not', self::toYii($condition[1])],
+            'yii' => $condition[1],
             default => throw new InvalidArgumentException("Unknown condition operator $op"),
         };
     }

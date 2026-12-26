@@ -79,4 +79,20 @@
   quiet forms.
 - A task every five minutes (Laravel's scheduler on Craft 6, `php craft quick-forms/schedule` from cron on Craft 5)
   that sends lost emails again, sends the digest and deletes expired spam, drafts and abandoned uploads.
+- A submissions inbox: sources by form and status, "Assigned to me" and "Waiting for my approval", columns for each
+  field, filters by answer, assignee and approval, and bulk actions to change the status, assign, mark as spam and
+  send the notifications again.
+- Each submission on its own page and in a slide-out from the index: the answers, the status, who it's assigned to,
+  internal notes, a reply by email to the person who sent it, and a log of what happened to it.
+- Statuses with permissions of their own, checked on the server, and statuses that may show on the site.
+- Approval steps: up to five per form, each with its approvers, who get an email and approve or reject, with a status
+  for each outcome.
+- Changing a submission's answers in the control panel, and a private link that lets the person who sent it change
+  their answers for a number of days.
+- `craft.quickForms.publicSubmissions()`, to list submissions with a public status on the site, with only the
+  fields the form chooses.
+- Exports of submissions to CSV, Excel and JSON, filtered by status, dates or a selection, written in steps by queue
+  jobs so a large export finishes and an interrupted one resumes. Cells that a spreadsheet would read as formulas
+  are made safe. Export settings can be saved, run again and run daily, weekly or monthly, with an email to the
+  people who should get the file.
 

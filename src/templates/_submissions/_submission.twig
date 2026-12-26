@@ -1,0 +1,194 @@
+{#- One submission, on its own page or in the index's slide-out (`panel`). Forms post as usual; in the slide-out the
+    script sends them and shows the submission again. Answers are escaped text; files are links to the plugin's
+    download action, which checks the user may see the submission. -#}
+{% set id = 'qf-sub-' ~ submission.id %}
+{% set fullUrl = cpUrl('quick-forms/submissions/' ~ submission.id) %}
+{#- Under the slide-out's own title, or the page's. -#}
+{% set hx = panel ? 'h3' : 'h2' %}
+<div class="qf qf-screen qf-sub" data-qf-submission="{{ submission.id }}">
+  {% if panel %}
+    <div class="qf-sub__head">
+      <h2 class="qf-sub__title" id="{{ id }}-title">{{ submission.title ?: 'Submission {id}'|t('quick-forms', {id: submission.id}) }}</h2>
+      <a class="btn" href="{{ fullUrl }}">{{ 'Open on its own page'|t('quick-forms') }}</a>
+    </div>
+  {% endif %}
+  <p class="qf-sub__meta">
+    {%- if form %}{{ form.name|t('site') }}{% else %}{{ 'A form that no longer exists'|t('quick-forms') }}{% endif %}
+    · {{ submission.dateCreated|datetime('short') }}
+    {%- if details.language is defined %} · {{ details.language }}{% endif %}
+  </p>
+  <div role="status" class="qf-sub__message" data-qf-panel-message></div>
+
+  <div class="qf-sub__grid">
+    <div class="qf-sub__main">
+      <section aria-labelledby="{{ id }}-answers">
+        <{{ hx }} id="{{ id }}-answers">{{ 'Answers'|t('quick-forms') }}</{{ hx }}>
+        {% if fields is empty %}
+          <p class="light">{{ 'No answers.'|t('quick-forms') }}</p>
+        {% else %}
+          <dl class="qf-sub__answers">
+            {% for field in fields %}
+              <dt>{{ field.label }}{% if field.hidden %} <span class="light">({{ 'hidden field'|t('quick-forms') }})</span>{% endif %}</dt>
+              <dd>
+                {%- if field.files is not empty -%}
+                  <ul class="qf-sub__files">
+                    {% for file in field.files %}
+                      <li><a href="{{ cpUrl(file.url) }}" download>{{ file.name }}</a>{% if file.size %} <span class="light">({{ file.size }})</span>{% endif %}</li>
+                    {% endfor %}
+                  </ul>
+                  {%- if field.type == 'signature' and field.text %}<span class="light">{{ field.text }}</span>{% endif %}
+                {%- elseif field.text|trim is same as('') -%}
+                  <span class="light">{{ 'Not answered'|t('quick-forms') }}</span>
+                {%- else -%}
+                  {{ field.text|nl2br }}
+                {%- endif -%}
+              </dd>
+            {% endfor %}
+          </dl>
+        {% endif %}
+        {% if removedCount %}
+          <p class="light">{{ '{count, plural, =1{One answer is} other{# answers are}} to fields the form no longer has, and kept with the submission.'|t('quick-forms', {count: removedCount}) }}</p>
+        {% endif %}
+        <div class="qf-sub__buttons">
+          {% if canEdit and form %}
+            <a class="btn" href="{{ cpUrl('quick-forms/submissions/' ~ submission.id ~ '/edit') }}">{{ 'Change the answers'|t('quick-forms') }}</a>
+          {% endif %}
+          <a class="btn" href="{{ cpUrl('quick-forms/submissions/' ~ submission.id ~ '/pdf') }}">{{ 'Download a PDF'|t('quick-forms') }}</a>
+        </div>
+      </section>
+
+      {% if approval %}
+        <section aria-labelledby="{{ id }}-approval" class="qf-sub__approval">
+          <{{ hx }} id="{{ id }}-approval">{{ 'Approval'|t('quick-forms') }}</{{ hx }}>
+          {% if approval.state == 'pending' %}
+            {% set step = approval.steps[approval.step] ?? null %}
+            <p>{{ 'Step {step} of {steps}: {name}.'|t('quick-forms', {step: approval.step + 1, steps: approval.steps|length, name: step.name ?? ''}) }}
+              {% if approval.approvers is not empty %}{{ 'Waiting for {names}.'|t('quick-forms', {names: approval.approvers|join(', ')}) }}{% else %}{{ 'No one can approve this step: its approvers are gone or can’t see submissions. An admin can decide it.'|t('quick-forms') }}{% endif %}</p>
+            {% if approval.canDecide %}
+              <form method="post" accept-charset="UTF-8" class="qf-sub__form">
+                {{ actionInput('quick-forms/submissions/decide') }}
+                {{ csrfInput() }}
+                {{ hiddenInput('submissionId', submission.id) }}
+                <label for="{{ id }}-decision-note">{{ 'A note with your decision (optional)'|t('quick-forms') }}</label>
+                <textarea id="{{ id }}-decision-note" name="note" class="text fullwidth" rows="2"></textarea>
+                <div class="qf-sub__buttons">
+                  <button type="submit" name="decision" value="approve" class="btn submit">{{ 'Approve'|t('quick-forms') }}</button>
+                  <button type="submit" name="decision" value="reject" class="btn">{{ 'Reject'|t('quick-forms') }}</button>
+                </div>
+              </form>
+            {% endif %}
+          {% elseif approval.state == 'approved' %}
+            <p>{{ 'Approved at every step.'|t('quick-forms') }}</p>
+          {% elseif approval.state == 'rejected' %}
+            <p>{{ 'Rejected.'|t('quick-forms') }}</p>
+          {% else %}
+            <p class="light">{{ 'This submission came before the form had approval steps.'|t('quick-forms') }}</p>
+          {% endif %}
+        </section>
+      {% endif %}
+
+      <section aria-labelledby="{{ id }}-notes">
+        <{{ hx }} id="{{ id }}-notes">{{ 'Notes and replies'|t('quick-forms') }}</{{ hx }}>
+        <p class="light">{{ 'Notes are for your team only. Replies go to the person who sent the form.'|t('quick-forms') }}</p>
+        {% if notes is not empty %}
+          <ol class="qf-sub__notes">
+            {% for note in notes %}
+              <li class="qf-sub__note qf-sub__note--{{ note.kind }}">
+                <p class="qf-sub__note-head">
+                  <strong>{{ note.userName }}</strong> · {{ note.date|datetime('short') }}
+                  {%- if note.kind == 'reply' %} · {{ 'Reply to {to}: “{subject}”'|t('quick-forms', {to: note.meta.to ?? '', subject: note.meta.subject ?? ''}) }}
+                  {%- elseif note.kind == 'approval' %} · {{ (note.meta.decision ?? '') == 'approved' ? 'Approved “{step}”'|t('quick-forms', {step: note.meta.stepName ?? ''}) : 'Rejected “{step}”'|t('quick-forms', {step: note.meta.stepName ?? ''}) }}
+                  {%- endif %}
+                </p>
+                {% if note.body %}<div class="qf-sub__note-body">{{ note.body|nl2br }}</div>{% endif %}
+              </li>
+            {% endfor %}
+          </ol>
+        {% endif %}
+        {% if canEdit %}
+          <form method="post" accept-charset="UTF-8" class="qf-sub__form">
+            {{ actionInput('quick-forms/submissions/add-note') }}
+            {{ csrfInput() }}
+            {{ hiddenInput('submissionId', submission.id) }}
+            <label for="{{ id }}-note">{{ 'Add a note'|t('quick-forms') }}</label>
+            <textarea id="{{ id }}-note" name="note" class="text fullwidth" rows="3" maxlength="10000" required></textarea>
+            <div class="qf-sub__buttons"><button type="submit" class="btn">{{ 'Add the note'|t('quick-forms') }}</button></div>
+          </form>
+          {% if replyTo %}
+            <details class="qf-sub__reply">
+              <summary>{{ 'Reply to {address}'|t('quick-forms', {address: replyTo}) }}</summary>
+              <form method="post" accept-charset="UTF-8" class="qf-sub__form">
+                {{ actionInput('quick-forms/submissions/reply') }}
+                {{ csrfInput() }}
+                {{ hiddenInput('submissionId', submission.id) }}
+                <label for="{{ id }}-subject">{{ 'Subject'|t('quick-forms') }}</label>
+                <input type="text" id="{{ id }}-subject" name="subject" class="text fullwidth" value="{{ replySubject }}" maxlength="255" required>
+                <label for="{{ id }}-message">{{ 'Message'|t('quick-forms') }}</label>
+                <textarea id="{{ id }}-message" name="message" class="text fullwidth" rows="6" required aria-describedby="{{ id }}-message-help"></textarea>
+                <p id="{{ id }}-message-help" class="light">{{ 'It goes from the site’s address, with yours to answer to, and is kept here. **Bold**, _italic_, [links](https://…) and the form’s placeholders work as in notifications.'|t('quick-forms') }}</p>
+                <div class="qf-sub__buttons"><button type="submit" class="btn submit">{{ 'Send the reply'|t('quick-forms') }}</button></div>
+              </form>
+            </details>
+          {% endif %}
+        {% endif %}
+      </section>
+
+      <section aria-labelledby="{{ id }}-activity">
+        <{{ hx }} id="{{ id }}-activity">{{ 'Activity'|t('quick-forms') }}</{{ hx }}>
+        <ol class="qf-sub__activity">
+          {% for item in timeline %}
+            <li><span class="light">{{ item.date|datetime('short') }}</span> {% if item.emailId is defined %}<a href="{{ cpUrl('quick-forms/emails/' ~ item.emailId) }}">{{ item.text }}</a>{% else %}{{ item.text }}{% endif %}</li>
+          {% endfor %}
+        </ol>
+      </section>
+    </div>
+
+    <aside class="qf-sub__side" aria-label="{{ 'Status and details'|t('quick-forms') }}">
+      {% if canEdit %}
+        <form method="post" accept-charset="UTF-8" class="qf-sub__form">
+          {{ actionInput('quick-forms/submissions/update') }}
+          {{ csrfInput() }}
+          {{ hiddenInput('submissionId', submission.id) }}
+          <label for="{{ id }}-status">{{ 'Status'|t('quick-forms') }}</label>
+          <div class="select fullwidth">
+            <select id="{{ id }}-status" name="statusUid">
+              {% for option in statuses %}
+                <option value="{{ option.uid }}"{% if status and option.uid == status.uid %} selected{% endif %}>{{ option.name|t('site') }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <label for="{{ id }}-assignee">{{ 'Assigned to'|t('quick-forms') }}</label>
+          <div class="select fullwidth">
+            <select id="{{ id }}-assignee" name="assigneeId">
+              <option value="">{{ 'No one'|t('quick-forms') }}</option>
+              {% for user in assignees %}
+                <option value="{{ user.id }}"{% if user.id == submission.assigneeId %} selected{% endif %}>{{ user.fullName ?: user.username }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="qf-sub__buttons"><button type="submit" class="btn submit">{{ 'Save'|t('quick-forms') }}</button></div>
+        </form>
+      {% else %}
+        <dl class="qf-sub__details">
+          <dt>{{ 'Status'|t('quick-forms') }}</dt>
+          <dd>{{ status ? status.name|t('site') : '—' }}</dd>
+          <dt>{{ 'Assigned to'|t('quick-forms') }}</dt>
+          <dd>{{ assigneeName ?? 'No one'|t('quick-forms') }}</dd>
+        </dl>
+      {% endif %}
+      <dl class="qf-sub__details">
+        {% if details.page is defined %}<dt>{{ 'Sent from'|t('quick-forms') }}</dt><dd>{{ details.page }}</dd>{% endif %}
+        {% if details.site is defined %}<dt>{{ 'Site'|t('quick-forms') }}</dt><dd>{{ details.site }}</dd>{% endif %}
+        {% if details.version is defined %}<dt>{{ 'Form version'|t('quick-forms') }}</dt><dd>{% if canEditForm %}<a href="{{ cpUrl('quick-forms/forms/' ~ form.id ~ '/versions') }}">{{ details.version }}</a>{% else %}{{ details.version }}{% endif %}</dd>{% endif %}
+        {% if details.sender is defined %}<dt>{{ 'Signed in as'|t('quick-forms') }}</dt><dd>{{ details.sender }}</dd>{% endif %}
+        {% if details.ip is defined %}<dt>{{ 'IP address'|t('quick-forms') }}</dt><dd>{{ details.ip }}</dd>{% endif %}
+        {% if details.parameters is defined %}
+          <dt>{{ 'URL parameters'|t('quick-forms') }}</dt>
+          <dd><ul class="qf-sub__params">{% for name, value in details.parameters %}<li><code>{{ name }}</code> {{ value }}</li>{% endfor %}</ul></dd>
+        {% endif %}
+        {% if details.notSpam is defined %}<dt>{{ 'Spam folder'|t('quick-forms') }}</dt><dd>{{ 'Let out of the spam folder'|t('quick-forms') }}</dd>{% endif %}
+        <dt>{{ 'ID'|t('app') }}</dt><dd>{{ submission.id }}</dd>
+      </dl>
+    </aside>
+  </div>
+</div>

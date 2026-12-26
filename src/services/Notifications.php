@@ -429,6 +429,7 @@ class Notifications extends Component
                 'uid' => $submission->uid,
                 'date' => $submission->dateCreated,
                 'url' => $submission->id !== null ? UrlHelper::cpUrl("quick-forms/submissions/$submission->id") : null,
+                'editUrl' => $submission->id !== null ? Plugin::getInstance()->getInbox()->editUrl($submission) : null,
             ]) : [],
             'allAnswers' => [
                 'text' => implode("\n", $lines),

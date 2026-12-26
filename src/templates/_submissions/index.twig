@@ -1,2 +1,19 @@
 {% extends '_layouts/elementindex' %}
 {% set selectedSubnavItem = 'submissions' %}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% block actionButton %}
+  {%- if canExport %}
+    <a class="btn" href="{{ cpUrl('quick-forms/exports/new') }}" data-qf-export-link>{{ 'Export'|t('quick-forms') }}</a>
+  {%- endif %}
+{% endblock %}
+{% js at endBody %}
+window.QuickForms.inbox({{ {
+  title: 'Submission'|t('quick-forms'),
+  close: 'Close'|t('app'),
+  loading: 'Loading…'|t('quick-forms'),
+  loadError: 'The submission couldn’t be opened here.'|t('quick-forms'),
+  openPage: 'Open it on its own page'|t('quick-forms'),
+  saveError: 'That didn’t work. Try again, or open the submission on its own page.'|t('quick-forms'),
+  formIds: formIds,
+}|json_encode|raw }});
+{% endjs %}

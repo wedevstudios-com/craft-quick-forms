@@ -30,4 +30,28 @@ final class Variable
 
         return $form !== null && $form->isEnabled() ? $form : null;
     }
+
+    /**
+     * A form's submissions that may show on the site, newest first: for a form whose settings allow it, those with a
+     * public status, each as `id`, `date` and `answers` (text, by field handle) of only the fields the form lists.
+     *
+     * @param array{limit?: int, offset?: int} $options `limit` (at most 100, 20 by default) and `offset`
+     * @return list<array{id: int, date: \DateTime|null, answers: array<string, string>}>
+     */
+    public function publicSubmissions(string $handle, array $options = []): array
+    {
+        $form = $this->form($handle);
+
+        return $form !== null ? Plugin::getInstance()->getInbox()->publicSubmissions($form, (int)($options['limit'] ?? 20), (int)($options['offset'] ?? 0)) : [];
+    }
+
+    /**
+     * How many submissions {@see publicSubmissions()} can list, for paging.
+     */
+    public function publicSubmissionCount(string $handle): int
+    {
+        $form = $this->form($handle);
+
+        return $form !== null ? Plugin::getInstance()->getInbox()->publicCount($form) : 0;
+    }
 }

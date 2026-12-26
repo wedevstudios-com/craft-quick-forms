@@ -46,10 +46,12 @@ it('translates every message into every language it ships', function(string $lan
 it('keeps the placeholders of a message in its translations', function(string $language) {
     $translations = require dirname(__DIR__, 2) . "/src/translations/$language/quick-forms.php";
     foreach ($translations as $message => $text) {
-        preg_match_all('/\{\w+\}/', $message, $expected);
-        preg_match_all('/\{\w+\}/', $text, $found);
-        sort($expected[0]);
-        sort($found[0]);
-        expect($found[0])->toBe($expected[0], "$language: $message");
+        // Arguments, as `{name}` or `{count, plural, …}`; not the texts of a plural's cases, such as `=1{One}`.
+        $pattern = '/(?<![=\w])\{(\w+)(?=[},])/';
+        preg_match_all($pattern, $message, $expected);
+        preg_match_all($pattern, $text, $found);
+        sort($expected[1]);
+        sort($found[1]);
+        expect($found[1])->toBe($expected[1], "$language: $message");
     }
 })->with(['de', 'es', 'fr', 'nl']);

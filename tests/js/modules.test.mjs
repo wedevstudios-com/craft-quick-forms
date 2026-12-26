@@ -80,12 +80,15 @@ test('shows a calculation as the server does', () => {
 test('loads a module only when the form needs it', () => {
   const form = (selectors, modules = '') => ({
     dataset: { qfModules: modules },
-    matches: (selector) => selectors.some((item) => selector.split(', ').includes(item) && item.startsWith('[data-qf-paged')),
+    // The form element itself carries data-qf-paged and data-qf-edit.
+    matches: (selector) => selectors.some((item) => selector.split(', ').includes(item) && /^\[data-qf-(paged|edit)/.test(item)),
     querySelector: (selector) => (selector.split(', ').some((item) => selectors.includes(item)) ? {} : null),
   });
   assert.deepEqual(modulesOf(form([])), []);
   assert.deepEqual(modulesOf(form(['[data-qf-items]', '[data-qf-logic]'])), ['items', 'rules']);
   assert.deepEqual(modulesOf(form(['[data-qf-paged]', '[data-qf-capture]'], 'signature')), ['signature', 'prefill', 'pages']);
+  // A form whose answers can be changed by a link loads the module that reads the link.
+  assert.deepEqual(modulesOf(form(['[data-qf-edit]'])), ['pages']);
 });
 
 test('modules import nothing but each other and the evaluator, and load nothing from elsewhere', () => {

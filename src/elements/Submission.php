@@ -4,17 +4,25 @@ namespace wedevstudios\quickforms\elements;
 
 use Craft;
 use craft\base\Element;
+use craft\elements\actions\Delete;
+use craft\elements\conditions\ElementConditionInterface;
 use craft\elements\User;
 use craft\helpers\Db;
 use craft\helpers\Html;
 use craft\helpers\Json;
 use wedevstudios\quickforms\db\Table;
+use wedevstudios\quickforms\elements\actions\Assign;
+use wedevstudios\quickforms\elements\actions\ChangeStatus;
+use wedevstudios\quickforms\elements\actions\MarkAsSpam;
+use wedevstudios\quickforms\elements\actions\ResendNotifications;
 use wedevstudios\quickforms\elements\concerns\ValidatesOnAnyCraft;
+use wedevstudios\quickforms\elements\conditions\SubmissionCondition;
 use wedevstudios\quickforms\elements\db\SubmissionQuery;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\helpers\Permissions;
 use wedevstudios\quickforms\models\Form;
 use wedevstudios\quickforms\Plugin;
+use wedevstudios\quickforms\services\Inbox;
 
 /**
  * One set of answers sent to a form.
@@ -48,6 +56,12 @@ class Submission extends Element
     public ?string $statusUid = null;
 
     public ?int $assigneeId = null;
+
+    /** Where the form's approval steps are: `pending`, `approved` or `rejected`; null for a form without steps. */
+    public ?string $approvalState = null;
+
+    /** The pending step, from 0. */
+    public ?int $approvalStep = null;
 
     /** The signed-in user who sent it, if any. */
     public ?int $userId = null;
@@ -127,6 +141,11 @@ class Submission extends Element
         return new SubmissionQuery(static::class);
     }
 
+    public static function createCondition(): ElementConditionInterface
+    {
+        return Craft::createObject(SubmissionCondition::class, [static::class]);
+    }
+
     public function attributes(): array
     {
         return array_merge(parent::attributes(), ['answers', 'meta']);
@@ -174,13 +193,31 @@ class Submission extends Element
         if (!Permissions::can(Permissions::VIEW_SUBMISSIONS)) {
             return [];
         }
-        $sources = [[
-            'key' => '*',
-            'label' => Craft::t('quick-forms', 'All submissions'),
-            'criteria' => [],
-            'defaultSort' => ['dateCreated', 'desc'],
-        ]];
-        $forms = Plugin::getInstance()->getForms()->all();
+        $userId = Craft::$app->getUser()->getId();
+        $sources = [
+            [
+                'key' => '*',
+                'label' => Craft::t('quick-forms', 'All submissions'),
+                'criteria' => [],
+                'defaultSort' => ['dateCreated', 'desc'],
+            ],
+            [
+                'key' => 'assigned',
+                'label' => Craft::t('quick-forms', 'Assigned to me'),
+                'criteria' => ['assigneeId' => $userId ?? 0],
+                'defaultSort' => ['dateCreated', 'desc'],
+            ],
+        ];
+        $plugin = Plugin::getInstance();
+        $forms = $plugin->getForms()->all();
+        if (array_filter($forms, static fn(Form $form): bool => $plugin->getInbox()->steps($form) !== []) !== []) {
+            $sources[] = [
+                'key' => 'approval',
+                'label' => Craft::t('quick-forms', 'Waiting for my approval'),
+                'criteria' => ['approvableBy' => $userId ?? 0],
+                'defaultSort' => ['dateCreated', 'asc'],
+            ];
+        }
         if ($forms !== []) {
             $sources[] = ['heading' => Craft::t('quick-forms', 'Forms')];
             foreach ($forms as $form) {
@@ -192,8 +229,63 @@ class Submission extends Element
                 ];
             }
         }
+        $statuses = $plugin->getStatuses()->all();
+        if (count($statuses) > 1) {
+            $sources[] = ['heading' => Craft::t('quick-forms', 'Statuses')];
+            foreach ($statuses as $status) {
+                $sources[] = [
+                    'key' => "status:{$status['uid']}",
+                    'label' => Craft::t('site', $status['name']),
+                    'status' => $status['color'],
+                    'criteria' => ['status' => $status['handle']],
+                    'defaultSort' => ['dateCreated', 'desc'],
+                ];
+            }
+        }
 
         return $sources;
+    }
+
+    /**
+     * The form a source is about, if it's one form's.
+     */
+    public static function formOfSource(string $source): ?Form
+    {
+        if (!str_starts_with($source, 'form:')) {
+            return null;
+        }
+        $uid = substr($source, 5);
+        foreach (Plugin::getInstance()->getForms()->all() as $form) {
+            if ($form->uid === $uid) {
+                return $form;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Columns for a form's answers, for that form's source: one for each field with an answer, except files and
+     * signatures, and fields inside a group, repeater or table.
+     *
+     * @return array<string, array{label: string}>
+     */
+    public static function answerColumns(Form $form): array
+    {
+        $plugin = Plugin::getInstance();
+        $columns = [];
+        foreach ($form->document['pages'] ?? [] as $page) {
+            foreach ($page['rows'] ?? [] as $row) {
+                foreach ($row['fields'] ?? [] as $field) {
+                    $type = $plugin->getFieldTypes()->of($field);
+                    if ($type::hasValue() && !Inbox::keepsAnswer($field) && !$type::isGroup()) {
+                        $columns["answer:{$field['uid']}"] = ['label' => Craft::t('site', (string)($field['label'] ?? '') ?: (string)$field['handle'])];
+                    }
+                }
+            }
+        }
+
+        return $columns;
     }
 
     protected static function defineSortOptions(): array
@@ -202,9 +294,21 @@ class Submission extends Element
             'title' => Craft::t('quick-forms', 'Summary'),
             [
                 'label' => Craft::t('app', 'Date Created'),
-                'orderBy' => 'elements.dateCreated',
+                // The same date in the plugin's table, where an index of each form's keeps the sort quick.
+                'orderBy' => 'quickforms_submissions.dateCreated',
                 'attribute' => 'dateCreated',
                 'defaultDir' => 'desc',
+            ],
+            [
+                'label' => Craft::t('app', 'Date Updated'),
+                'orderBy' => 'elements.dateUpdated',
+                'attribute' => 'dateUpdated',
+                'defaultDir' => 'desc',
+            ],
+            [
+                'label' => Craft::t('app', 'ID'),
+                'orderBy' => 'elements.id',
+                'attribute' => 'id',
             ],
         ];
     }
@@ -213,25 +317,121 @@ class Submission extends Element
     {
         return [
             'form' => ['label' => Craft::t('quick-forms', 'Form')],
+            'submissionStatus' => ['label' => Craft::t('quick-forms', 'Status')],
+            'assignee' => ['label' => Craft::t('quick-forms', 'Assigned to')],
+            'approval' => ['label' => Craft::t('quick-forms', 'Approval')],
+            'fromSite' => ['label' => Craft::t('quick-forms', 'Site')],
+            'language' => ['label' => Craft::t('quick-forms', 'Language')],
             'dateCreated' => ['label' => Craft::t('app', 'Date Created')],
+            'dateUpdated' => ['label' => Craft::t('app', 'Date Updated')],
             'id' => ['label' => Craft::t('app', 'ID')],
         ];
     }
 
     protected static function defineDefaultTableAttributes(string $source): array
     {
-        return ['form', 'dateCreated'];
+        $attributes = str_starts_with($source, 'form:') ? [] : ['form'];
+        array_push($attributes, 'submissionStatus', 'assignee', 'dateCreated');
+        $form = self::formOfSource($source);
+        if ($form !== null) {
+            array_splice($attributes, 0, 0, array_slice(array_keys(self::answerColumns($form)), 0, 3));
+        }
+
+        return $attributes;
+    }
+
+    protected static function defineActions(string $source): array
+    {
+        $user = Craft::$app->getUser()->getIdentity();
+        if (!$user instanceof User) {
+            return [];
+        }
+        $actions = [];
+        if (Permissions::can(Permissions::EDIT_SUBMISSIONS, $user)) {
+            foreach (Plugin::getInstance()->getStatuses()->all() as $status) {
+                if (!$status['restricted'] || Permissions::can(Permissions::setStatus($status['uid']), $user)) {
+                    $actions[] = ['type' => ChangeStatus::class, 'statusUid' => $status['uid']];
+                }
+            }
+            $actions[] = ['type' => Assign::class, 'toMe' => true];
+            $actions[] = ['type' => Assign::class, 'toMe' => false];
+            $actions[] = ResendNotifications::class;
+        }
+        if (Permissions::can(Permissions::MANAGE_SPAM, $user) && Permissions::can(Permissions::DELETE_SUBMISSIONS, $user)) {
+            $actions[] = MarkAsSpam::class;
+        }
+        if (Permissions::can(Permissions::DELETE_SUBMISSIONS, $user)) {
+            $actions[] = Delete::class;
+        }
+
+        return $actions;
+    }
+
+    /**
+     * Exports go through the plugin's own exports, which run in the background in steps and keep CSV safe in
+     * spreadsheets; Craft's would build the whole file in one request.
+     */
+    protected static function defineExporters(string $source): array
+    {
+        return [];
+    }
+
+    protected function cpEditUrl(): ?string
+    {
+        return $this->id !== null ? "quick-forms/submissions/$this->id" : null;
     }
 
     protected function attributeHtml(string $attribute): string
     {
+        $plugin = Plugin::getInstance();
+        if (str_starts_with($attribute, 'answer:')) {
+            return $this->answerHtml(substr($attribute, 7));
+        }
+
         return match ($attribute) {
             'form' => Html::encode(($form = $this->getForm()) !== null ? Craft::t('site', $form->name) : ''),
+            'submissionStatus' => ($status = $plugin->getStatuses()->of($this->statusUid)) !== null
+                ? Html::tag('span', '', ['class' => ['status', $status['color']], 'aria-hidden' => 'true']) . Html::encode(Craft::t('site', $status['name']))
+                : '',
+            // The names of everyone the page's submissions are assigned to, found at once for its first row.
+            'assignee' => Html::encode($this->assigneeId !== null ? ($plugin->getInbox()->userNames(array_map(
+                static fn($submission) => $submission instanceof self ? $submission->assigneeId : null,
+                $this->elementQueryResult ?? [$this],
+            ) + [-1 => $this->assigneeId])[$this->assigneeId] ?? '') : ''),
+            'approval' => Html::encode(match ($this->approvalState) {
+                Inbox::PENDING => Craft::t('quick-forms', 'Waiting: step {step}', ['step' => (int)$this->approvalStep + 1]),
+                Inbox::APPROVED => Craft::t('quick-forms', 'Approved'),
+                Inbox::REJECTED => Craft::t('quick-forms', 'Rejected'),
+                default => '',
+            }
+            ),
+            'fromSite' => Html::encode($this->fromSiteId !== null ? (string)Craft::$app->getSites()->getSiteById($this->fromSiteId)?->getName() : ''),
+            'language' => Html::encode($this->language),
             default => parent::attributeHtml($attribute),
         };
     }
 
-    // Permissions. The control panel screens for submissions come with the inbox (phase 8).
+    /**
+     * One answer as short text for a column.
+     */
+    private function answerHtml(string $uid): string
+    {
+        $form = $this->getForm();
+        $answers = $this->getAnswers();
+        if ($form === null || !array_key_exists($uid, $answers)) {
+            return '';
+        }
+        $field = Plugin::getInstance()->getDocuments()->fieldsOf($form->document)[$uid] ?? null;
+        if ($field === null) {
+            return '';
+        }
+        $text = trim(Plugin::getInstance()->getFieldTypes()->of($field)->valueAsText($answers[$uid]));
+        $text = (string)preg_replace('/\s+/u', ' ', $text);
+
+        return Html::encode(mb_strlen($text) > 80 ? mb_substr($text, 0, 79) . '…' : $text);
+    }
+
+    // Permissions
     // -------------------------------------------------------------------------
 
     public function canView(User $user): bool
@@ -274,6 +474,8 @@ class Submission extends Element
                 'language' => $this->language,
                 'statusUid' => $this->statusUid,
                 'assigneeId' => $this->assigneeId,
+                'approvalState' => $this->approvalState,
+                'approvalStep' => $this->approvalStep,
                 'userId' => $this->userId,
                 'answers' => Compat::json($this->answers),
                 'meta' => Compat::json($this->meta),

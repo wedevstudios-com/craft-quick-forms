@@ -4,6 +4,7 @@ namespace wedevstudios\quickforms\helpers;
 
 use Craft;
 use craft\elements\User;
+use wedevstudios\quickforms\Plugin;
 
 /**
  * Permission names used by Quick Forms, and their control-panel definitions.
@@ -25,11 +26,16 @@ final class Permissions
     public const EXPORT_SUBMISSIONS = 'quick-forms:exportsubmissions';
     public const MANAGE_SPAM = 'quick-forms:managespam';
 
+    /** The start of the permission each restricted status has: moving submissions into or out of it. */
+    public const SET_STATUS_PREFIX = 'quick-forms:setstatus:';
+
     public const MANAGE_SETTINGS = 'quick-forms:managesettings';
     public const MANAGE_PRIVACY = 'quick-forms:manageprivacy';
 
     /** @var array<string, string>|null Each nested permission's parent. */
     private static ?array $parents = null;
+
+    private static ?string $parentsKey = null;
 
     /**
      * Permission tree for the control panel's user-permission screens.
@@ -60,7 +66,10 @@ final class Permissions
             self::VIEW_SUBMISSIONS => [
                 'label' => $t('View submissions'),
                 'nested' => [
-                    self::EDIT_SUBMISSIONS => ['label' => $t('Edit submissions, notes and statuses')],
+                    self::EDIT_SUBMISSIONS => array_filter([
+                        'label' => $t('Edit submissions, notes and statuses'),
+                        'nested' => self::statusPermissions() ?: null,
+                    ]),
                     self::DELETE_SUBMISSIONS => ['label' => $t('Delete submissions')],
                     self::EXPORT_SUBMISSIONS => ['label' => $t('Export submissions')],
                     self::MANAGE_SPAM => ['label' => $t('Review the spam folder')],
@@ -76,6 +85,33 @@ final class Permissions
                 ],
             ],
         ];
+    }
+
+    /**
+     * The permission to move submissions into or out of a status, or null when anyone who may edit submissions may.
+     */
+    public static function setStatus(string $statusUid): string
+    {
+        return self::SET_STATUS_PREFIX . strtolower($statusUid);
+    }
+
+    /**
+     * One permission for each restricted status.
+     *
+     * @return array<string, array{label: string}>
+     */
+    private static function statusPermissions(): array
+    {
+        $permissions = [];
+        foreach (Plugin::getInstance()?->getStatuses()->all() ?? [] as $status) {
+            if ($status['restricted']) {
+                $permissions[self::setStatus($status['uid'])] = [
+                    'label' => Craft::t('quick-forms', 'Move submissions into and out of “{status}”', ['status' => Craft::t('site', $status['name'])]),
+                ];
+            }
+        }
+
+        return $permissions;
     }
 
     /**
@@ -99,6 +135,10 @@ final class Permissions
             return false;
         }
         $parents = self::parents();
+        // A status's permission, whether or not the status is restricted now, sits under editing submissions.
+        if (str_starts_with($permission, self::SET_STATUS_PREFIX) && !isset($parents[$permission])) {
+            $parents[$permission] = self::EDIT_SUBMISSIONS;
+        }
         for ($name = $permission; $name !== ''; $name = $parents[$name] ?? '') {
             if (!$user->can($name)) {
                 return false;
@@ -113,7 +153,11 @@ final class Permissions
      */
     private static function parents(): array
     {
-        if (self::$parents === null) {
+        // Statuses can change during a request (saved in settings, or by a test), and with them the tree.
+        $restricted = array_filter(Plugin::getInstance()?->getStatuses()->all() ?? [], static fn(array $status): bool => $status['restricted']);
+        $key = implode(',', array_keys($restricted));
+        if (self::$parents === null || self::$parentsKey !== $key) {
+            self::$parentsKey = $key;
             self::$parents = [];
             $walk = static function(array $tree, string $parent) use (&$walk): void {
                 foreach ($tree as $name => $definition) {

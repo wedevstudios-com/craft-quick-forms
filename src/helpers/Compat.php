@@ -8,11 +8,13 @@ use craft\db\Connection;
 use craft\db\mysql\QueryBuilder as MysqlQueryBuilder;
 use craft\db\pgsql\QueryBuilder as PgsqlQueryBuilder;
 use craft\elements\User;
+use craft\events\DefineSourceTableAttributesEvent;
 use craft\events\RegisterUrlRulesEvent;
 use craft\helpers\App;
 use craft\helpers\ArrayHelper;
 use craft\helpers\Html;
 use craft\helpers\UrlHelper;
+use craft\services\ElementSources;
 use craft\web\UrlManager;
 use craft\web\View;
 use DateTime;
@@ -31,9 +33,11 @@ use wedevstudios\quickforms\compat\craft6\Counter;
 use wedevstudios\quickforms\compat\craft6\Encryption;
 use wedevstudios\quickforms\compat\craft6\Environment;
 use wedevstudios\quickforms\compat\craft6\Headers;
+use wedevstudios\quickforms\compat\craft6\IndexColumns;
 use wedevstudios\quickforms\compat\craft6\Locale;
 use wedevstudios\quickforms\compat\craft6\Mail as Craft6Mail;
 use wedevstudios\quickforms\compat\craft6\Migrations;
+use wedevstudios\quickforms\compat\craft6\Ordering;
 use wedevstudios\quickforms\compat\craft6\QueueJob;
 use wedevstudios\quickforms\compat\craft6\Scheduling;
 use wedevstudios\quickforms\compat\craft6\SitePosts;
@@ -68,6 +72,19 @@ final class Compat
     public static function isCraft6(): bool
     {
         return self::$craft6 ??= class_exists(\CraftCms\Cms\Cms::class);
+    }
+
+    /**
+     * Orders an element query by columns, as `column => SORT_ASC|SORT_DESC`, on both versions.
+     *
+     * @template T of \craft\elements\db\ElementQueryInterface
+     * @param T $query
+     * @param array<string, int> $columns
+     * @return T
+     */
+    public static function orderElements(object $query, array $columns): object
+    {
+        return self::isCraft6() ? Ordering::by($query, $columns) : $query->orderBy($columns);
     }
 
     /**
@@ -350,8 +367,8 @@ final class Compat
     }
 
     /**
-     * SQL for one value in a JSON column, as text: PostgreSQL's `#>>`, MySQL's `->>`, MariaDB's
-     * `JSON_UNQUOTE(JSON_EXTRACT())`.
+     * SQL for one value in a JSON column, as text: PostgreSQL's `#>>`, and `JSON_UNQUOTE(JSON_EXTRACT())` on MySQL
+     * and MariaDB. A JSON null is SQL's NULL on each.
      *
      * @param string[] $path Keys, such as a field's UID; quoted by Craft's query builder
      */
@@ -360,6 +377,14 @@ final class Compat
         $builder = Craft::$app->getDb()->getQueryBuilder();
         if (!$builder instanceof MysqlQueryBuilder && !$builder instanceof PgsqlQueryBuilder) {
             throw new RuntimeException('Unknown database.');
+        }
+
+        if ($builder instanceof MysqlQueryBuilder) {
+            // MySQL and MariaDB give a JSON null as the text "null"; it's no answer, as on PostgreSQL.
+            $db = Craft::$app->getDb();
+            $json = sprintf('JSON_EXTRACT(%s, %s)', $db->quoteColumnName($column), $db->quoteValue('$.' . implode('.', array_map(static fn(string $segment): string => "\"$segment\"", $path))));
+
+            return new Expression("(CASE WHEN JSON_TYPE($json) = 'NULL' THEN NULL ELSE JSON_UNQUOTE($json) END)");
         }
 
         return new Expression($builder->jsonExtract($column, $path));
@@ -396,7 +421,7 @@ final class Compat
      * A query condition on one value in a JSON column, with the same meaning on every database.
      *
      * @param string[] $path
-     * @param string $operator `=`, `!=`, `contains`, `starts` (without case), `empty` or `notEmpty`; numbers use `<`, `<=`, `>`, `>=`
+     * @param string $operator `=`, `!=`, `contains`, `includes` (one of a list's values), `starts` (without case), `empty` or `notEmpty`; numbers use `<`, `<=`, `>`, `>=`
      * @return array<int|string, mixed>
      */
     public static function jsonCondition(string $column, array $path, string $operator, string|int|float|null $value = null): array
@@ -410,12 +435,56 @@ final class Compat
             '=' => ['=', $lower, $folded],
             '!=' => ['or', ['!=', $lower, $folded], ['is', $text, null]],
             'contains' => ['like', $lower, $folded],
+            // One of a list's values (checkboxes, a multi-select): the value, quoted as JSON writes it.
+            'includes' => ['like', $lower, json_encode($folded, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)],
             'starts' => ['like', $lower, strtr($folded, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%', false],
             'empty' => ['or', ['is', $text, null], ['=', $text, '']],
             'notEmpty' => ['and', ['not', ['is', $text, null]], ['!=', $text, '']],
             '<', '<=', '>', '>=' => [$operator, self::jsonNumber($column, $path), (float)$value],
             default => throw new RuntimeException("Unknown operator: $operator"),
         };
+    }
+
+    /**
+     * Adds columns an element index offers for some of its sources, such as one form's answers.
+     *
+     * @param class-string $elementType
+     * @param callable(string): array<string, array<string, mixed>> $columns The columns for a source key
+     */
+    public static function registerSourceColumns(string $elementType, callable $columns): void
+    {
+        if (self::isCraft6()) {
+            IndexColumns::register($elementType, $columns);
+
+            return;
+        }
+        ClassEvents::on(ElementSources::class, 'defineSourceTableAttributes', static function(DefineSourceTableAttributesEvent $event) use ($elementType, $columns): void {
+            if ($event->elementType === $elementType) {
+                $event->attributes = array_merge($event->attributes, $columns($event->source));
+            }
+        });
+    }
+
+    /**
+     * A condition in Yii's array syntax as SQL with positional bindings, for Craft 6's element queries, which
+     * build with Laravel's query builder. Craft's Yii connection builds it, quoting as the database needs.
+     *
+     * @param array<int|string, mixed> $condition
+     * @return array{0: string, 1: list<mixed>}
+     */
+    public static function rawCondition(array $condition): array
+    {
+        $params = [];
+        $db = Craft::$app->getDb();
+        $sql = $db->quoteSql($db->getQueryBuilder()->buildCondition($condition, $params));
+        $bindings = [];
+        $sql = (string)preg_replace_callback('/:qp\d+\b/', static function(array $match) use ($params, &$bindings): string {
+            $bindings[] = $params[$match[0]];
+
+            return '?';
+        }, $sql);
+
+        return [$sql, $bindings];
     }
 
     /**

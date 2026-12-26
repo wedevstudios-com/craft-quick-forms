@@ -178,7 +178,7 @@ export function modulesOf(form) {
     ['prefill', '[data-qf-prefill], [data-qf-capture]'],
     ['items', '[data-qf-items]'],
     ['rules', '[data-qf-logic]'],
-    ['pages', '[data-qf-paged], [data-qf-resume]'],
+    ['pages', '[data-qf-paged], [data-qf-resume], [data-qf-edit]'],
     ['uploads', '[data-qf-upload]'],
     ['signature', '[data-qf-signature]'],
   ]) {

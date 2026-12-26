@@ -78,6 +78,9 @@ final class Submit extends Component
                 case 'validate':
                     $page = is_string($qf['page'] ?? null) ? $qf['page'] : '';
                     [, $errors] = $this->check($document, $this->answers($document, $plugin->getUploads()->withFiles($document, $input)), $page);
+                    if (($qf['edit'] ?? null) !== null && $plugin->getInbox()->submissionForEditToken($form, $qf['edit']) !== null) {
+                        $errors = array_diff_key($errors, array_flip($this->keptUids($document)));
+                    }
 
                     return [200, $errors === []
                         ? ['success' => true]
@@ -128,6 +131,27 @@ final class Submit extends Component
                     }
 
                     return [200, ['success' => true, 'values' => (object)$values, 'page' => $draft['page']]];
+                case 'edit':
+                    $submission = $settings['storeData'] ? $plugin->getInbox()->submissionForEditToken($form, $qf['edit'] ?? null) : null;
+                    if ($submission === null) {
+                        return [404, ['success' => false, 'message' => Craft::t('quick-forms', 'This link to change your answers has expired.')]];
+                    }
+                    $answers = $submission->getAnswers();
+                    $values = [];
+                    $kept = [];
+                    foreach ($plugin->getDocuments()->fieldsOf($document) as $uid => $field) {
+                        $type = $plugin->getFieldTypes()->of($field);
+                        if (!$type::hasValue() || $type::isComputed()) {
+                            continue;
+                        }
+                        if (Inbox::keepsAnswer($field)) {
+                            $kept[] = $field['handle'];
+                        } elseif (array_key_exists($uid, $answers)) {
+                            $values[$field['handle']] = $type->logicValue($answers[$uid]);
+                        }
+                    }
+
+                    return [200, ['success' => true, 'values' => (object)$values, 'kept' => $kept]];
                 case 'count':
                     $step = $qf['step'] ?? null;
 
@@ -254,6 +278,15 @@ final class Submit extends Component
             return new SubmitResult(false, formError: Craft::t('quick-forms', 'We couldn’t check your answers. Reload the page and try again.'));
         }
 
+        // A signed link to change answers sent before: they're checked as any post, and replace the old ones.
+        $editing = null;
+        if (($qf['edit'] ?? null) !== null) {
+            $editing = $settings['storeData'] ? $plugin->getInbox()->submissionForEditToken($form, $qf['edit']) : null;
+            if ($editing === null) {
+                return new SubmitResult(false, formError: Craft::t('quick-forms', 'This link to change your answers has expired.'));
+            }
+        }
+
         // 2. The spam checks that need no answers, and the rate limit.
         if ($spam->rateLimited($form, $settings, $ip)) {
             return new SubmitResult(false, formError: Craft::t('quick-forms', 'This form has been sent from your connection many times in the last hour. Try again later.'));
@@ -266,6 +299,10 @@ final class Submit extends Component
 
         // 3 and 4. The rules and calculations, then validation of what shows, against the form as it is now.
         [$logic, $errors] = $this->check($document, $values);
+        if ($editing !== null) {
+            // Files and signatures keep what was sent first.
+            $errors = array_diff_key($errors, array_flip($this->keptUids($document)));
+        }
         if ($errors !== []) {
             // Files that passed their checks are kept for a while, so a visitor without the script needn't
             // choose them again once they've fixed the other answers.
@@ -286,6 +323,14 @@ final class Submit extends Component
             return $this->caught($form, $document, $values, $reasons, $site, $ip);
         }
         $spam->count($form, $ip);
+        if ($editing !== null) {
+            $errors = $plugin->getInbox()->saveAnswers($editing, $input, null, Inbox::SOURCE_SITE);
+            if ($errors !== []) {
+                return new SubmitResult(false, $values, $errors, (string)$settings['errorMessage']);
+            }
+
+            return new SubmitResult(true, $values, message: Craft::t('quick-forms', 'Your changes are saved.'), submission: $editing);
+        }
         $plugin->getFunnel()->count($form, 'submit');
 
         // 5. Store, unless the form keeps nothing. A resume link or partial entry for these answers goes.
@@ -294,6 +339,11 @@ final class Submit extends Component
             [$values, $uploads] = $plugin->getUploads()->prepare($form, $document, $values);
             $submission = $this->store($form, $document, $values, $site, $logic['status'], $this->parameters($settings, $qf));
             $plugin->getUploads()->attach($uploads, (int)$submission->id);
+            try {
+                $plugin->getInbox()->startApproval($submission);
+            } catch (Throwable $e) {
+                Craft::$app->getErrorHandler()->logException($e);
+            }
         }
         $plugin->getDrafts()->forget($form, Drafts::RESUME, $qf['resume'] ?? null);
         $plugin->getDrafts()->forget($form, Drafts::PARTIAL, $qf['partial'] ?? null);
@@ -370,6 +420,42 @@ final class Submit extends Component
         }
 
         return $submission;
+    }
+
+    /**
+     * The fields whose answers a change by link keeps: files and signatures.
+     *
+     * @param array<string, mixed> $document
+     * @return list<string> Their UIDs
+     */
+    private function keptUids(array $document): array
+    {
+        return array_keys(array_filter(Plugin::getInstance()->getDocuments()->fieldsOf($document), [Inbox::class, 'keepsAnswer']));
+    }
+
+    /**
+     * The answers a post holds for each field with one, by field UID, for edits in the control panel.
+     *
+     * @param array<string, mixed> $document Normalised
+     * @param array<string, mixed> $input By field handle
+     * @return array<string, mixed>
+     */
+    public function answersFrom(array $document, array $input): array
+    {
+        return $this->answers($document, $input);
+    }
+
+    /**
+     * Works out the rules and calculations for a set of answers and checks those of the fields that show, as a
+     * post would be.
+     *
+     * @param array<string, mixed> $document Normalised
+     * @param array<string, mixed> $values By field UID
+     * @return array{0: array{fields: array<string, bool>, pages: array<string, bool>, submit: bool, values: array<string, mixed>, redirect: string|null, status: string|null}, 1: array<string, string[]>}
+     */
+    public function checkAnswers(array $document, array $values): array
+    {
+        return $this->check($document, $values);
     }
 
     /**

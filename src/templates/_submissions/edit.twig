@@ -1,0 +1,67 @@
+{#- Changing a submission's answers. They're checked as a post to the form would be. Answers this form can't change
+    (files, signatures, groups, repeaters, tables and calculations) are shown and kept. -#}
+{% import '_includes/forms' as forms %}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+<div class="qf qf-screen qf-sub-edit">
+  {{ hiddenInput('submissionId', submission.id) }}
+  <p class="light">{{ 'The answers are checked as when the form is sent. The change is logged with your name.'|t('quick-forms') }}</p>
+  {% if errorCount %}
+    <p class="error" role="alert">{{ '{count, plural, =1{One answer needs} other{# answers need}} a change.'|t('quick-forms', {count: errorCount}) }}</p>
+  {% endif %}
+  {% for f in fields %}
+    {% set name = 'answers[' ~ f.handle ~ ']' %}
+    {% set id = 'qf-answer-' ~ loop.index %}
+    {% if f.kept %}
+      {{ forms.field({
+        label: f.label,
+        instructions: 'This answer can’t be changed here.'|t('quick-forms'),
+      }, '<p>' ~ (f.text|trim is same as('') ? ('Not answered'|t('quick-forms')) : f.text)|e|nl2br ~ '</p>') }}
+    {% elseif f.kind == 'list' %}
+      {{ hiddenInput(name, '') }}
+      {{ forms.checkboxGroupField({
+        label: f.label,
+        id: id,
+        name: name,
+        options: f.options,
+        values: f.value is iterable ? f.value : [],
+        errors: f.errors,
+      }) }}
+    {% elseif f.kind == 'choice' %}
+      {{ forms.selectField({
+        label: f.label,
+        id: id,
+        name: name,
+        options: [{label: '—', value: ''}]|merge(f.options),
+        value: f.value is not iterable ? f.value : '',
+        errors: f.errors,
+      }) }}
+    {% elseif f.kind == 'bool' %}
+      {{ forms.lightswitchField({
+        label: f.label,
+        id: id,
+        name: name,
+        on: f.value ? true : false,
+        errors: f.errors,
+      }) }}
+    {% elseif f.type == 'textarea' %}
+      {{ forms.textareaField({
+        label: f.label,
+        id: id,
+        name: name,
+        value: f.value is not iterable ? f.value : '',
+        rows: 5,
+        errors: f.errors,
+      }) }}
+    {% else %}
+      {{ forms.textField({
+        label: f.label,
+        id: id,
+        name: name,
+        type: f.kind == 'number' ? 'number' : (f.kind == 'date' ? 'date' : (f.type == 'website' ? 'url' : (f.type == 'email' ? 'email' : 'text'))),
+        step: f.kind == 'number' ? 'any' : null,
+        value: f.value is not iterable ? f.value : '',
+        errors: f.errors,
+      }) }}
+    {% endif %}
+  {% endfor %}
+</div>

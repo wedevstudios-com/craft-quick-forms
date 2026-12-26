@@ -200,3 +200,167 @@
   background: var(--gray-050, #f3f7fc);
   border-radius: 4px;
 }
+
+/* One submission: its answers, notes, replies and activity beside its status and details. */
+.qf-sub__meta {
+  margin: 0 0 16px;
+  color: var(--light-text-color, #606d7b);
+}
+.qf-sub__message:empty {
+  display: none;
+}
+.qf-sub__message {
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: var(--gray-050, #f3f7fc);
+}
+.qf-sub__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+  gap: 24px 32px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .qf-sub__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.qf-sub__main > section + section {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--hairline-color, rgb(51 64 77 / 0.15));
+}
+.qf-sub :is(h2, h3):not(.qf-sub__title) {
+  margin: 0 0 12px;
+}
+.qf-sub__answers dt,
+.qf-sub__details dt {
+  margin-top: 12px;
+  font-weight: 600;
+}
+.qf-sub__answers dt:first-child,
+.qf-sub__details dt:first-child {
+  margin-top: 0;
+}
+.qf-sub__answers dd,
+.qf-sub__details dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.qf-sub__files,
+.qf-sub__params,
+.qf-sub__notes,
+.qf-sub__activity {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.qf-sub__activity li + li,
+.qf-sub__params li + li {
+  margin-top: 6px;
+}
+.qf-sub__note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--gray-300, #cdd8e4);
+  background: var(--gray-050, #f3f7fc);
+}
+.qf-sub__note--reply {
+  border-left-color: var(--blue-500, #2563eb);
+}
+.qf-sub__note--approval {
+  border-left-color: var(--green-500, #10b981);
+}
+.qf-sub__note-head {
+  margin: 0 0 4px;
+}
+.qf-sub__note-body {
+  overflow-wrap: anywhere;
+}
+.qf-sub__form label {
+  display: block;
+  margin: 12px 0 4px;
+  font-weight: 600;
+}
+.qf-sub__form label:first-of-type {
+  margin-top: 0;
+}
+.qf-sub__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.qf-sub__reply {
+  margin-top: 16px;
+}
+.qf-sub__reply summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.qf-sub__reply[open] summary {
+  margin-bottom: 12px;
+}
+.qf-sub__side {
+  display: grid;
+  gap: 20px;
+  padding: 16px;
+  border-radius: 6px;
+  background: var(--gray-050, #f3f7fc);
+}
+.qf-sub__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0 0 4px;
+  padding-right: 88px;
+}
+.qf-sub__title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The inbox's slide-out: a modal panel on the right of the submissions index. */
+.qf-panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(880px, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: -8px 0 32px rgb(0 0 0 / 0.2);
+  background: var(--white, #fff);
+  color: inherit;
+}
+.qf-panel::backdrop {
+  background: rgb(31 41 51 / 0.35);
+}
+.qf-panel__close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 1;
+}
+.qf-panel__body {
+  height: 100%;
+  overflow: auto;
+  padding: 20px 24px 32px;
+  box-sizing: border-box;
+}
+.qf-panel__body .qf-sub__grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 1100px) {
+  .qf-panel__body .qf-sub__grid {
+    grid-template-columns: minmax(0, 1fr) 240px;
+  }
+}
+html.qf-panel-open {
+  overflow: hidden;
+}

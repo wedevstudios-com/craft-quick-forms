@@ -112,6 +112,11 @@
   }) }}
 
   <hr>
+  <h2>{{ 'Submissions'|t('quick-forms') }}</h2>
+  <p>{{ 'Statuses sort the inbox. A status can need its own permission to move submissions into or out of it, and can let its submissions show on the site.'|t('quick-forms') }}</p>
+  <p><a href="{{ cpUrl('quick-forms/settings/statuses') }}">{{ 'Submission statuses'|t('quick-forms') }}</a></p>
+
+  <hr>
   <h2>{{ 'Email'|t('quick-forms') }}</h2>
   <p>{{ 'Notifications go through the mailer in Craft’s email settings, from its sender unless a notification has its own. A visitor’s address only ever goes in To or Reply-To.'|t('quick-forms') }}</p>
   <p><a href="{{ cpUrl('quick-forms/settings/layouts') }}">{{ 'Email layouts'|t('quick-forms') }}</a></p>

@@ -7,12 +7,17 @@
  * step, the last step lists every answer, each with a button to change it.
  *
  * "Save and continue later" keeps the answers on the server and gives the visitor a link with a token after `#`,
- * so it never reaches the site's cache or logs. Opening the link fills the answers in again.
+ * so it never reaches the site's cache or logs. Opening the link fills the answers in again. A link to change
+ * answers sent before (`#qf-edit=`, from a notification) works the same way; files and signatures can't be changed
+ * by it, so their fields are hidden.
  */
 import { setField } from './prefill.js';
 
 /** What a resume link's fragment looks like: the start of the form's UID, then the token. */
 const RESUME = /^#qf-resume=([0-9a-f]{8})\.([A-Za-z0-9_-]{22,64})$/;
+
+/** What a link to change answers looks like: the start of the form's UID, then the signed token. */
+const EDIT = /^#qf-edit=([0-9a-f]{8})\.([A-Za-z0-9_-]{32})$/;
 
 /**
  * A random key for this visit's partial entry.
@@ -332,6 +337,42 @@ export function init(form, api) {
     const error = form.querySelector('[data-qf-error]:not([hidden])');
     current = error?.closest('[data-qf-page]') ?? current;
     render();
+  }
+
+  // Opening a link to change answers: fill them in, hide the fields it can't change, and send the token along.
+  const tell = (message) => {
+    if (saved) {
+      const element = document.createElement('p');
+      element.textContent = message;
+      saved.replaceChildren(element);
+      saved.hidden = false;
+      saved.focus();
+    }
+  };
+  const edit = EDIT.exec(window.location.hash);
+  if (edit && edit[1] === formUid.slice(0, 8) && form.hasAttribute('data-qf-edit')) {
+    history.replaceState(history.state, '', `${window.location.pathname}${window.location.search}`);
+    api.request(form, 'edit', { 'qf[edit]': edit[2] }).then((result) => {
+      if (!result?.success) {
+        tell(text.editFailed ?? '');
+        return;
+      }
+      hidden('qf[edit]', edit[2]);
+      for (const handle of result.kept ?? []) {
+        const wrapper = form.querySelector(`[data-qf-field="${CSS.escape(handle)}"]`);
+        if (wrapper) {
+          wrapper.hidden = true;
+          wrapper.setAttribute('data-qf-kept', '');
+          wrapper.querySelectorAll('input, select, textarea, button').forEach((control) => { control.disabled = true; });
+        }
+      }
+      if (save) {
+        save.hidden = true;
+      }
+      restore(form, result.values ?? {});
+      tell(text.editing ?? '');
+    });
+    return;
   }
 
   if (!canSave || !save || !saved) {

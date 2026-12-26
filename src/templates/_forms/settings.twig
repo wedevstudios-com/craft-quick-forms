@@ -373,6 +373,95 @@
           maxlength: 500,
           errors: errors['settings.pdfTemplate'] ?? null,
         }) }}
+      {% elseif section == 'inbox' %}
+        <h2>{{ 'Approval steps'|t('quick-forms') }}</h2>
+        <p class="light">{{ 'New submissions wait for each step in turn. Its approvers get an email and approve or reject it in the inbox; one rejection ends it. Admins can decide any step. Up to {max} steps.'|t('quick-forms', {max: maxSteps}) }}</p>
+        {% set steps = settings.approvalSteps is iterable ? settings.approvalSteps : [] %}
+        {% if errors['settings.approvalSteps'] is defined %}
+          <ul class="errors" role="alert">{% for message in errors['settings.approvalSteps'] %}<li>{{ message }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% set slots = steps|length < maxSteps ? steps|merge([{uid: '', name: '', approvers: []}]) : steps %}
+        {% for step in slots %}
+          {% set i = loop.index0 %}
+          <fieldset class="qf-service">
+            <legend>{{ step.name ? 'Step {number}: {name}'|t('quick-forms', {number: loop.index, name: step.name}) : (loop.last and step.uid == '' ? 'Add a step'|t('quick-forms') : 'Step {number}'|t('quick-forms', {number: loop.index})) }}</legend>
+            {{ hiddenInput('settings[approvalSteps][' ~ i ~ '][uid]', step.uid) }}
+            {{ forms.textField({
+              label: 'Name'|t('quick-forms'),
+              instructions: step.uid ? 'Empty the name and remove the approvers to remove the step.'|t('quick-forms') : null,
+              id: 'approvalStep' ~ i ~ 'Name',
+              name: 'settings[approvalSteps][' ~ i ~ '][name]',
+              value: step.name,
+              maxlength: 100,
+            }) }}
+            {{ forms.elementSelectField({
+              label: 'Approvers'|t('quick-forms'),
+              instructions: 'People who can see submissions. Up to {max}.'|t('quick-forms', {max: 20}),
+              id: 'approvalStep' ~ i ~ 'Approvers',
+              name: 'settings[approvalSteps][' ~ i ~ '][approvers]',
+              elementType: 'craft\\elements\\User',
+              elements: step.approvers|map(uid => approverUsers[uid] ?? null)|filter(u => u is not null)|values,
+              limit: 20,
+            }) }}
+          </fieldset>
+        {% endfor %}
+        {% set statusOptions = [{label: 'Leave the status as it is'|t('quick-forms'), value: ''}]|merge(statuses|map(s => {label: s.name|t('site'), value: s.uid})) %}
+        {{ forms.selectField({
+          label: 'Status when approved'|t('quick-forms'),
+          id: 'approvedStatus',
+          name: 'settings[approvedStatus]',
+          options: statusOptions,
+          value: settings.approvedStatus,
+          errors: errors['settings.approvedStatus'] ?? null,
+        }) }}
+        {{ forms.selectField({
+          label: 'Status when rejected'|t('quick-forms'),
+          id: 'rejectedStatus',
+          name: 'settings[rejectedStatus]',
+          options: statusOptions,
+          value: settings.rejectedStatus,
+          errors: errors['settings.rejectedStatus'] ?? null,
+        }) }}
+
+        <hr>
+        <h2>{{ 'Changing answers later'|t('quick-forms') }}</h2>
+        {{ forms.lightswitchField({
+          label: 'Let people change their answers'|t('quick-forms'),
+          instructions: 'Notifications can then include {placeholder}: a link only the person who gets it can use, to open the form with their answers and change them. Files and signatures stay as they were sent.'|t('quick-forms', {placeholder: '`{submission.editUrl}`'}),
+          id: 'allowEditing',
+          name: 'settings[allowEditing]',
+          on: settings.allowEditing,
+        }) }}
+        {{ forms.textField({
+          label: 'Days the link works'|t('quick-forms'),
+          id: 'editDays',
+          name: 'settings[editDays]',
+          type: 'number',
+          min: 1,
+          max: 90,
+          value: settings.editDays,
+          errors: errors['settings.editDays'] ?? null,
+        }) }}
+
+        <hr>
+        <h2>{{ 'Submissions on the site'|t('quick-forms') }}</h2>
+        {{ forms.lightswitchField({
+          label: 'Let templates show this form’s public submissions'|t('quick-forms'),
+          instructions: 'Only submissions with a public status, and only the fields listed below, through {function}. Nothing else of a submission is shown.'|t('quick-forms', {function: '`craft.quickForms.publicSubmissions()`'}),
+          id: 'publicSubmissions',
+          name: 'settings[publicSubmissions]',
+          on: settings.publicSubmissions,
+        }) }}
+        {{ forms.textField({
+          label: 'Fields shown'|t('quick-forms'),
+          instructions: 'Handles of the fields templates get, separated by commas, such as {example}.'|t('quick-forms', {example: '`name, review`'}),
+          id: 'publicFields',
+          name: 'settings[publicFields]',
+          class: 'code',
+          value: settings.publicFields,
+          maxlength: 2000,
+          errors: errors['settings.publicFields'] ?? null,
+        }) }}
       {% endif %}
     </div>
   </div>

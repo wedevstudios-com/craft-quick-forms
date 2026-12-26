@@ -4,6 +4,8 @@ namespace wedevstudios\quickforms\controllers;
 
 use Craft;
 use craft\elements\Entry;
+use craft\elements\User;
+use craft\helpers\StringHelper;
 use craft\web\Response;
 use craft\web\UploadedFile;
 use wedevstudios\quickforms\errors\InvalidFormException;
@@ -13,6 +15,7 @@ use wedevstudios\quickforms\Plugin;
 use wedevstudios\quickforms\services\Documents;
 use wedevstudios\quickforms\services\FormFiles;
 use wedevstudios\quickforms\services\Forms;
+use wedevstudios\quickforms\services\Inbox;
 use wedevstudios\quickforms\services\Starters;
 use wedevstudios\quickforms\web\Access;
 use yii\web\BadRequestHttpException;
@@ -148,6 +151,9 @@ final class FormsController extends BaseController
                 'entry' => $entryId !== null ? Craft::$app->getElements()->getElementById($entryId, Entry::class, null, ['status' => null]) : null,
                 'groups' => Plugin::getInstance()->getForms()->groups(),
                 'providers' => Plugin::getInstance()->getSpam()->providers(),
+                'approverUsers' => $section === 'inbox' ? self::approverUsers(($document ?? $form->document)['settings']['approvalSteps'] ?? []) : [],
+                'statuses' => array_values(Plugin::getInstance()->getStatuses()->all()),
+                'maxSteps' => Inbox::MAX_STEPS,
             ]);
     }
 
@@ -320,6 +326,7 @@ final class FormsController extends BaseController
             'pages' => ['label' => $t('Pages and saving'), 'advanced' => false, 'settings' => ['nextLabel', 'backLabel', 'showProgress', 'showSummary', 'allowResume', 'resumeDays', 'saveLabel']],
             'spam' => ['label' => $t('Spam protection'), 'advanced' => true, 'settings' => ['honeypot', 'minSeconds', 'proofOfWork', 'rateLimit', 'contentRules', 'acceptWithoutScript', 'spamResponse', 'spamMessage', 'captcha', 'spamService']],
             'privacy' => ['label' => $t('Data and privacy'), 'advanced' => true, 'settings' => ['retentionDays', 'storeData', 'storeIp', 'savePartials', 'captureUtm', 'captureParameters', 'pdfTemplate']],
+            'inbox' => ['label' => $t('Inbox'), 'advanced' => true, 'settings' => ['approvalSteps', 'approvedStatus', 'rejectedStatus', 'allowEditing', 'editDays', 'publicSubmissions', 'publicFields']],
         ];
     }
 
@@ -338,12 +345,78 @@ final class FormsController extends BaseController
                 is_string($posted) && preg_match('/^-?\d+$/', trim($posted)) === 1 => (int)trim($posted),
                 default => is_scalar($posted) ? (string)$posted : $current,
             },
+            'steps' => self::castSteps($posted),
             // An element select posts a list of IDs.
             'uid' => is_array($posted) && ($id = (int)reset($posted)) > 0
                 ? Craft::$app->getElements()->getElementById($id, Entry::class, null, ['status' => null])?->uid
                 : null,
             default => is_scalar($posted) ? trim((string)$posted) : $current,
         };
+    }
+
+    /**
+     * The users the steps name, by UID, for the user selects.
+     *
+     * @return array<string, User>
+     */
+    private static function approverUsers(mixed $steps): array
+    {
+        $uids = [];
+        foreach (is_array($steps) ? $steps : [] as $step) {
+            foreach (is_array($step['approvers'] ?? null) ? $step['approvers'] : [] as $uid) {
+                if (is_string($uid)) {
+                    $uids[] = $uid;
+                }
+            }
+        }
+        $users = [];
+        if ($uids !== []) {
+            foreach (User::find()->uid(array_values(array_unique($uids)))->status(null)->all() as $user) {
+                $users[(string)$user->uid] = $user;
+            }
+        }
+
+        return $users;
+    }
+
+    /**
+     * Posted approval steps: each with a name and its approvers from a user select, which posts IDs. Steps with
+     * neither are left out.
+     *
+     * @return list<array{uid: string, name: string, approvers: list<string>}>|mixed
+     */
+    private static function castSteps(mixed $posted): mixed
+    {
+        if (!is_array($posted)) {
+            return $posted;
+        }
+        $steps = [];
+        foreach ($posted as $step) {
+            if (!is_array($step)) {
+                continue;
+            }
+            $name = is_string($step['name'] ?? null) ? trim($step['name']) : '';
+            $ids = array_values(array_filter(array_map('intval', is_array($step['approvers'] ?? null) ? $step['approvers'] : []), static fn(int $id): bool => $id > 0));
+            $uids = [];
+            if ($ids !== []) {
+                $byId = [];
+                foreach (User::find()->id(array_slice($ids, 0, 50))->status(null)->all() as $user) {
+                    $byId[(int)$user->id] = (string)$user->uid;
+                }
+                foreach ($ids as $id) {
+                    if (isset($byId[$id]) && !in_array($byId[$id], $uids, true)) {
+                        $uids[] = $byId[$id];
+                    }
+                }
+            }
+            if ($name === '' && $uids === []) {
+                continue;
+            }
+            $uid = is_string($step['uid'] ?? null) && StringHelper::isUUID($step['uid']) ? strtolower($step['uid']) : StringHelper::UUID();
+            $steps[] = ['uid' => $uid, 'name' => $name, 'approvers' => $uids];
+        }
+
+        return $steps;
     }
 
     /**

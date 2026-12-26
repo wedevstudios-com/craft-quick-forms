@@ -8,6 +8,7 @@ use CraftCms\Cms\Element\Queries\ElementQuery;
 use Illuminate\Contracts\Database\Query\Builder;
 use InvalidArgumentException;
 use wedevstudios\quickforms\elements\db\QueryDeclarations;
+use wedevstudios\quickforms\helpers\Compat;
 
 /**
  * Element query base for Craft 6 (Laravel query builder).
@@ -90,6 +91,7 @@ abstract class ElementQueryBase extends ElementQuery
                 }
             }, null, null, $boolean),
             'not' => $query->whereNot(static fn($nested) => self::apply($nested, $condition[1]), null, null, $boolean),
+            'yii' => $query->whereRaw(...[...Compat::rawCondition($condition[1]), $boolean]),
             default => throw new InvalidArgumentException("Unknown condition operator $op"),
         };
     }

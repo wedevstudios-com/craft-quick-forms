@@ -43,6 +43,15 @@ class Emails extends Component
 
     public const KIND_DIGEST = 'digest';
 
+    /** A reply from the team to the person who sent a submission. */
+    public const KIND_REPLY = 'reply';
+
+    /** A request to approve a submission. */
+    public const KIND_APPROVAL = 'approval';
+
+    /** A scheduled export is ready. */
+    public const KIND_EXPORT = 'export';
+
     public const ATTACH_PDF = 'pdf';
 
     public const ATTACH_FILES = 'files';

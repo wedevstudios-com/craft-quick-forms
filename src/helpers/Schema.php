@@ -32,6 +32,13 @@ final class Schema
         $normalized = [];
         foreach ($schema as $name => $rules) {
             $value = array_key_exists($name, $values) ? $values[$name] : ($rules['default'] ?? null);
+            if (($rules['type'] ?? '') === 'steps' && is_array($value)) {
+                $value = array_map(static fn($step) => is_array($step) ? [
+                    'uid' => $step['uid'] ?? '',
+                    'name' => $step['name'] ?? '',
+                    'approvers' => is_array($step['approvers'] ?? null) ? array_values($step['approvers']) : [],
+                ] : $step, array_values($value));
+            }
             if (($rules['type'] ?? '') === 'options' && is_array($value)) {
                 $value = array_map(static fn($option) => is_array($option) ? [
                     'label' => $option['label'] ?? '',
@@ -118,6 +125,9 @@ final class Schema
             'uid' => is_string($value) && StringHelper::isUUID($value) ? null : Craft::t('quick-forms', 'This must be a UID.'),
             'date' => is_string($value) && ($value === '' || self::isDate($value)) ? null : Craft::t('quick-forms', 'This must be a date as YYYY-MM-DD.'),
             'options' => self::checkOptions($value, $max ?? 1000),
+            // A submission status's UID, or none.
+            'status' => is_string($value) && ($value === '' || StringHelper::isUUID($value)) ? null : Craft::t('quick-forms', 'This must be a submission status.'),
+            'steps' => self::checkSteps($value, $max ?? 5),
             // A group's, repeater's or table's own fields; services\Documents checks each.
             'fields' => match (true) {
                 !is_array($value) || !array_is_list($value) => Craft::t('quick-forms', 'This must be a list of fields.'),
@@ -133,6 +143,45 @@ final class Schema
         $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
 
         return $date !== false && $date->format('Y-m-d') === $value;
+    }
+
+    /**
+     * Approval steps: each with a UID, a name, and the UIDs of its approvers.
+     */
+    private static function checkSteps(mixed $steps, int $max): ?string
+    {
+        if (!is_array($steps) || !array_is_list($steps)) {
+            return Craft::t('quick-forms', 'The steps must be a list.');
+        }
+        if (count($steps) > $max) {
+            return Craft::t('quick-forms', 'A form can have {max} approval steps at most.', ['max' => $max]);
+        }
+        $uids = [];
+        foreach ($steps as $step) {
+            if (!is_array($step) || array_diff(array_keys($step), ['uid', 'name', 'approvers']) !== []
+                || !is_string($step['uid'] ?? null) || !StringHelper::isUUID($step['uid'])
+                || !is_string($step['name'] ?? null) || !is_array($step['approvers'] ?? null) || !array_is_list($step['approvers'])) {
+                return Craft::t('quick-forms', 'Each step needs a name and its approvers.');
+            }
+            $name = trim($step['name']);
+            if ($name === '' || mb_strlen($name) > 100 || preg_match('/[\r\n]/', $name) === 1) {
+                return Craft::t('quick-forms', 'Each step needs a name of one line, 100 characters at most.');
+            }
+            if ($step['approvers'] === [] || count($step['approvers']) > 20) {
+                return Craft::t('quick-forms', 'Each step needs between 1 and {max} approvers.', ['max' => 20]);
+            }
+            foreach ($step['approvers'] as $approver) {
+                if (!is_string($approver) || !StringHelper::isUUID($approver)) {
+                    return Craft::t('quick-forms', 'Each step needs between 1 and {max} approvers.', ['max' => 20]);
+                }
+            }
+            $uids[] = $step['uid'];
+        }
+        if (count(array_unique($uids)) !== count($uids)) {
+            return Craft::t('quick-forms', 'Each step needs its own UID.');
+        }
+
+        return null;
     }
 
     private static function checkOptions(mixed $options, int $max): ?string

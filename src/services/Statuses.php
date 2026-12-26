@@ -12,6 +12,10 @@ use wedevstudios\quickforms\Plugin;
 /**
  * Submission statuses, kept in project config under `quickForms.statuses.{uid}`. There's always one default
  * status, which new submissions get.
+ *
+ * A `restricted` status has a permission of its own ({@see \wedevstudios\quickforms\helpers\Permissions::setStatus()}):
+ * moving a submission into it or out of it needs that permission, so "only managers can mark Done". A `public`
+ * status is one whose submissions a site's templates may list, for forms that allow it.
  */
 class Statuses extends Component
 {
@@ -20,13 +24,13 @@ class Statuses extends Component
     /** The colours of Craft's status dots. */
     public const COLORS = ['green', 'orange', 'red', 'yellow', 'pink', 'purple', 'blue', 'turquoise', 'light', 'grey', 'black'];
 
-    /** @var array<string, array{uid: string, name: string, handle: string, color: string, sortOrder: int, isDefault: bool}>|null */
+    /** @var array<string, array{uid: string, name: string, handle: string, color: string, sortOrder: int, isDefault: bool, restricted: bool, public: bool}>|null */
     private ?array $statuses = null;
 
     /**
      * The statuses in their order, by UID.
      *
-     * @return array<string, array{uid: string, name: string, handle: string, color: string, sortOrder: int, isDefault: bool}>
+     * @return array<string, array{uid: string, name: string, handle: string, color: string, sortOrder: int, isDefault: bool, restricted: bool, public: bool}>
      */
     public function all(): array
     {
@@ -41,6 +45,8 @@ class Statuses extends Component
                         'color' => (string)($status['color'] ?? 'grey'),
                         'sortOrder' => (int)($status['sortOrder'] ?? 0),
                         'isDefault' => (bool)($status['isDefault'] ?? false),
+                        'restricted' => (bool)($status['restricted'] ?? false),
+                        'public' => (bool)($status['public'] ?? false),
                     ];
                 }
             }
@@ -52,7 +58,7 @@ class Statuses extends Component
     }
 
     /**
-     * @return array{uid: string, name: string, handle: string, color: string, sortOrder: int, isDefault: bool}|null
+     * @return array{uid: string, name: string, handle: string, color: string, sortOrder: int, isDefault: bool, restricted: bool, public: bool}|null
      */
     public function default(): ?array
     {
@@ -67,7 +73,7 @@ class Statuses extends Component
     }
 
     /**
-     * @return array{uid: string, name: string, handle: string, color: string, sortOrder: int, isDefault: bool}|null
+     * @return array{uid: string, name: string, handle: string, color: string, sortOrder: int, isDefault: bool, restricted: bool, public: bool}|null
      */
     public function getByHandle(string $handle): ?array
     {
@@ -83,7 +89,7 @@ class Statuses extends Component
     /**
      * Adds a status, or changes the one with the UID. Making one the default takes that from the others.
      *
-     * @param array{uid?: ?string, name: string, handle: string, color?: string, sortOrder?: int, isDefault?: bool} $status
+     * @param array{uid?: ?string, name: string, handle: string, color?: string, sortOrder?: int, isDefault?: bool, restricted?: bool, public?: bool} $status
      * @return string The status's UID
      * @throws InvalidFormException
      */
@@ -123,6 +129,8 @@ class Statuses extends Component
             'color' => $color,
             'sortOrder' => (int)($status['sortOrder'] ?? count($this->all()) + 1),
             'isDefault' => $isDefault,
+            'restricted' => (bool)($status['restricted'] ?? false),
+            'public' => (bool)($status['public'] ?? false),
         ], "Save submission status “{$handle}”");
         $this->statuses = null;
 
@@ -144,6 +152,41 @@ class Statuses extends Component
             throw new InvalidFormException(['' => Craft::t('quick-forms', 'Make another status the default before removing this one.')]);
         }
         Craft::$app->getProjectConfig()->remove(self::CONFIG_PATH . ".$uid", "Remove submission status “{$status['handle']}”");
+        $this->statuses = null;
+    }
+
+    /**
+     * @return array{uid: string, name: string, handle: string, color: string, sortOrder: int, isDefault: bool, restricted: bool, public: bool}|null
+     */
+    public function get(?string $uid): ?array
+    {
+        return $uid !== null ? ($this->all()[$uid] ?? null) : null;
+    }
+
+    /**
+     * The status a submission has: the one it names, or the default.
+     *
+     * @return array{uid: string, name: string, handle: string, color: string, sortOrder: int, isDefault: bool, restricted: bool, public: bool}|null
+     */
+    public function of(?string $uid): ?array
+    {
+        return $this->get($uid) ?? $this->default();
+    }
+
+    /**
+     * Puts the statuses in the given order.
+     *
+     * @param string[] $uids
+     */
+    public function reorder(array $uids): void
+    {
+        $projectConfig = Craft::$app->getProjectConfig();
+        $order = 1;
+        foreach ($uids as $uid) {
+            if (isset($this->all()[$uid])) {
+                $projectConfig->set(self::CONFIG_PATH . ".$uid.sortOrder", $order++, 'Reorder submission statuses');
+            }
+        }
         $this->statuses = null;
     }
 

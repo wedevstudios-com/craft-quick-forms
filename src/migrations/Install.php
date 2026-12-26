@@ -87,13 +87,20 @@ class Install extends Migration
             'answers' => $this->json()->notNull(),
             // Where and how it was sent (page, and the IP address when a form keeps it).
             'meta' => $this->json()->notNull(),
+            // The form's approval steps: `pending` (at step `approvalStep`, from 0), `approved` or `rejected`.
+            'approvalState' => $this->string(10),
+            'approvalStep' => $this->smallInteger(),
             'dateCreated' => $this->dateTime()->notNull(),
             'dateUpdated' => $this->dateTime()->notNull(),
             'uid' => $this->uid(),
             'PRIMARY KEY([[id]])',
         ]);
         $this->createIndex(null, Table::SUBMISSIONS, ['formId', 'statusUid']);
+        $this->createIndex(null, Table::SUBMISSIONS, ['formId', 'id']);
+        // Each form's submissions newest first, a page at a time, without sorting them all.
+        $this->createIndex(null, Table::SUBMISSIONS, ['formId', 'dateCreated']);
         $this->createIndex(null, Table::SUBMISSIONS, ['assigneeId']);
+        $this->createIndex(null, Table::SUBMISSIONS, ['approvalState', 'formId', 'approvalStep']);
         $this->addForeignKey(null, Table::SUBMISSIONS, ['id'], CraftTable::ELEMENTS, ['id'], 'CASCADE');
         $this->addForeignKey(null, Table::SUBMISSIONS, ['formId'], Table::FORMS, ['id'], 'CASCADE');
         $this->addForeignKey(null, Table::SUBMISSIONS, ['fromSiteId'], CraftTable::SITES, ['id'], 'SET NULL');
@@ -212,6 +219,97 @@ class Install extends Migration
         $this->createIndex(null, Table::EMAILS, ['formId', 'dateCreated']);
         $this->createIndex(null, Table::EMAILS, ['submissionId']);
         $this->addForeignKey(null, Table::EMAILS, ['formId'], Table::FORMS, ['id'], 'CASCADE');
+
+        // The team's notes on a submission, replies to the person who sent it, and decisions on approval steps.
+        $this->createTable(Table::NOTES, [
+            'id' => $this->primaryKey(),
+            'submissionId' => $this->integer()->notNull(),
+            'userId' => $this->integer(),
+            // `note`, `reply` or `approval`.
+            'kind' => $this->string(10)->notNull(),
+            'body' => $this->text()->notNull(),
+            // A reply's email row and subject; an approval's step and decision.
+            'meta' => $this->json()->notNull(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createIndex(null, Table::NOTES, ['submissionId', 'dateCreated']);
+        $this->addForeignKey(null, Table::NOTES, ['submissionId'], Table::SUBMISSIONS, ['id'], 'CASCADE');
+        $this->addForeignKey(null, Table::NOTES, ['userId'], CraftTable::USERS, ['id'], 'SET NULL');
+
+        // What happened to submissions, and who did it: a status or an assignee changed, answers edited, exported.
+        $this->createTable(Table::ACTIVITY, [
+            'id' => $this->primaryKey(),
+            'formId' => $this->integer(),
+            'submissionId' => $this->integer(),
+            'userId' => $this->integer(),
+            'action' => $this->string(40)->notNull(),
+            // `cp`, `site`, `console` or `queue`.
+            'source' => $this->string(20)->notNull(),
+            // What changed, without answers: field labels, status names.
+            'details' => $this->json()->notNull(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createIndex(null, Table::ACTIVITY, ['submissionId', 'dateCreated']);
+        $this->createIndex(null, Table::ACTIVITY, ['formId', 'dateCreated']);
+        $this->addForeignKey(null, Table::ACTIVITY, ['formId'], Table::FORMS, ['id'], 'CASCADE');
+        $this->addForeignKey(null, Table::ACTIVITY, ['submissionId'], Table::SUBMISSIONS, ['id'], 'CASCADE');
+        $this->addForeignKey(null, Table::ACTIVITY, ['userId'], CraftTable::USERS, ['id'], 'SET NULL');
+
+        // Saved exports, which can run on a schedule and email a link to the file.
+        $this->createTable(Table::EXPORT_PROFILES, [
+            'id' => $this->primaryKey(),
+            'name' => $this->string(255)->notNull(),
+            'userId' => $this->integer(),
+            'formId' => $this->integer()->notNull(),
+            'format' => $this->string(10)->notNull(),
+            // The columns, statuses and period.
+            'settings' => $this->json()->notNull(),
+            // ``, `daily`, `weekly` or `monthly`.
+            'schedule' => $this->string(10)->notNull()->defaultValue(''),
+            // A JSON list of user IDs.
+            'recipients' => $this->text()->notNull(),
+            'lastRunAt' => $this->dateTime(),
+            'nextRunAt' => $this->dateTime(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createIndex(null, Table::EXPORT_PROFILES, ['nextRunAt']);
+        $this->addForeignKey(null, Table::EXPORT_PROFILES, ['formId'], Table::FORMS, ['id'], 'CASCADE');
+        $this->addForeignKey(null, Table::EXPORT_PROFILES, ['userId'], CraftTable::USERS, ['id'], 'SET NULL');
+
+        // Each export, written before it's queued, with how far it got, so an interrupted one carries on.
+        $this->createTable(Table::EXPORTS, [
+            'id' => $this->primaryKey(),
+            'userId' => $this->integer(),
+            'profileId' => $this->integer(),
+            'formId' => $this->integer(),
+            'format' => $this->string(10)->notNull(),
+            // `queued`, `running`, `done` or `failed`.
+            'state' => $this->string(10)->notNull(),
+            // Which submissions and columns.
+            'criteria' => $this->json()->notNull(),
+            'total' => $this->integer()->notNull()->defaultValue(0),
+            'done' => $this->integer()->notNull()->defaultValue(0),
+            // The last submission written, and the file's size after it.
+            'lastId' => $this->integer()->notNull()->defaultValue(0),
+            'bytes' => $this->bigInteger()->notNull()->defaultValue(0),
+            'fileName' => $this->string(255)->notNull(),
+            'error' => $this->text(),
+            'dateCompleted' => $this->dateTime(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createIndex(null, Table::EXPORTS, ['state', 'dateUpdated']);
+        $this->createIndex(null, Table::EXPORTS, ['userId', 'dateCreated']);
+        $this->addForeignKey(null, Table::EXPORTS, ['userId'], CraftTable::USERS, ['id'], 'SET NULL');
+        $this->addForeignKey(null, Table::EXPORTS, ['profileId'], Table::EXPORT_PROFILES, ['id'], 'SET NULL');
+        $this->addForeignKey(null, Table::EXPORTS, ['formId'], Table::FORMS, ['id'], 'CASCADE');
         $this->addForeignKey(null, Table::EMAILS, ['submissionId'], Table::SUBMISSIONS, ['id'], 'CASCADE');
         $this->addForeignKey(null, Table::EMAILS, ['resendOf'], Table::EMAILS, ['id'], 'SET NULL');
         $this->addForeignKey(null, Table::EMAILS, ['userId'], CraftTable::USERS, ['id'], 'SET NULL');

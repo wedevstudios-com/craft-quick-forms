@@ -226,6 +226,9 @@ final class Renderer extends Component
                     'copied' => Craft::t('quick-forms', 'The link is copied.'),
                     'resumed' => Craft::t('quick-forms', 'Welcome back. Your saved answers are filled in.'),
                     'resumeFailed' => Craft::t('quick-forms', 'This link to your saved answers has expired or was already used.'),
+                ] : []) + ($formSettings['allowEditing'] && $formSettings['storeData'] ? [
+                    'editing' => Craft::t('quick-forms', 'You’re changing the answers you sent. Files and signatures stay as they were.'),
+                    'editFailed' => Craft::t('quick-forms', 'This link to change your answers has expired.'),
                 ] : [])),
                 'data-qf-logic' => $logic->hasLogic($document) ? Json::encode($logic->spec($document) + ['language' => $site->language]) : null,
                 'data-qf-paged' => $multiPage ? Json::encode([
@@ -233,6 +236,7 @@ final class Renderer extends Component
                     'partials' => $formSettings['savePartials'],
                 ]) : null,
                 'data-qf-resume' => !$multiPage && $formSettings['allowResume'] ? true : null,
+                'data-qf-edit' => $formSettings['allowEditing'] && $formSettings['storeData'] ? true : null,
                 'data-qf-capture' => $capture !== [] ? implode(',', $capture) : null,
             ]),
             'hiddenInputs' => Compat::submitInputs($form->uid),
