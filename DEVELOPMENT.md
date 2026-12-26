@@ -12,6 +12,9 @@ Notes for working on the plugin. Not shipped (see `.gitattributes`).
   MariaDB run in Docker on ports 33092 and 33093 (the commands are in the example file). Each needs four databases:
   `quickforms_test`, `quickforms_test6` and the same with `_2`, for the second half of a split run. Every run empties
   them, so their names must contain “test”.
+- **Lab site.** `../../qf-lab` (port 8087, database `qf_lab`) has Formie, Freeform, Wheel Form and Contact Form with
+  Contact Form Extensions, each with sample forms and submissions, for the importers. How they were made is in
+  `qf-lab/fixtures/README.md`. The main dev sites stay free of other form plugins' data.
 - **Builder.** The form builder is Preact, built with Vite: `npm install`, then `npm run build` (or `npm run watch`).
   The built files in `src/web/assets/builder/dist` are committed, so sites never need Node; a test fails when they
   are older than the source.
