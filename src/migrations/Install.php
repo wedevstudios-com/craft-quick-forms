@@ -6,6 +6,7 @@ use Craft;
 use craft\db\Migration;
 use craft\db\Table as CraftTable;
 use wedevstudios\quickforms\db\Table;
+use wedevstudios\quickforms\elements\Submission;
 use wedevstudios\quickforms\Plugin;
 
 /**
@@ -70,6 +71,35 @@ class Install extends Migration
         $this->addForeignKey(null, Table::TRANSLATIONS, ['formId'], Table::FORMS, ['id'], 'CASCADE');
         $this->addForeignKey(null, Table::TRANSLATIONS, ['siteId'], CraftTable::SITES, ['id'], 'CASCADE');
 
+        $this->createTable(Table::SUBMISSIONS, [
+            'id' => $this->integer()->notNull(),
+            'formId' => $this->integer()->notNull(),
+            // The number of the form version it was sent to.
+            'formVersion' => $this->integer()->notNull(),
+            // The site it was sent from.
+            'fromSiteId' => $this->integer(),
+            'language' => $this->string(12)->notNull(),
+            // A submission status in project config (quickForms.statuses).
+            'statusUid' => $this->uid()->null(),
+            'assigneeId' => $this->integer(),
+            'userId' => $this->integer(),
+            // The answers, by field UID; see elements\Submission.
+            'answers' => $this->json()->notNull(),
+            // Where and how it was sent (page, and the IP address when a form keeps it).
+            'meta' => $this->json()->notNull(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+            'PRIMARY KEY([[id]])',
+        ]);
+        $this->createIndex(null, Table::SUBMISSIONS, ['formId', 'statusUid']);
+        $this->createIndex(null, Table::SUBMISSIONS, ['assigneeId']);
+        $this->addForeignKey(null, Table::SUBMISSIONS, ['id'], CraftTable::ELEMENTS, ['id'], 'CASCADE');
+        $this->addForeignKey(null, Table::SUBMISSIONS, ['formId'], Table::FORMS, ['id'], 'CASCADE');
+        $this->addForeignKey(null, Table::SUBMISSIONS, ['fromSiteId'], CraftTable::SITES, ['id'], 'SET NULL');
+        $this->addForeignKey(null, Table::SUBMISSIONS, ['assigneeId'], CraftTable::USERS, ['id'], 'SET NULL');
+        $this->addForeignKey(null, Table::SUBMISSIONS, ['userId'], CraftTable::USERS, ['id'], 'SET NULL');
+
         Plugin::getInstance()->getStatuses()->installDefaults();
 
         return true;
@@ -77,6 +107,8 @@ class Install extends Migration
 
     public function safeDown(): bool
     {
+        // Submissions live in Craft's own tables too.
+        $this->delete(CraftTable::ELEMENTS, ['type' => [Submission::class]]);
         foreach (Table::all() as $table) {
             $this->dropTableIfExists($table);
         }

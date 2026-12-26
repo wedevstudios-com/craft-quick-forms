@@ -35,4 +35,9 @@ class Paragraph extends FieldType
             'text' => ['type' => 'text', 'max' => 10000, 'default' => '', 'translatable' => true],
         ];
     }
+
+    public static function inputTemplate(): string
+    {
+        return 'paragraph';
+    }
 }

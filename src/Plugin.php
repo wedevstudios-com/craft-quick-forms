@@ -8,14 +8,18 @@ use craft\base\Plugin as BasePlugin;
 use craft\console\Application as ConsoleApplication;
 use craft\events\ConfigEvent;
 use craft\events\RebuildConfigEvent;
+use craft\events\RegisterComponentTypesEvent;
 use craft\events\RegisterUrlRulesEvent;
 use craft\events\RegisterUserPermissionsEvent;
 use craft\helpers\UrlHelper;
+use craft\services\Elements;
 use craft\services\Gc;
 use craft\services\ProjectConfig;
 use craft\services\UserPermissions;
+use craft\web\twig\variables\CraftVariable;
 use craft\web\UrlManager;
 use wedevstudios\quickforms\db\Table;
+use wedevstudios\quickforms\elements\Submission;
 use wedevstudios\quickforms\helpers\ClassEvents;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\helpers\Permissions;
@@ -26,8 +30,15 @@ use wedevstudios\quickforms\services\FieldTypes;
 use wedevstudios\quickforms\services\FormFiles;
 use wedevstudios\quickforms\services\Forms;
 use wedevstudios\quickforms\services\Placeholders;
+use wedevstudios\quickforms\services\Renderer;
 use wedevstudios\quickforms\services\Statuses;
+use wedevstudios\quickforms\services\Submit;
+use wedevstudios\quickforms\services\Themes;
+use wedevstudios\quickforms\services\Tokens;
 use wedevstudios\quickforms\services\Translations;
+use wedevstudios\quickforms\web\twig\Extension;
+use wedevstudios\quickforms\web\twig\Variable;
+use yii\base\Event;
 
 /**
  * Quick Forms plugin.
@@ -61,7 +72,11 @@ class Plugin extends BasePlugin
                 'formFiles' => FormFiles::class,
                 'forms' => Forms::class,
                 'placeholders' => Placeholders::class,
+                'renderer' => Renderer::class,
                 'statuses' => Statuses::class,
+                'submit' => Submit::class,
+                'themes' => Themes::class,
+                'tokens' => Tokens::class,
                 'translations' => Translations::class,
             ],
         ];
@@ -78,7 +93,10 @@ class Plugin extends BasePlugin
         }
 
         $this->registerPermissions();
+        $this->registerElementTypes();
         $this->registerCpRoutes();
+        Compat::registerSiteRoutes();
+        $this->registerTemplates();
         $this->registerProjectConfigHandlers();
         $this->registerGarbageCollection();
     }
@@ -113,9 +131,29 @@ class Plugin extends BasePlugin
         return $this->get('placeholders');
     }
 
+    public function getRenderer(): Renderer
+    {
+        return $this->get('renderer');
+    }
+
     public function getStatuses(): Statuses
     {
         return $this->get('statuses');
+    }
+
+    public function getSubmit(): Submit
+    {
+        return $this->get('submit');
+    }
+
+    public function getThemes(): Themes
+    {
+        return $this->get('themes');
+    }
+
+    public function getTokens(): Tokens
+    {
+        return $this->get('tokens');
     }
 
     public function getTranslations(): Translations
@@ -161,6 +199,9 @@ class Plugin extends BasePlugin
         if (Permissions::can(Permissions::VIEW_FORMS)) {
             $items['forms'] = ['label' => Craft::t(self::HANDLE, 'Forms'), 'url' => 'quick-forms/forms'];
         }
+        if (Permissions::can(Permissions::VIEW_SUBMISSIONS)) {
+            $items['submissions'] = ['label' => Craft::t(self::HANDLE, 'Submissions'), 'url' => 'quick-forms/submissions'];
+        }
         if (Permissions::can(Permissions::MANAGE_SETTINGS)) {
             $items['settings'] = ['label' => Craft::t(self::HANDLE, 'Settings'), 'url' => 'quick-forms/settings'];
         }
@@ -193,9 +234,35 @@ class Plugin extends BasePlugin
                 $event->rules['quick-forms/forms/trash'] = 'quick-forms/forms/trash';
                 $event->rules['quick-forms/forms/new'] = 'quick-forms/forms/new';
                 $event->rules['quick-forms/forms/<formId:\\d+>/versions'] = 'quick-forms/forms/versions';
+                $event->rules['quick-forms/submissions'] = 'quick-forms/submissions/index';
                 $event->rules['quick-forms/settings'] = 'quick-forms/settings/index';
             }
         );
+    }
+
+    private function registerElementTypes(): void
+    {
+        ClassEvents::on(Elements::class, Elements::EVENT_REGISTER_ELEMENT_TYPES, static function(RegisterComponentTypesEvent $event): void {
+            $event->types[] = Submission::class;
+        });
+    }
+
+    /**
+     * The form templates under `_quick-forms/`, the `quickForms()` function and `craft.quickForms`.
+     */
+    private function registerTemplates(): void
+    {
+        Compat::registerTemplateRoot(Renderer::TEMPLATE_ROOT, $this->getBasePath() . '/templates/_front');
+        // Twig takes an extension once per process, and the plugin can be installed again in the same one (tests).
+        if (!Extension::$registered) {
+            Extension::$registered = true;
+            Compat::registerTwigExtension(new Extension());
+        }
+        ClassEvents::on(CraftVariable::class, CraftVariable::EVENT_INIT, static function(Event $event): void {
+            /** @var CraftVariable $variable */
+            $variable = $event->sender;
+            $variable->set('quickForms', Variable::class);
+        });
     }
 
     private function registerProjectConfigHandlers(): void

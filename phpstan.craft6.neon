@@ -7,6 +7,7 @@ parameters:
     excludePaths:
         # Craft 5 code, analysed by phpstan.neon
         - src/compat/craft5
+        - src/elements/db/craft5
     bootstrapFiles:
         - tests/phpstan/craft6-bootstrap.php
     tmpDir: .phpstan-cache-craft6
@@ -17,5 +18,10 @@ parameters:
         - '#^Call to an undefined method yii\\console\\Application\|yii\\web\\Application<[^>]+>::(get[A-Za-z]+|onAfterRequest)\(\)\.$#'
         # Craft::$app->getView() is the adapter's craft\web\View at runtime.
         - '#^Call to an undefined method yii\\base\\View::renderTemplate\(\)\.$#'
+        # The query builder's Craft macros and the adapter's addError mixin.
+        - '#^Call to an undefined method wedevstudios\\quickforms\\elements\\db\\craft6\\ElementQueryBase<.+>::where(Numeric|Date|Boolean)?Param\(\)\.$#'
+        - '#^Call to an undefined method wedevstudios\\quickforms\\elements\\[A-Za-z]+::addError\(\)\.$#'
+        # Craft 6 adds these to Laravel's request as macros.
+        - '#^Call to an undefined method Illuminate\\Http\\Request::is(Site|Action)Request\(\)\.$#'
         # Craft Commerce has no Craft 6 release yet; phpstan.neon analyses the code for it.
         - '#\bcraft\\commerce\\#'

@@ -1,0 +1,19 @@
+{#- A page with one form, as a site would have one: /qf/form?form=contact&theme=bootstrap -#}
+{%- set query = craft.app.request.getQueryParams() -%}
+<!DOCTYPE html>
+<html lang="{{ currentSite.language }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact</title>
+{{ head() }}
+</head>
+<body>
+{{ beginBody() }}
+<main>
+<h1>Contact</h1>
+{{ quickForms(query.form ?? 'contact', {theme: query.theme ?? 'plain', templates: query.templates ?? null}) }}
+</main>
+{{ endBody() }}
+</body>
+</html>

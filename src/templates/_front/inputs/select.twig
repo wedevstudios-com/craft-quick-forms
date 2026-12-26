@@ -1,0 +1,5 @@
+<select{{ field.attributes|raw }}>
+  {%- for option in field.options %}
+  <option value="{{ option.value }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>
+  {%- endfor %}
+</select>

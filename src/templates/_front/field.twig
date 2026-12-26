@@ -1,0 +1,31 @@
+{#- Quick Forms: one field, with its label, instructions and error, around its input. -#}
+{%- set requiredMark = field.required ? ' <span class="' ~ classes.required|e('html_attr') ~ '" aria-hidden="true">*</span>' : '' -%}
+{%- set help -%}
+  {%- if field.instructions %}<p class="{{ classes.help }}" id="{{ field.id }}-help">{{ field.instructions|nl2br }}</p>{% endif -%}
+{%- endset -%}
+{%- set error -%}
+  <p class="{{ classes.error }}" id="{{ field.id }}-error" data-qf-error{% if not field.errors %} hidden{% endif %}>
+    {%- for message in field.errors %}<span class="{{ classes.visuallyHidden }}">{{ 'Error:'|t('quick-forms') }}</span> {{ message }}{% if not loop.last %} {% endif %}{% endfor -%}
+  </p>
+{%- endset -%}
+{%- if field.type == 'hidden' -%}
+  {% include field.inputTemplate %}
+{%- elseif not field.hasValue -%}
+  <div{{ field.wrapperAttributes|raw }}>{% include field.inputTemplate %}</div>
+{%- elseif field.isGroup -%}
+  <div{{ field.wrapperAttributes|raw }}>
+    <fieldset class="{{ classes.fieldset }}"{% if field.describedBy %} aria-describedby="{{ field.describedBy }}"{% endif %}>
+      <legend class="{{ field.hideLabel ? classes.visuallyHidden : classes.legend }}">{{ field.label }}{{ requiredMark|raw }}</legend>
+      {{ help }}
+      {{ error }}
+      {% include field.inputTemplate %}
+    </fieldset>
+  </div>
+{%- else -%}
+  <div{{ field.wrapperAttributes|raw }}>
+    <label for="{{ field.id }}" class="{{ field.hideLabel ? classes.visuallyHidden : classes.label }}">{{ field.label }}{{ requiredMark|raw }}</label>
+    {{ help }}
+    {{ error }}
+    {% include field.inputTemplate %}
+  </div>
+{%- endif -%}

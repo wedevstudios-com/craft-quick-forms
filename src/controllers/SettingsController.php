@@ -47,9 +47,12 @@ final class SettingsController extends BaseController
         }
         $plugin = Plugin::getInstance();
         $posted = (array)$this->request->getBodyParam('settings', []);
+        // Craft keeps only the settings it's given, so every one is here.
         $settings = [
             'defaultRetentionDays' => (int)($posted['defaultRetentionDays'] ?? 0),
             'storeIpAddresses' => (bool)($posted['storeIpAddresses'] ?? false),
+            'theme' => (string)($posted['theme'] ?? ''),
+            'includeCss' => (bool)($posted['includeCss'] ?? false),
         ];
         $model = clone $plugin->getSettings();
         $model->setAttributes($settings, false);

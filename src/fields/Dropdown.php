@@ -26,4 +26,9 @@ class Dropdown extends ChoiceField
             'placeholder' => ['type' => 'string', 'max' => 255, 'default' => '', 'translatable' => true],
         ];
     }
+
+    public static function inputTemplate(): string
+    {
+        return 'select';
+    }
 }

@@ -142,8 +142,8 @@ final class Web
                 'QF_TEST_ENVIRONMENT' => $environment,
                 'APP_ENV' => $environment,
                 'QF_TEST_AUTOLOAD' => CraftApp::isCraft6() ? getenv('QF_CRAFT6_ROOT') . '/vendor/autoload.php' : dirname(__DIR__, 2) . '/vendor/autoload.php',
-                // The tests have no session to keep a token in.
-                'CRAFT_ENABLE_CSRF_PROTECTION' => 'false',
+                // The tests have no session to keep a token in. Visitors' requests are checked as on a live site.
+                'CRAFT_ENABLE_CSRF_PROTECTION' => $environment === 'visitors' ? 'true' : 'false',
                 'SESSION_DRIVER' => 'file',
                 'CRAFT_ALLOW_ADMIN_CHANGES' => $environment === 'locked' ? 'false' : 'true',
             ] + ($environment === 'visitors' ? ['CRAFT_DEV_MODE' => 'false', 'APP_DEBUG' => 'false', 'CACHE_STORE' => 'file'] : []) + getenv(),

@@ -42,4 +42,38 @@ class Checkboxes extends ChoiceField
 
         return parent::validateSettings($settings);
     }
+
+    public static function inputTemplate(): string
+    {
+        return 'choices';
+    }
+
+    public static function isGroup(): bool
+    {
+        return true;
+    }
+
+    public function inputAttributes(): array
+    {
+        return ['type' => 'checkbox'];
+    }
+
+    protected function checkValue(mixed $value): array
+    {
+        $errors = parent::checkValue($value);
+        if ($errors !== []) {
+            return $errors;
+        }
+        $count = count((array)$value);
+        $min = $this->setting('minChoices');
+        $max = $this->setting('maxChoices');
+        if ($min !== null && $count < $min) {
+            return [Craft::t('quick-forms', 'Choose at least {min, plural, one{# answer} other{# answers}} for “{label}”.', ['label' => $this->label(), 'min' => $min])];
+        }
+        if ($max !== null && $count > $max) {
+            return [Craft::t('quick-forms', 'Choose at most {max, plural, one{# answer} other{# answers}} for “{label}”.', ['label' => $this->label(), 'max' => $max])];
+        }
+
+        return [];
+    }
 }

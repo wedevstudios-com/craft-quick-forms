@@ -72,14 +72,15 @@ it('saves the settings, unless admin changes are off', function() {
     $this->withoutTransaction();
     asUser(['quick-forms:managesettings'], fn(string $name) => lettingTheServerSave(function() use ($name) {
         $save = static fn(array $settings, string $environment = 'production'): int => Web::cp($name, 'actions/quick-forms/settings/save', json: ['settings' => $settings], environment: $environment)->getStatusCode();
-        $stored = static fn(): array => (array)(new craft\db\Query())->select(['value'])->from('{{%projectconfig}}')->where(['path' => ['plugins.quick-forms.settings.defaultRetentionDays', 'plugins.quick-forms.settings.storeIpAddresses']])->column();
+        $stored = static fn(): array => (array)(new craft\db\Query())->select(['value'])->from('{{%projectconfig}}')->where(['path' => array_map(static fn(string $name) => "plugins.quick-forms.settings.$name", ['defaultRetentionDays', 'storeIpAddresses', 'theme', 'includeCss'])])->column();
         $before = Plugin::getInstance()->getSettings()->getAttributes();
         try {
-            expect($save(['defaultRetentionDays' => 90, 'storeIpAddresses' => true]))->toBe(200)
-                ->and($stored())->toEqualCanonicalizing(['90', 'true'])
-                ->and($save(['defaultRetentionDays' => 0]))->toBe(400)
-                ->and($save(['defaultRetentionDays' => 30], 'locked'))->toBe(403)
-                ->and($stored())->toEqualCanonicalizing(['90', 'true']);
+            expect($save(['defaultRetentionDays' => 90, 'storeIpAddresses' => true, 'theme' => 'bootstrap', 'includeCss' => false]))->toBe(200)
+                ->and($stored())->toEqualCanonicalizing(['90', 'true', '"bootstrap"', 'false'])
+                ->and($save(['defaultRetentionDays' => 0, 'theme' => 'plain']))->toBe(400)
+                ->and($save(['defaultRetentionDays' => 90, 'theme' => '../evil']))->toBe(400)
+                ->and($save(['defaultRetentionDays' => 30, 'theme' => 'plain'], 'locked'))->toBe(403)
+                ->and($stored())->toEqualCanonicalizing(['90', 'true', '"bootstrap"', 'false']);
         } finally {
             expect($save($before))->toBe(200);
         }

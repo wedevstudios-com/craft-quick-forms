@@ -8,6 +8,10 @@ parameters:
     excludePaths:
         # Craft 6 code, analysed by phpstan.craft6.neon
         - src/compat/craft6
+        - src/elements/db/craft6
+    bootstrapFiles:
+        # Defines the version-specific element query base class alias
+        - src/elements/db/ElementQueryBase.php
     tmpDir: .phpstan-cache
     treatPhpDocTypesAsCertain: false
     ignoreErrors:

@@ -29,4 +29,26 @@
     on: settings.storeIpAddresses,
     disabled: readOnly,
   }) }}
+  {{ forms.selectField({
+    label: 'Theme'|t('quick-forms'),
+    instructions: 'The classes forms use, unless a template asks for others. Tailwind and Bootstrap expect your site to load them.'|t('quick-forms'),
+    id: 'theme',
+    name: 'settings[theme]',
+    options: [
+      {label: 'Plain'|t('quick-forms'), value: 'plain'},
+      {label: 'Tailwind CSS', value: 'tailwind'},
+      {label: 'Bootstrap', value: 'bootstrap'},
+    ],
+    value: settings.theme,
+    disabled: readOnly,
+    errors: settings.getErrors('theme'),
+  }) }}
+  {{ forms.lightswitchField({
+    label: 'Include the plain theme’s stylesheet'|t('quick-forms'),
+    instructions: 'Turn this off to style the plain theme’s classes yourself.'|t('quick-forms'),
+    id: 'includeCss',
+    name: 'settings[includeCss]',
+    on: settings.includeCss,
+    disabled: readOnly,
+  }) }}
 </div>

@@ -28,6 +28,20 @@ class Text extends TextLike
         ];
     }
 
+    public function inputAttributes(): array
+    {
+        return [
+            ...parent::inputAttributes(),
+            'minlength' => $this->setting('minLength'),
+            'maxlength' => $this->setting('maxLength') ?? static::maxLength(),
+        ];
+    }
+
+    protected function checkValue(mixed $value): array
+    {
+        return $this->lengthErrors((string)$value, $this->setting('minLength'), $this->setting('maxLength') ?? static::maxLength());
+    }
+
     public static function validateSettings(array $settings): array
     {
         if ($settings['minLength'] !== null && $settings['maxLength'] !== null && $settings['minLength'] > $settings['maxLength']) {

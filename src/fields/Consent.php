@@ -35,4 +35,35 @@ class Consent extends FieldType
     {
         return trim($settings['text']) === '' ? ['text' => Craft::t('quick-forms', 'Say what people agree to.')] : [];
     }
+
+    public static function inputTemplate(): string
+    {
+        return 'consent';
+    }
+
+    public static function isGroup(): bool
+    {
+        return true;
+    }
+
+    public function defaultValue(): mixed
+    {
+        return false;
+    }
+
+    /** Ticked or not. */
+    public function normalizeValue(mixed $raw): mixed
+    {
+        return in_array($raw, ['1', 'on', 'yes', 'true', 1, true], true);
+    }
+
+    public function inputAttributes(): array
+    {
+        return ['type' => 'checkbox'];
+    }
+
+    protected function requiredMessage(): string
+    {
+        return Craft::t('quick-forms', 'Tick the box for “{label}” to continue.', ['label' => $this->label()]);
+    }
 }

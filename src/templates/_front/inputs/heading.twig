@@ -1,0 +1,2 @@
+{%- set level = field.settings.level in [2, 3, 4] ? field.settings.level : 2 -%}
+<h{{ level }} class="{{ classes.heading }}">{{ field.label }}</h{{ level }}>

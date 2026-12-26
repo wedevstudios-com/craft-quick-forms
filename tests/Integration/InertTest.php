@@ -1,5 +1,9 @@
 <?php
 
+use craft\db\Table as CraftTable;
+use craft\helpers\Db;
+use wedevstudios\quickforms\elements\Submission;
+use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\Plugin;
 use wedevstudios\quickforms\services\Forms as FormsService;
 use wedevstudios\quickforms\services\Placeholders;
@@ -109,4 +113,70 @@ it('keeps answers that look like placeholders as they are', function() {
 
     expect(Plugin::getInstance()->getPlaceholders()->resolve('{field:firstName}', $context))->toBe(Inert::PAYLOAD)
         ->and(Plugin::getInstance()->getPlaceholders()->resolve('{field:firstName}', $context, Placeholders::URL))->toBe(rawurlencode(Inert::PAYLOAD));
+});
+
+it('shows the payload as text in a rendered form, with its errors and its message', function(string $site) {
+    $this->withoutTransaction();
+    Forms::removeAll();
+    try {
+        $form = inertForm();
+        $page = "https://test.example.test/{$site}qf/form?form=inert";
+        $headers = ['Sec-Fetch-Site' => 'same-origin', 'Origin' => 'https://test.example.test'];
+        $answers = static fn(array $more): array => [
+            ...(Compat::isCraft6() ? [] : ['action' => 'quick-forms/submit']),
+            'qf' => ['form' => $form->uid],
+            ...array_fill_keys(['text', 'textarea', 'hidden', 'dropdown', 'radios'], Inert::PAYLOAD),
+            'checkboxes' => [Inert::PAYLOAD],
+            ...$more,
+        ];
+        $responses = [
+            'form' => Web::get($page, [], 'visitors'),
+            'errors' => Web::get($page, $headers, 'visitors', 'POST', ['form_params' => $answers(['email' => Inert::PAYLOAD])]),
+            'message' => Web::get($page, $headers, 'visitors', 'POST', ['form_params' => $answers(['email' => ''])]),
+        ];
+
+        foreach ($responses as $case => $response) {
+            $html = (string)$response->getBody();
+            expect($response->getStatusCode())->toBe(200, $case)
+                ->and(str_contains($html, htmlspecialchars('<script>alert(1)</script>', ENT_QUOTES)))->toBeTrue($case)
+                ->and(Inert::ranIn($html))->toBe([], $case);
+        }
+        expect((string)$responses['errors']->getBody())->toContain('data-qf-summary-list')
+            ->and((string)$responses['message']->getBody())->toContain('data-qf-success');
+    } finally {
+        Db::delete(CraftTable::ELEMENTS, ['type' => Submission::class]);
+        Forms::removeAll();
+    }
+})->with([
+    'the primary site' => '',
+    'a translated site' => 'de/',
+]);
+
+it('stores answers as they were sent, and answers with them as text', function() {
+    $this->withoutTransaction();
+    Forms::removeAll();
+    try {
+        $form = inertForm();
+        $response = Web::get('https://test.example.test/qf/form?form=inert', ['Sec-Fetch-Site' => 'same-origin', 'Accept' => 'application/json'], 'visitors', 'POST', ['form_params' => [
+            ...(Compat::isCraft6() ? [] : ['action' => 'quick-forms/submit']),
+            'qf' => ['form' => $form->uid],
+            'text' => Inert::PAYLOAD,
+            'textarea' => Inert::PAYLOAD . "\n" . Inert::PAYLOAD,
+            'hidden' => Inert::PAYLOAD,
+            'checkboxes' => [Inert::PAYLOAD],
+        ]]);
+        $submission = Submission::find()->formId($form->id)->one();
+        $uid = array_column(Plugin::getInstance()->getDocuments()->fieldsOf($form->document), 'uid', 'handle');
+
+        expect($response->getStatusCode())->toBe(200)
+            ->and(json_decode((string)$response->getBody(), true)['message'])->toBe(str_replace('{form.name}', Inert::PAYLOAD, Inert::PAYLOAD))
+            ->and($submission->title)->toBe(Inert::PAYLOAD)
+            ->and($submission->getAnswers()[$uid['text']])->toBe(Inert::PAYLOAD)
+            ->and($submission->getAnswers()[$uid['textarea']])->toBe(Inert::PAYLOAD . "\n" . Inert::PAYLOAD)
+            ->and($submission->getAnswers()[$uid['hidden']])->toBe(Inert::PAYLOAD)
+            ->and($submission->getAnswers()[$uid['checkboxes']])->toBe([Inert::PAYLOAD]);
+    } finally {
+        Db::delete(CraftTable::ELEMENTS, ['type' => Submission::class]);
+        Forms::removeAll();
+    }
 });

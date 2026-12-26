@@ -35,4 +35,9 @@ class Heading extends FieldType
             'level' => ['type' => 'int', 'min' => 2, 'max' => 4, 'default' => 2],
         ];
     }
+
+    public static function inputTemplate(): string
+    {
+        return 'heading';
+    }
 }

@@ -26,4 +26,19 @@ class Radios extends ChoiceField
             'layout' => ['type' => 'enum', 'values' => ['vertical', 'horizontal'], 'default' => 'vertical'],
         ];
     }
+
+    public static function inputTemplate(): string
+    {
+        return 'choices';
+    }
+
+    public static function isGroup(): bool
+    {
+        return true;
+    }
+
+    public function inputAttributes(): array
+    {
+        return ['type' => 'radio'];
+    }
 }

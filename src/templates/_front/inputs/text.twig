@@ -1,0 +1,11 @@
+{%- set prefix = field.settings.prefix ?? '' -%}
+{%- set suffix = field.settings.suffix ?? '' -%}
+{%- if prefix or suffix -%}
+<div class="{{ classes.affix }}">
+  {%- if prefix %}<span class="{{ classes.affixText }}" aria-hidden="true">{{ prefix }}</span>{% endif -%}
+  <input{{ field.attributes|raw }}>
+  {%- if suffix %}<span class="{{ classes.affixText }}" aria-hidden="true">{{ suffix }}</span>{% endif -%}
+</div>
+{%- else -%}
+<input{{ field.attributes|raw }}>
+{%- endif -%}

@@ -28,4 +28,41 @@ abstract class TextLike extends FieldType
     {
         return '';
     }
+
+    /** The input's `type`. */
+    protected static function inputType(): string
+    {
+        return 'text';
+    }
+
+    /** The longest answer the type takes, whatever its settings say. */
+    protected static function maxLength(): int
+    {
+        return 1000;
+    }
+
+    public function defaultValue(): mixed
+    {
+        return self::cleanText($this->setting('default'));
+    }
+
+    public function normalizeValue(mixed $raw): mixed
+    {
+        return self::cleanText($raw);
+    }
+
+    public function inputAttributes(): array
+    {
+        return [
+            'type' => static::inputType(),
+            'placeholder' => $this->setting('placeholder') ?: null,
+            'autocomplete' => $this->setting('autocomplete') ?: null,
+            'maxlength' => static::maxLength(),
+        ];
+    }
+
+    protected function checkValue(mixed $value): array
+    {
+        return $this->lengthErrors((string)$value, null, static::maxLength());
+    }
 }

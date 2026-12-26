@@ -1,0 +1,9 @@
+{%- set horizontal = (field.settings.layout ?? '') == 'horizontal' -%}
+<div class="{{ classes.choices }}">
+  {%- for option in field.options %}
+  <div class="{{ classes.choice }}{% if horizontal and classes.choiceHorizontal %} {{ classes.choiceHorizontal }}{% endif %}">
+    <input{{ option.attributes|raw }}>
+    <label for="{{ option.id }}" class="{{ classes.choiceLabel }}">{{ option.label }}</label>
+  </div>
+  {%- endfor %}
+</div>

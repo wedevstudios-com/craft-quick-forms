@@ -30,6 +30,11 @@ Notes for working on the plugin. Not shipped (see `.gitattributes`).
 | Static analysis | `composer phpstan` and `composer phpstan:craft6` |
 | JavaScript | `npm test` |
 | Accessibility of the control panel | `QF_DEV_PASSWORD=… node tests/a11y/cp-axe.mjs http://localhost:8080 qf-editor` |
+| Accessibility of forms on site pages, each theme, with and without the script | `node tests/a11y/front-axe.mjs http://localhost:8080` |
+
+The form pages of the test site (`tests/_craft/templates/qf`) are linked into both development sites by
+`php tests/dev-site update craft5|craft6`: `/qf/form?form=fixtureContact&theme=bootstrap` shows a form in a theme.
+`front-axe.mjs` expects the contact fixture imported as `fixtureContact`.
 
 `QF_TEST_DB` is `pgsql`, `mysql` or `mariadb`. A run installs Craft, Commerce (Craft 5) and the plugin into the test
 database, then the seed project, in about a second. `QF_TEST_FRESH=0` reuses the last install while iterating.
@@ -70,6 +75,23 @@ Learnt on Quick Invoice and Quick SEO, and still true:
 - Craft 6's console takes Symfony options, so commands keep options simple.
 - Craft 6's queue runs one job per browser request; tests run jobs themselves.
 - PHP 8.2's and 8.3's JIT crashes in CI, so the test web server starts with the JIT off.
+
+### Posts from visitors (phase 2)
+
+- Craft 5.12 checks a token on every post; a page that can be cached has none. `SubmitController` turns Craft's
+  check off and checks the origin itself (`Sec-Fetch-Site`, else `Origin`). Browsers that send neither get Craft 5's
+  token from the context endpoint, which only then sets Craft's CSRF cookie.
+- Craft 6 sends every action request (an `action` parameter or an `actions/` path) through a full session, so each
+  visitor would get a session cookie. Its site pages start a session only when something writes to one. So on
+  Craft 6 forms post to their own page without an `action`, and `compat/craft6/SitePosts`, a middleware in Craft's
+  `craft.web` group placed before its template fallback, takes the post; the context endpoint is a site URL rule
+  (`_quick-forms/context`), not an action.
+- Craft 6 also notes in the session when a request wrote to the database, so the visitor's next request reads from
+  the primary database. `SitePosts` clears that note for the plugin's own writes when the visitor has no session.
+- After an action returns null, Craft 5 renders the page the post went to; the Craft 6 adapter only renders URL
+  rules and templates, not entries. Posting to the page itself on Craft 6 avoids that.
+- A form has an input named `action` on Craft 5, which hides the form's own `action` property in JavaScript: the
+  script reads the attribute.
 
 ### JSON in the database (open item 1)
 

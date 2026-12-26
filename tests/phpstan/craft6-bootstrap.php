@@ -10,3 +10,4 @@ $craft6 = getenv('QF_CRAFT6_ROOT') ?: dirname(__DIR__, 4) . '/craft6';
 require_once $craft6 . '/vendor/yiisoft/yii2/Yii.php';
 require_once $craft6 . '/vendor/craftcms/yii2-adapter/legacy/Craft.php';
 (new CraftCms\Yii2Adapter\ClassAliases())->register();
+require_once dirname(__DIR__, 2) . '/src/elements/db/ElementQueryBase.php';

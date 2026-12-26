@@ -1,0 +1,17 @@
+{#- An entry's page with a form on it, as a site would have one. -#}
+<!DOCTYPE html>
+<html lang="{{ currentSite.language }}">
+<head>
+<meta charset="utf-8">
+<title>{{ entry.title }}</title>
+{{ head() }}
+</head>
+<body>
+{{ beginBody() }}
+<main>
+<h1>{{ entry.title }}</h1>
+{{ quickForms('contact') }}
+</main>
+{{ endBody() }}
+</body>
+</html>

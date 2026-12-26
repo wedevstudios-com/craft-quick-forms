@@ -8,12 +8,17 @@ use craft\db\Connection;
 use craft\db\mysql\QueryBuilder as MysqlQueryBuilder;
 use craft\db\pgsql\QueryBuilder as PgsqlQueryBuilder;
 use craft\elements\User;
+use craft\events\RegisterUrlRulesEvent;
 use craft\helpers\ArrayHelper;
+use craft\helpers\Html;
+use craft\helpers\UrlHelper;
+use craft\web\UrlManager;
 use craft\web\View;
 use DateTime;
 use GuzzleHttp\Client;
 use GuzzleHttp\Utils as GuzzleUtils;
 use RuntimeException;
+use Twig\Extension\ExtensionInterface;
 use wedevstudios\quickforms\compat\craft5\Cache as Craft5Cache;
 use wedevstudios\quickforms\compat\craft5\Migrations as Craft5Migrations;
 use wedevstudios\quickforms\compat\craft5\QueueJob as Craft5QueueJob;
@@ -28,8 +33,11 @@ use wedevstudios\quickforms\compat\craft6\Locale;
 use wedevstudios\quickforms\compat\craft6\Migrations;
 use wedevstudios\quickforms\compat\craft6\QueueJob;
 use wedevstudios\quickforms\compat\craft6\Scheduling;
+use wedevstudios\quickforms\compat\craft6\SitePosts;
 use wedevstudios\quickforms\compat\craft6\TemplateRoots;
+use wedevstudios\quickforms\compat\craft6\Templates;
 use wedevstudios\quickforms\Plugin;
+use yii\base\Event;
 use yii\db\Expression;
 use yii\db\JsonExpression;
 
@@ -42,6 +50,9 @@ use yii\db\JsonExpression;
  */
 final class Compat
 {
+    /** The site path of a form's context on Craft 6. */
+    public const CONTEXT_PATH = '_quick-forms/context';
+
     /**
      * What answers the plugin's HTTP requests instead of the network: a Guzzle handler. Only for tests.
      *
@@ -394,6 +405,144 @@ final class Compat
         } else {
             Craft5TemplateRoots::register($name, $path);
         }
+    }
+
+    /**
+     * Renders a site template, such as a form's, with variables.
+     *
+     * @param array<string, mixed> $variables
+     */
+    public static function renderSiteTemplate(string $template, array $variables): string
+    {
+        return self::isCraft6()
+            ? Templates::render($template, $variables)
+            : self::view()->renderTemplate($template, $variables, View::TEMPLATE_MODE_SITE);
+    }
+
+    /**
+     * Whether a site template exists, in the project's templates or a registered root.
+     */
+    public static function siteTemplateExists(string $template): bool
+    {
+        return self::isCraft6()
+            ? Templates::exists($template)
+            : self::view()->doesTemplateExist($template, View::TEMPLATE_MODE_SITE);
+    }
+
+    /**
+     * Adds Twig functions for site and control panel templates.
+     */
+    public static function registerTwigExtension(ExtensionInterface $extension): void
+    {
+        if (self::isCraft6()) {
+            Templates::registerExtension($extension);
+        } else {
+            self::view()->registerTwigExtension($extension);
+        }
+    }
+
+    /**
+     * Whether a form post comes from a page of the site itself, by what the browser says.
+     *
+     * Craft 5.13 and Craft 6 accept posts this way without a CSRF token, so pages with forms can be cached for
+     * everyone. The plugin does the same on every version: a browser's `Sec-Fetch-Site` must say `same-origin`;
+     * a browser that doesn't send it (it only does for HTTPS and localhost) must send an `Origin` of the site's
+     * own scheme and host.
+     */
+    public static function isSameOriginPost(): bool
+    {
+        $request = Craft::$app->getRequest();
+        if (!$request instanceof \craft\web\Request) {
+            return false;
+        }
+        $headers = $request->getHeaders();
+        $fetchSite = $headers->get('Sec-Fetch-Site');
+        if (is_string($fetchSite)) {
+            return $fetchSite === 'same-origin';
+        }
+        $origin = $headers->get('Origin');
+        if (!is_string($origin) || $origin === '' || $origin === 'null') {
+            return false;
+        }
+
+        return strcasecmp(rtrim($origin, '/'), (string)$request->getHostInfo()) === 0;
+    }
+
+    /**
+     * Whether the site checks that posts come from its own pages. Craft 5 sites can turn that off
+     * (`enableCsrfProtection`); Craft 6 always checks.
+     */
+    /**
+     * Where the front-end core asks for a form's context. On Craft 6 that's a site URL rule, not an action: Craft 6
+     * gives every action request a session, and its site pages start one only when something needs it.
+     */
+    public static function contextUrl(string $formUid): string
+    {
+        return self::isCraft6()
+            ? UrlHelper::siteUrl(self::CONTEXT_PATH, ['form' => $formUid])
+            : UrlHelper::actionUrl('quick-forms/submit/context', ['form' => $formUid]);
+    }
+
+    /**
+     * The hidden inputs that send a form to the plugin. Craft 5 routes it by its `action`; on Craft 6 the form posts
+     * to its own page without one ({@see SitePosts}).
+     */
+    public static function submitInputs(string $formUid): string
+    {
+        return (self::isCraft6() ? '' : Html::hiddenInput('action', 'quick-forms/submit')) . Html::hiddenInput('qf[form]', $formUid);
+    }
+
+    /**
+     * Craft 6 only: the site URL rule for {@see contextUrl()}, and the middleware that takes posts on pages.
+     */
+    public static function registerSiteRoutes(): void
+    {
+        if (!self::isCraft6()) {
+            return;
+        }
+        Event::on(UrlManager::class, UrlManager::EVENT_REGISTER_SITE_URL_RULES, static function(RegisterUrlRulesEvent $event): void {
+            $event->rules[self::CONTEXT_PATH] = 'quick-forms/submit/context';
+        });
+        SitePosts::register();
+    }
+
+    public static function checksRequestForgery(): bool
+    {
+        return self::isCraft6() || Craft::$app->getConfig()->getGeneral()->enableCsrfProtection;
+    }
+
+    /**
+     * A CSRF token for a browser that can't show where its posts come from, where the Craft version takes one
+     * instead: Craft 5's, as `[name, value]`. Craft 6 accepts such browsers only with a session token, which
+     * would start a session for every visitor, so it gets none. Null when no token is needed or there's none.
+     *
+     * @return array{name: string, value: string}|null
+     */
+    public static function csrfTokenForOldBrowsers(): ?array
+    {
+        $request = Craft::$app->getRequest();
+        if (self::isCraft6() || !self::checksRequestForgery() || !$request instanceof \craft\web\Request) {
+            return null;
+        }
+        // A browser that sends fetch metadata with this request sends it with its posts too.
+        if ($request->getHeaders()->has('Sec-Fetch-Site')) {
+            return null;
+        }
+        return ['name' => $request->csrfParam, 'value' => $request->getCsrfToken()];
+    }
+
+    /**
+     * Whether a post carries a valid CSRF token of the kind {@see csrfTokenForOldBrowsers()} gives.
+     */
+    public static function hasValidCsrfToken(): bool
+    {
+        $request = Craft::$app->getRequest();
+        if (self::isCraft6() || !$request instanceof \craft\web\Request) {
+            return false;
+        }
+        $token = $request->getBodyParam($request->csrfParam);
+
+        return is_string($token) && $token !== '' && $request->validateCsrfToken($token);
     }
 
     /**

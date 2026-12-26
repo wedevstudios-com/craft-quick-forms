@@ -304,8 +304,9 @@ class Documents extends Component
             return false;
         }
 
+        // No placeholder in the host: `https://example.com{field:x}` could become another site.
         return str_starts_with($url, '/') && !str_starts_with($url, '//')
-            || preg_match('~^https?://[^/?#]+~i', $url) === 1;
+            || preg_match('~^https?://[^/?#{}]+(?:[/?#]|$)~i', $url) === 1;
     }
 
     /**

@@ -7,7 +7,8 @@
  * has another plugin's seed project (whose sites would share addresses). `remove` takes all of it away again.
  *
  * `update` makes the plugin's tables again after `Install` changed, which migrations do once there's a release,
- * and gives the editor the permissions below.
+ * and gives the editor the permissions below. `seed` and `update` also link the test site's pages with forms into
+ * the site's templates (`/qf/form?form=contact&theme=bootstrap`).
  *
  * Usage: php tests/dev-site seed|users|update|remove craft5|craft6
  * The sites are found at ../.. and ../../craft6, or at QF_CRAFT5_ROOT (with its port in QF_DEV_PORT) and
@@ -49,7 +50,24 @@ require __DIR__ . '/bootstrap-craft6.php';
 require __DIR__ . '/Support/users.php';
 Dotenv\Dotenv::createUnsafeImmutable(__DIR__)->safeLoad();
 
+/**
+ * Links the test site's pages with forms (`qf/form?form=…&theme=…`, `qf/entry`) into the site's templates, or
+ * takes the link away.
+ */
+function linkTemplates(string $site, string $version, bool $link): void
+{
+    $target = dirname(__DIR__) . '/tests/_craft/templates/qf';
+    $path = $site . ($version === 'craft5' ? '/templates' : '/resources/views') . '/qf';
+    if (is_link($path) && readlink($path) === $target) {
+        unlink($path);
+    }
+    if ($link && !file_exists($path)) {
+        symlink($target, $path);
+    }
+}
+
 if ($action === 'remove') {
+    linkTemplates($site, $version, false);
     foreach (User::find()->username('qf-*')->status(null)->all() as $user) {
         Craft::$app->getElements()->deleteElement($user, true);
     }
@@ -108,6 +126,7 @@ if ($action === 'update') {
         }
     }
     $transaction->commit();
+    linkTemplates($site, $version, true);
     $editor = User::find()->username('qf-editor')->status(null)->one();
     if ($editor !== null) {
         setPermissions($editor);
@@ -123,6 +142,7 @@ if (!$password) {
 }
 if ($action === 'seed') {
     SeedProject::create($webPath, "http://localhost:$port/", "http://uk.localhost:$port/");
+    linkTemplates($site, $version, true);
 }
 
 foreach (['qf-admin', 'qf-editor'] as $username) {

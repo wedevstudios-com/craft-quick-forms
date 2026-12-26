@@ -1,0 +1,34 @@
+{#-
+  Quick Forms: a form. To change it, copy this file to templates/_quick-forms/form.twig in your project.
+  Everything here is plain values, escaped on output. `formAttributes`, `hiddenInputs` and each field's
+  `attributes` and `wrapperAttributes` are HTML that the plugin built and escaped; the attribute lists start
+  with a space (`<form{{ formAttributes|raw }}>`).
+-#}
+<div id="{{ id }}" class="{{ classes.root }}" data-qf-root>
+  <form{{ formAttributes|raw }}>
+    {{ hiddenInputs|raw }}
+    <div class="{{ classes.summary }}" tabindex="-1" data-qf-summary{% if not summary.visible %} hidden{% endif %}>
+      <h2 class="{{ classes.summaryTitle }}" data-qf-summary-title>{{ summary.title }}</h2>
+      <ul class="{{ classes.summaryList }}" data-qf-summary-list>
+        {%- for error in summary.errors %}
+        <li><a class="{{ classes.summaryLink }}" href="{{ error.href }}">{{ error.message }}</a></li>
+        {%- endfor %}
+      </ul>
+    </div>
+    {% for page in pages %}
+    <div class="{{ classes.page }}">
+      {% for row in page.rows %}
+      <div class="{{ classes.row }}">
+        {% for field in row.fields %}
+        {% include templates.field %}
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+    <div class="{{ classes.visuallyHidden }}" role="status" data-qf-status></div>
+    <div class="{{ classes.actions }}">
+      <button type="submit" class="{{ classes.button }}">{{ submitLabel }}</button>
+    </div>
+  </form>
+</div>

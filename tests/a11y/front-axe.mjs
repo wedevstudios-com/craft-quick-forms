@@ -1,0 +1,109 @@
+/*
+ * Checks the forms the plugin prints on site pages with axe-core (WCAG 2.2 AA), for each theme, at a desktop and a
+ * phone width: the form as it loads, with the errors of an empty post shown by the front-end core, with the
+ * errors of a post without the core (as without JavaScript), and the message after a good post. Works on Craft 5 and Craft 6.
+ *
+ *   node tests/a11y/front-axe.mjs <siteUrl> [formHandle]
+ *
+ * The site needs the test site's form page (`php tests/dev-site update craft5|craft6` links it) and a form like
+ * the contact fixture (tests/fixtures/forms/contact.json, imported as `fixtureContact` by default). The Tailwind
+ * and Bootstrap themes are checked on their markup without the frameworks' stylesheets, so without the rules about
+ * size and colour. Only what the plugin prints (inside `[data-qf-root]`) is checked.
+ * Set CHROME to use another browser than Playwright's own. Exits 1 if anything is serious or critical.
+ */
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const axeSource = readFileSync(path.join(process.env.AXE_CORE || path.dirname(require.resolve('axe-core')), 'axe.min.js'), 'utf8');
+const [base, handle = 'fixtureContact'] = process.argv.slice(2);
+const root = base.replace(/\/$/, '');
+const themes = ['plain', 'tailwind', 'bootstrap'];
+const widths = [1280, 390];
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME });
+let bad = 0;
+let checked = 0;
+
+/**
+ * Rules about how things look. Without the Tailwind or Bootstrap stylesheet nothing has its size or colour, so for
+ * those themes these rules would judge the browser's defaults, not the theme: the class maps give targets their
+ * size (`py-1`) and errors their colour in each framework instead.
+ */
+const lookRules = ['target-size', 'color-contrast'];
+
+async function check(page, name, theme) {
+  const rules = Object.fromEntries((theme === 'plain' ? [] : lookRules).map((id) => [id, { enabled: false }]));
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 4000 });
+    await page.waitForTimeout(150);
+    await page.evaluate(axeSource);
+    const violations = await page.evaluate((rules) => window.axe
+      .run({ include: [['[data-qf-root]']] }, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'], rules })
+      .then((result) => result.violations.map(({ id, impact, nodes }) => ({ id, impact, targets: nodes.slice(0, 5).map((node) => node.target.join(' ')) }))), rules);
+    for (const { id, impact, targets } of violations) {
+      bad += ['serious', 'critical'].includes(impact) ? 1 : 0;
+      console.log(`${name} [${width}] ${impact} ${id}\n    ${targets.join('\n    ')}`);
+    }
+  }
+  checked += 1;
+}
+
+/** Fills the fields of the contact fixture that make a good post. */
+async function fillGood(page) {
+  await page.fill('[name="firstName"]', 'Ada');
+  await page.fill('[name="email"]', 'ada@example.com');
+  await page.fill('[name="message"]', 'Hello');
+  await page.check('[name="privacy"]');
+}
+
+for (const theme of themes) {
+  const url = `${root}/qf/form?form=${encodeURIComponent(handle)}&theme=${theme}`;
+
+  // With the front-end core.
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(url);
+  await check(page, `${theme}: the form`, theme);
+  await page.click('[data-qf] [type="submit"]');
+  await page.waitForSelector('[data-qf-summary]:not([hidden])');
+  await check(page, `${theme}: errors shown by the script`, theme);
+  const focused = await page.evaluate(() => document.activeElement?.hasAttribute('data-qf-summary'));
+  if (!focused) {
+    bad += 1;
+    console.log(`${theme}: the error summary doesn't have the focus after a failed post`);
+  }
+  await fillGood(page);
+  await page.click('[data-qf] [type="submit"]');
+  await page.waitForSelector('[data-qf-success]');
+  await check(page, `${theme}: the message`, theme);
+  await context.close();
+
+  // Without the front-end core: the page as a browser without JavaScript sends it. (Pages with JavaScript off
+  // can't run axe, so the core's file is blocked instead.)
+  const plain = await browser.newContext();
+  await plain.route(/\/quick-forms\.js/, (route) => route.abort());
+  const noScript = await plain.newPage();
+  await noScript.goto(url);
+  // The browser's own check of required fields would stop the empty post: skip it, to see the server's answer.
+  await noScript.evaluate(() => { document.querySelector('[data-qf]').noValidate = true; });
+  await Promise.all([noScript.waitForNavigation(), noScript.click('[data-qf] [type="submit"]')]);
+  if (await noScript.locator('[data-qf-summary]:not([hidden])').count() !== 1) {
+    bad += 1;
+    console.log(`${theme}: a post without JavaScript doesn't show the error summary`);
+  }
+  await check(noScript, `${theme}: errors without JavaScript`, theme);
+  await fillGood(noScript);
+  await Promise.all([noScript.waitForNavigation(), noScript.click('[data-qf] [type="submit"]')]);
+  if (await noScript.locator('[data-qf-success]').count() !== 1) {
+    bad += 1;
+    console.log(`${theme}: a good post without JavaScript doesn't show the message`);
+  }
+  await plain.close();
+}
+
+await browser.close();
+console.log(`${checked} states checked, ${bad} serious or critical.`);
+process.exit(bad > 0 ? 1 : 0);

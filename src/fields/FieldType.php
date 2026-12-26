@@ -5,8 +5,9 @@ namespace wedevstudios\quickforms\fields;
 use Craft;
 
 /**
- * One type of field. Each type says which settings it has, how they're checked, and how its value reads as text.
- * Later phases add its rendering, value checks, condition operators and export format here.
+ * One type of field. Each type says which settings it has and how they're checked, how an answer is cleaned up
+ * and checked, how it's rendered, and how it reads as text. Later phases add condition operators and the export
+ * format here.
  *
  * Settings that every field has (`uid`, `handle`, `label`, `instructions`, `required`, `hideLabel`) are described
  * in {@see self::COMMON}; a type's own are in `settings()`.
@@ -80,6 +81,134 @@ abstract class FieldType
             is_scalar($value) => (string)$value,
             default => '',
         };
+    }
+
+    /**
+     * The template under `_quick-forms/inputs/` that renders the type's input: `text`, `textarea`, `select`,
+     * `choices`, `consent`, `hidden`, `heading` or `paragraph`.
+     */
+    public static function inputTemplate(): string
+    {
+        return 'text';
+    }
+
+    /**
+     * Whether the field is a group of inputs under one name (radios, checkboxes, a consent box), rendered as a
+     * fieldset with a legend instead of a label.
+     */
+    public static function isGroup(): bool
+    {
+        return false;
+    }
+
+    /** The field's label, or its handle when it has none. */
+    public function label(): string
+    {
+        $label = trim((string)($this->field['label'] ?? ''));
+
+        return $label !== '' ? $label : (string)$this->field['handle'];
+    }
+
+    /** The answer a form starts with. */
+    public function defaultValue(): mixed
+    {
+        return null;
+    }
+
+    /**
+     * An answer from a request, cleaned up: a string, a list of strings, a number or a boolean, or null for no
+     * answer. Input of the wrong shape (a list for a text field) counts as no answer; input of the right shape
+     * that isn't valid stays as it was typed, for {@see validateValue()} to report and the form to show again.
+     */
+    public function normalizeValue(mixed $raw): mixed
+    {
+        return null;
+    }
+
+    /** Whether an answer from {@see normalizeValue()} is no answer. */
+    public function isEmpty(mixed $value): bool
+    {
+        return $value === null || $value === '' || $value === [] || $value === false;
+    }
+
+    /**
+     * What's wrong with an answer from {@see normalizeValue()}, as messages for the visitor.
+     *
+     * @return string[]
+     */
+    public function validateValue(mixed $value): array
+    {
+        if (!static::hasValue()) {
+            return [];
+        }
+        if ($this->isEmpty($value)) {
+            return $this->field['required'] ? [$this->requiredMessage()] : [];
+        }
+
+        return $this->checkValue($value);
+    }
+
+    /**
+     * HTML attributes of the type's input, or of each of its inputs, apart from `id`, `name`, `value`, `required`
+     * and the ARIA attributes, which the renderer adds.
+     *
+     * @return array<string, scalar|null>
+     */
+    public function inputAttributes(): array
+    {
+        return [];
+    }
+
+    /**
+     * What's wrong with an answer that isn't empty.
+     *
+     * @return string[]
+     */
+    protected function checkValue(mixed $value): array
+    {
+        return [];
+    }
+
+    protected function requiredMessage(): string
+    {
+        return Craft::t('quick-forms', 'Enter an answer for “{label}”.', ['label' => $this->label()]);
+    }
+
+    /**
+     * Text from a request: a string with invalid UTF-8 replaced, line breaks unified and control characters
+     * removed (all of them, line breaks too, unless `$multiline`), trimmed; null when there's none or it isn't text.
+     */
+    protected static function cleanText(mixed $raw, bool $multiline = false): ?string
+    {
+        if (is_int($raw) || is_float($raw)) {
+            $raw = (string)$raw;
+        }
+        if (!is_string($raw)) {
+            return null;
+        }
+        $text = str_replace(["\r\n", "\r"], "\n", mb_scrub($raw, 'UTF-8'));
+        $text = $multiline
+            ? (string)preg_replace('/[\x00-\x08\x0B-\x1F\x7F]/u', '', $text)
+            : (string)preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $text);
+        $text = trim($text);
+
+        return $text === '' ? null : $text;
+    }
+
+    /**
+     * @return string[]
+     */
+    protected function lengthErrors(string $value, ?int $min, ?int $max): array
+    {
+        $length = mb_strlen($value);
+        if ($max !== null && $length > $max) {
+            return [Craft::t('quick-forms', '“{label}” can be at most {max, number} characters long.', ['label' => $this->label(), 'max' => $max])];
+        }
+        if ($min !== null && $length < $min) {
+            return [Craft::t('quick-forms', '“{label}” must be at least {min, number} characters long.', ['label' => $this->label(), 'min' => $min])];
+        }
+
+        return [];
     }
 
     /** One of the field's own settings, or its default. */

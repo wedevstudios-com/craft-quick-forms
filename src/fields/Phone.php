@@ -41,4 +41,25 @@ class Phone extends TextLike
     {
         return 'tel';
     }
+
+    protected static function inputType(): string
+    {
+        return 'tel';
+    }
+
+    protected static function maxLength(): int
+    {
+        return 40;
+    }
+
+    protected function checkValue(mixed $value): array
+    {
+        $value = (string)$value;
+        $digits = strlen((string)preg_replace('/\D/', '', $value));
+        if (preg_match('/^\+?[0-9 ().\/-]+$/', $value) !== 1 || $digits < 4 || $digits > 20 || mb_strlen($value) > static::maxLength()) {
+            return [Craft::t('quick-forms', 'Enter a phone number for “{label}”, using numbers, spaces and + ( ) - only.', ['label' => $this->label()])];
+        }
+
+        return [];
+    }
 }
