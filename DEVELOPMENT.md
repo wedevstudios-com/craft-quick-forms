@@ -33,6 +33,7 @@ Notes for working on the plugin. Not shipped (see `.gitattributes`).
 | Accessibility of forms on site pages, each theme, with and without the script | `node tests/a11y/front-axe.mjs http://localhost:8080` |
 | Spam checks in a real browser: a person passes, planted bots are caught | `node tests/browser/spam-check.mjs http://localhost:8080` |
 | The captcha module in a browser, with the captchas' scripts faked (no server needed) | `node tests/browser/captcha-check.mjs` |
+| The builder by keyboard alone, drag and drop, the history, limited users, and axe on each of its states | `QF_DEV_PASSWORD=… node tests/browser/builder-check.mjs http://localhost:8080 qf-admin qf-editor [--dark]` |
 
 The form pages of the test site (`tests/_craft/templates/qf`) are linked into both development sites by
 `php tests/dev-site update craft5|craft6`: `/qf/form?form=fixtureContact&theme=bootstrap` shows a form in a theme.
@@ -195,6 +196,37 @@ Tested in `tests/Integration/RateLimitTest.php` on the same six combinations.
   the plugin's settings are Craft's own `plugins.quick-forms.settings`. A rebuild keeps `quickForms` as it is.
 - `tests/Integration/InertTest.php` puts Twig, HTML and script into every text property and checks each channel
   that stores, sends or shows it. Every new channel (front end, emails, GraphQL, MCP, exports) adds a case there.
+
+## The builder (phase 4)
+
+- The builder is a Preact app in `builder/src`, built by Vite (`npm run build`) into
+  `src/web/assets/builder/dist`, which is committed; `tests/js/build.test.mjs` fails when the committed files are
+  older than their source. `BuilderAsset` loads it on the builder screen only.
+- It holds nothing of its own on the server. The screen gives it the form, the field types and their settings with
+  labels, the limits and every text it shows, translated (`services\Builder::config()`), in `data-builder`. It edits
+  the document and posts it back to `quick-forms/builder/save`, which checks and saves it like any other: errors come
+  back by path and are shown on their fields; a save over a newer version is refused (409) unless the person chooses
+  to overwrite it.
+- **Texts:** the builder translates with `t('…')`, and only plain strings, so they can be found. Every one must be in
+  `Builder::messages()` as a `$t('…')` line, which the translation check reads; `tests/js/builder.test.mjs` fails
+  when one is missing.
+- **Limited users:** people without "change advanced form settings" don't see hidden fields, the advanced settings
+  sections or the handles of saved fields, and the server refuses those changes whatever is posted
+  (`Documents::advancedChanges()`, used by the builder's save, the settings screens and restoring a version).
+- **Keyboard:** every action has a key or a menu item. A field's card: Enter opens its settings, M starts a move (the
+  arrow keys and Page Up and Page Down move it, Enter puts it down, Escape puts it back), Alt and an arrow key moves
+  it one step, Delete deletes it, Ctrl or Cmd+D copies it; its menu has the same actions and moves to other pages.
+  Ctrl or Cmd+Z and Shift+Z undo and redo outside text boxes; Ctrl or Cmd+S saves. Focus moves in a layout effect,
+  before the next key press, because a card moved to another row is drawn again.
+- **Size budget:** `builder.js` at most 80 KB (25 KB gzipped), `builder.css` at most 20 KB, checked by
+  `tests/js/builder.test.mjs`. At phase 4 they're about 55 KB (19 KB gzipped) and 10 KB.
+- **Preview:** the server renders the unsaved document in the plain theme as a whole page, shown in a frame with
+  `sandbox=""` (no scripts, no posts) at three widths. Testing conditions in the preview comes with conditions, in
+  phase 5.
+- **Colours:** Craft 6's control panel variables (`--c-text-default`, `--c-surface-raised`, …) first, then Craft 5's,
+  then fixed values, so the builder follows Craft 6's dark theme.
+- Decided with the mockups: field settings in a panel on the right; a submission opens both in a slide-out and on its
+  own page (phase 8); the only dashboard widget is a small "Needs attention" one (phase 13).
 
 ## Repository
 

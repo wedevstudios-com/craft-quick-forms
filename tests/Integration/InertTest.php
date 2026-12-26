@@ -86,6 +86,9 @@ it('shows the payload as text in the control panel', function(string $screen) {
     'forms' => 'quick-forms/forms',
     'trash' => 'quick-forms/forms/trash',
     'versions' => 'quick-forms/forms/{id}/versions',
+    'builder' => 'quick-forms/forms/{id}',
+    'settings' => 'quick-forms/forms/{id}/settings',
+    'settings after sending' => 'quick-forms/forms/{id}/settings/after',
 ]);
 
 it('downloads the export as a file, not a page', function() {

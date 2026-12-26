@@ -42,6 +42,12 @@ class Documents extends Component
         'captcha', 'spamService',
     ];
 
+    /**
+     * Field types that only people with "Change advanced form settings" may add, change or remove: a hidden field
+     * carries a value nobody sees, which notifications and integrations may send on.
+     */
+    public const ADVANCED_TYPES = ['hidden'];
+
     public const HANDLE_PATTERN = '/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/';
 
     /**
@@ -209,6 +215,41 @@ class Documents extends Component
         }
 
         return $errors;
+    }
+
+    /**
+     * What a change from one document to another does that needs "Change advanced form settings": advanced
+     * settings, hidden fields, and the handles of the form and of fields it had before, which templates,
+     * placeholders and integrations use. Both documents must have passed {@see self::check()}.
+     *
+     * @param array<string, mixed> $old
+     * @param array<string, mixed> $new
+     * @return string[] What changed: `handle`, `settings.<name>`, `fields.<uid>` or `fields.<uid>.handle`
+     */
+    public function advancedChanges(array $old, array $new): array
+    {
+        $old = $this->normalize($old);
+        $new = $this->normalize($new);
+        $changes = $old['handle'] !== $new['handle'] ? ['handle'] : [];
+        foreach (self::ADVANCED_SETTINGS as $name) {
+            if ($old['settings'][$name] !== $new['settings'][$name]) {
+                $changes[] = "settings.$name";
+            }
+        }
+        $before = $this->fieldsOf($old);
+        $after = $this->fieldsOf($new);
+        foreach ($before + $after as $uid => $field) {
+            $was = $before[$uid] ?? null;
+            $is = $after[$uid] ?? null;
+            $advanced = in_array($was['type'] ?? null, self::ADVANCED_TYPES, true) || in_array($is['type'] ?? null, self::ADVANCED_TYPES, true);
+            if ($advanced && ($was === null || $is === null || $this->encode($was) !== $this->encode($is))) {
+                $changes[] = "fields.$uid";
+            } elseif ($was !== null && $is !== null && $was['handle'] !== $is['handle']) {
+                $changes[] = "fields.$uid.handle";
+            }
+        }
+
+        return $changes;
     }
 
     /**

@@ -31,3 +31,95 @@
   font-size: 1.1em;
   font-weight: 600;
 }
+
+/* The parts of one form (Fields, Settings), as tabs above its screens. */
+.qf-formnav {
+  margin: 0 0 20px;
+  border-bottom: 1px solid var(--hairline-color, rgb(51 64 77 / 0.15));
+}
+.qf-formnav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.qf-formnav a {
+  display: block;
+  margin-bottom: -1px;
+  padding: 8px 14px;
+  border-bottom: 3px solid transparent;
+  color: var(--c-text-quiet, var(--light-text-color, #596673));
+  font-weight: 600;
+  text-decoration: none;
+}
+.qf-formnav a:hover {
+  color: var(--c-text-default, var(--text-color, #3f4d5a));
+}
+.qf-formnav a[aria-current="page"] {
+  border-bottom-color: currentColor;
+  color: var(--c-text-default, var(--text-color, #3f4d5a));
+}
+
+/* A form's settings: the list of sections beside the one that's open. */
+.qf-sectioned {
+  display: grid;
+  grid-template-columns: minmax(150px, 210px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.qf-sections ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.qf-sections a {
+  display: block;
+  padding: 7px 12px;
+  border-radius: 5px;
+  color: var(--c-text-default, var(--text-color, #3f4d5a));
+  text-decoration: none;
+}
+.qf-sections a:hover {
+  background: rgb(127 127 127 / 0.1);
+}
+.qf-sections a[aria-current="page"] {
+  background: rgb(127 127 127 / 0.16);
+  box-shadow: inset 3px 0 0 currentColor;
+  font-weight: 600;
+}
+.qf-section > h2 {
+  margin-top: 0;
+}
+.qf-intro {
+  margin-bottom: 20px;
+}
+@media (max-width: 700px) {
+  .qf-sectioned {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A new form's starters. */
+.qf-starters {
+  margin: 24px 0 0;
+  padding: 0;
+  border: 0;
+}
+.qf-starters > legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 600;
+}
+.qf-starter {
+  margin-bottom: 10px;
+}
+.qf-starter p {
+  margin: 2px 0 0 26px;
+}
+
+/* Craft 6 stacks radio buttons 23px apart; a little more keeps each one a 24px target. */
+.qf craft-radio-group > div + div {
+  margin-top: 4px;
+}

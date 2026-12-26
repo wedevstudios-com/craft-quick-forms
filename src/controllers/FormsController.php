@@ -3,6 +3,7 @@
 namespace wedevstudios\quickforms\controllers;
 
 use Craft;
+use craft\elements\Entry;
 use craft\web\Response;
 use craft\web\UploadedFile;
 use wedevstudios\quickforms\errors\InvalidFormException;
@@ -12,7 +13,9 @@ use wedevstudios\quickforms\Plugin;
 use wedevstudios\quickforms\services\Documents;
 use wedevstudios\quickforms\services\FormFiles;
 use wedevstudios\quickforms\services\Forms;
+use wedevstudios\quickforms\services\Starters;
 use wedevstudios\quickforms\web\Access;
+use yii\web\BadRequestHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response as YiiResponse;
 
@@ -28,6 +31,8 @@ final class FormsController extends BaseController
             'index' => Access::view(Permissions::VIEW_FORMS),
             'trash' => Access::view(Permissions::DELETE_FORMS),
             'new' => Access::view(Permissions::CREATE_FORMS),
+            'settings' => Access::view(Permissions::EDIT_FORMS),
+            'save-settings' => Access::change(Permissions::EDIT_FORMS),
             'create' => Access::change(Permissions::CREATE_FORMS),
             'duplicate' => Access::change(Permissions::CREATE_FORMS),
             'set-status' => Access::change(Permissions::EDIT_FORMS),
@@ -74,6 +79,7 @@ final class FormsController extends BaseController
             ->submitButtonLabel(Craft::t('quick-forms', 'Create'))
             ->contentTemplate('quick-forms/_forms/new', [
                 'groups' => Plugin::getInstance()->getForms()->groups(),
+                'starters' => Plugin::getInstance()->getStarters()->all(),
             ]);
     }
 
@@ -83,9 +89,10 @@ final class FormsController extends BaseController
         $name = trim((string)$request->getBodyParam('name'));
         $handle = trim((string)$request->getBodyParam('handle'));
         $plugin = Plugin::getInstance();
+        $starter = (string)($request->getBodyParam('starter') ?: Starters::BLANK);
         try {
             $form = $plugin->getForms()->save(
-                $plugin->getDocuments()->blank($name, $handle),
+                $plugin->getStarters()->document($starter, $name, $handle) ?? throw new BadRequestHttpException(),
                 Forms::SOURCE_CP,
                 Craft::t('quick-forms', 'Created'),
                 $this->user()->id,
@@ -95,7 +102,104 @@ final class FormsController extends BaseController
             return $this->asFailure(implode(' ', $e->errors), routeParams: ['errors' => $e->errors]);
         }
 
-        return $this->asSuccess(Craft::t('quick-forms', 'Form created.'), ['id' => $form->id], 'quick-forms/forms');
+        return $this->asSuccess(Craft::t('quick-forms', 'Form created.'), ['id' => $form->id], "quick-forms/forms/$form->id");
+    }
+
+    /**
+     * One section of a form's settings. Sections of advanced settings need "Change advanced form settings".
+     *
+     * @param array<string, string> $errors By path in the document, after a save that failed
+     * @param array<string, mixed>|null $document What was posted, after a save that failed
+     */
+    public function actionSettings(int $formId, string $section = 'general', array $errors = [], ?array $document = null): Response
+    {
+        $form = $this->form(false, $formId);
+        $advanced = Permissions::can(Permissions::EDIT_ADVANCED);
+        $sections = self::sections();
+        if (!isset($sections[$section])) {
+            throw new NotFoundHttpException();
+        }
+        if ($sections[$section]['advanced']) {
+            $this->requirePermission(Permissions::EDIT_ADVANCED);
+        }
+        $entryId = null;
+        $entryUid = ($document ?? $form->document)['settings']['redirectEntry'] ?? null;
+        if (is_string($entryUid)) {
+            $entryId = Craft::$app->getElements()->getElementByUid($entryUid, Entry::class, null, ['status' => null])?->id;
+        }
+
+        return $this->asCpScreen()
+            ->title($form->name)
+            ->selectedSubnavItem('forms')
+            ->addCrumb(Craft::t('quick-forms', 'Forms'), 'quick-forms/forms')
+            ->addCrumb($form->name, "quick-forms/forms/$form->id")
+            ->action('quick-forms/forms/save-settings')
+            ->redirectUrl("quick-forms/forms/$form->id/settings/$section")
+            ->contentTemplate('quick-forms/_forms/settings', [
+                'form' => $form,
+                'document' => $document ?? $form->document,
+                'status' => $document['status'] ?? $form->status,
+                'groupName' => $document['groupName'] ?? $form->groupName,
+                'section' => $section,
+                'sections' => array_filter($sections, static fn(array $item): bool => $advanced || !$item['advanced']),
+                'advanced' => $advanced,
+                // As lists, the way Craft's form macros take them.
+                'errors' => array_map(static fn(string $message): array => [$message], $errors),
+                'entry' => $entryId !== null ? Craft::$app->getElements()->getElementById($entryId, Entry::class, null, ['status' => null]) : null,
+                'groups' => Plugin::getInstance()->getForms()->groups(),
+                'providers' => Plugin::getInstance()->getSpam()->providers(),
+            ]);
+    }
+
+    /**
+     * Saves one section of a form's settings: only the settings of that section are read from the request, so the
+     * others keep their values. Changing an advanced setting needs "Change advanced form settings".
+     */
+    public function actionSaveSettings(): ?YiiResponse
+    {
+        $form = $this->form();
+        $section = (string)$this->request->getRequiredBodyParam('section');
+        $sections = self::sections();
+        if (!isset($sections[$section])) {
+            throw new BadRequestHttpException();
+        }
+        $plugin = Plugin::getInstance();
+        $document = $form->document;
+        $schema = Documents::settingsSchema();
+        $posted = (array)$this->request->getBodyParam('settings', []);
+        foreach ($sections[$section]['settings'] as $name) {
+            if (array_key_exists($name, $posted)) {
+                $document['settings'][$name] = self::cast($schema[$name], $posted[$name], $document['settings'][$name]);
+            }
+        }
+        if ($section === 'general') {
+            $document['name'] = trim((string)$this->request->getBodyParam('name', $document['name']));
+            $document['handle'] = trim((string)$this->request->getBodyParam('handle', $document['handle']));
+        }
+        $attributes = $section === 'general' ? [
+            'groupName' => (string)$this->request->getBodyParam('groupName'),
+            'status' => $this->request->getBodyParam('enabled') ? 'enabled' : 'disabled',
+        ] : [];
+
+        $errors = $plugin->getDocuments()->check($document);
+        if ($errors === [] && $plugin->getDocuments()->advancedChanges($form->document, $document) !== []) {
+            $this->requirePermission(Permissions::EDIT_ADVANCED);
+        }
+        if ($errors === []) {
+            try {
+                $plugin->getForms()->save($document, Forms::SOURCE_CP, null, $this->user()->id, $attributes);
+            } catch (InvalidFormException $e) {
+                $errors = $e->errors;
+            }
+        }
+        if ($errors !== []) {
+            return $this->asFailure(Craft::t('quick-forms', 'The settings weren’t saved.'), ['errors' => $errors], [
+                'errors' => $errors,
+                'document' => $document + ['groupName' => $attributes['groupName'] ?? $form->groupName, 'status' => $attributes['status'] ?? $form->status],
+            ]);
+        }
+
+        return $this->asSuccess(Craft::t('quick-forms', 'Settings saved.'));
     }
 
     public function actionDuplicate(): ?YiiResponse
@@ -157,12 +261,9 @@ final class FormsController extends BaseController
         if ($document === null) {
             throw new NotFoundHttpException();
         }
-        // Bringing back other redirects, retention or privacy settings is an advanced change.
-        foreach (Documents::ADVANCED_SETTINGS as $name) {
-            if (($document['settings'][$name] ?? null) !== ($form->document['settings'][$name] ?? null)) {
-                $this->requirePermission(Permissions::EDIT_ADVANCED);
-                break;
-            }
+        // Bringing back other redirects, privacy settings, hidden fields or handles is an advanced change.
+        if (Plugin::getInstance()->getDocuments()->advancedChanges($form->document, $document) !== []) {
+            $this->requirePermission(Permissions::EDIT_ADVANCED);
         }
         try {
             Plugin::getInstance()->getForms()->restoreVersion($form, $num, $this->user()->id);
@@ -202,6 +303,46 @@ final class FormsController extends BaseController
             FormFiles::UPDATED => Craft::t('quick-forms', 'Form updated from the file.'),
             default => Craft::t('quick-forms', 'The form was already the same as the file.'),
         });
+    }
+
+    /**
+     * The sections of a form's settings, with the settings each one saves.
+     *
+     * @return array<string, array{label: string, advanced: bool, settings: string[]}>
+     */
+    private static function sections(): array
+    {
+        $t = static fn(string $message): string => Craft::t('quick-forms', $message);
+
+        return [
+            'general' => ['label' => $t('General'), 'advanced' => false, 'settings' => ['description']],
+            'after' => ['label' => $t('After sending'), 'advanced' => false, 'settings' => ['submitLabel', 'successMessage', 'errorMessage', 'afterSubmit', 'redirectEntry', 'redirectUrl']],
+            'spam' => ['label' => $t('Spam protection'), 'advanced' => true, 'settings' => ['honeypot', 'minSeconds', 'proofOfWork', 'rateLimit', 'contentRules', 'acceptWithoutScript', 'spamResponse', 'spamMessage', 'captcha', 'spamService']],
+            'privacy' => ['label' => $t('Data and privacy'), 'advanced' => true, 'settings' => ['retentionDays', 'storeData', 'storeIp']],
+        ];
+    }
+
+    /**
+     * A posted setting as the type its schema asks for. What can't be read as that type is kept as it was posted,
+     * so the check says what's wrong with it.
+     *
+     * @param array<string, mixed> $rules
+     */
+    private static function cast(array $rules, mixed $posted, mixed $current): mixed
+    {
+        return match ($rules['type']) {
+            'bool' => (bool)$posted,
+            'int' => match (true) {
+                is_string($posted) && trim($posted) === '' && ($rules['nullable'] ?? false) => null,
+                is_string($posted) && preg_match('/^-?\d+$/', trim($posted)) === 1 => (int)trim($posted),
+                default => is_scalar($posted) ? (string)$posted : $current,
+            },
+            // An element select posts a list of IDs.
+            'uid' => is_array($posted) && ($id = (int)reset($posted)) > 0
+                ? Craft::$app->getElements()->getElementById($id, Entry::class, null, ['status' => null])?->uid
+                : null,
+            default => is_scalar($posted) ? trim((string)$posted) : $current,
+        };
     }
 
     /**

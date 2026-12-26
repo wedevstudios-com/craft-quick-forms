@@ -24,6 +24,7 @@ use wedevstudios\quickforms\helpers\ClassEvents;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\helpers\Permissions;
 use wedevstudios\quickforms\models\Settings;
+use wedevstudios\quickforms\services\Builder;
 use wedevstudios\quickforms\services\Documents;
 use wedevstudios\quickforms\services\EmailLayouts;
 use wedevstudios\quickforms\services\FieldTypes;
@@ -32,6 +33,7 @@ use wedevstudios\quickforms\services\Forms;
 use wedevstudios\quickforms\services\Placeholders;
 use wedevstudios\quickforms\services\Renderer;
 use wedevstudios\quickforms\services\Spam;
+use wedevstudios\quickforms\services\Starters;
 use wedevstudios\quickforms\services\Statuses;
 use wedevstudios\quickforms\services\Submit;
 use wedevstudios\quickforms\services\Themes;
@@ -67,6 +69,7 @@ class Plugin extends BasePlugin
     {
         return [
             'components' => [
+                'builder' => Builder::class,
                 'documents' => Documents::class,
                 'emailLayouts' => EmailLayouts::class,
                 'fieldTypes' => FieldTypes::class,
@@ -75,6 +78,7 @@ class Plugin extends BasePlugin
                 'placeholders' => Placeholders::class,
                 'renderer' => Renderer::class,
                 'spam' => Spam::class,
+                'starters' => Starters::class,
                 'statuses' => Statuses::class,
                 'submit' => Submit::class,
                 'themes' => Themes::class,
@@ -101,6 +105,11 @@ class Plugin extends BasePlugin
         $this->registerTemplates();
         $this->registerProjectConfigHandlers();
         $this->registerGarbageCollection();
+    }
+
+    public function getBuilder(): Builder
+    {
+        return $this->get('builder');
     }
 
     public function getDocuments(): Documents
@@ -136,6 +145,11 @@ class Plugin extends BasePlugin
     public function getRenderer(): Renderer
     {
         return $this->get('renderer');
+    }
+
+    public function getStarters(): Starters
+    {
+        return $this->get('starters');
     }
 
     public function getStatuses(): Statuses
@@ -240,6 +254,9 @@ class Plugin extends BasePlugin
                 $event->rules['quick-forms/forms'] = 'quick-forms/forms/index';
                 $event->rules['quick-forms/forms/trash'] = 'quick-forms/forms/trash';
                 $event->rules['quick-forms/forms/new'] = 'quick-forms/forms/new';
+                $event->rules['quick-forms/forms/<formId:\\d+>'] = 'quick-forms/builder/edit';
+                $event->rules['quick-forms/forms/<formId:\\d+>/settings'] = 'quick-forms/forms/settings';
+                $event->rules['quick-forms/forms/<formId:\\d+>/settings/<section:[a-z]+>'] = 'quick-forms/forms/settings';
                 $event->rules['quick-forms/forms/<formId:\\d+>/versions'] = 'quick-forms/forms/versions';
                 $event->rules['quick-forms/submissions'] = 'quick-forms/submissions/index';
                 $event->rules['quick-forms/settings'] = 'quick-forms/settings/index';

@@ -1,4 +1,4 @@
-{# A new, empty form. The builder adds its fields. #}
+{# A new form, empty or from a starter. The builder opens on it once it's created. #}
 {% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
 {% import '_includes/forms.twig' as forms %}
 <div class="qf qf-screen">
@@ -34,4 +34,15 @@
   <datalist id="qf-groups">
     {% for group in groups %}<option value="{{ group }}">{% endfor %}
   </datalist>
+  {% set chosen = craft.app.request.getBodyParam('starter') ?: 'blank' %}
+  <fieldset class="qf-starters">
+    <legend>{{ 'Start from'|t('quick-forms') }}</legend>
+    {% for key, starter in starters %}
+      <div class="qf-starter">
+        <input type="radio" class="radio" id="starter-{{ key }}" name="starter" value="{{ key }}" aria-describedby="starter-{{ key }}-text"{% if key == chosen %} checked{% endif %}>
+        <label for="starter-{{ key }}">{{ starter.name }}</label>
+        <p id="starter-{{ key }}-text" class="light">{{ starter.description }}</p>
+      </div>
+    {% endfor %}
+  </fieldset>
 </div>

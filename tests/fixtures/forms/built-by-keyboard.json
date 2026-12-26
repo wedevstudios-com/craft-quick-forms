@@ -1,0 +1,158 @@
+{
+    "quickForms": 1,
+    "status": "enabled",
+    "group": null,
+    "form": {
+        "schema": 1,
+        "uid": "6f0d2c1e-5b7a-4c8e-9a3d-2e1f4b6c8d90",
+        "handle": "builtByKeyboard",
+        "name": "Built by keyboard",
+        "settings": {
+            "retentionDays": 365
+        },
+        "pages": [
+            {
+                "uid": "2fea70dd-41e6-444e-a94d-66410a226bfe",
+                "label": "About you",
+                "rows": [
+                    {
+                        "uid": "e1970063-4ebf-43f8-8ffb-38e0487c88fd",
+                        "fields": [
+                            {
+                                "uid": "9f9dd7c7-d45a-4c06-a005-68742f9510e4",
+                                "type": "text",
+                                "handle": "firstName",
+                                "label": "First name",
+                                "instructions": "",
+                                "required": true,
+                                "hideLabel": false,
+                                "settings": {
+                                    "autocomplete": "given-name"
+                                }
+                            },
+                            {
+                                "uid": "60111902-acb9-47a6-b8af-1df0c6cdf6f6",
+                                "type": "text",
+                                "handle": "lastName",
+                                "label": "Last name",
+                                "instructions": "",
+                                "required": false,
+                                "hideLabel": false,
+                                "settings": {
+                                    "autocomplete": "family-name"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "uid": "945492aa-3c55-46c5-8674-db7b05502841",
+                        "fields": [
+                            {
+                                "uid": "3a2084fd-b9d5-48d1-b6fc-bf3384918a82",
+                                "type": "email",
+                                "handle": "email",
+                                "label": "Email",
+                                "instructions": "",
+                                "required": true,
+                                "hideLabel": false,
+                                "settings": {}
+                            }
+                        ]
+                    },
+                    {
+                        "uid": "11c16a44-437f-4dbf-8a21-c1e99e655f82",
+                        "fields": [
+                            {
+                                "uid": "e9ea72fd-8227-42ce-9d07-e8aa658062eb",
+                                "type": "dropdown",
+                                "handle": "ticket",
+                                "label": "Ticket",
+                                "instructions": "",
+                                "required": false,
+                                "hideLabel": false,
+                                "settings": {
+                                    "options": [
+                                        {
+                                            "label": "Standard",
+                                            "value": "standard",
+                                            "selected": false
+                                        },
+                                        {
+                                            "label": "Student",
+                                            "value": "student",
+                                            "selected": false
+                                        }
+                                    ]
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "uid": "a09149f9-417d-4bc5-a6b2-c9f93c84e0c4",
+                "label": "Your visit",
+                "rows": [
+                    {
+                        "uid": "35b3cdb8-8ad8-4ead-a895-7dc3a1b3883d",
+                        "fields": [
+                            {
+                                "uid": "2d1e7809-6cb0-40ab-a697-da83422be714",
+                                "type": "heading",
+                                "handle": "dietaryNeeds",
+                                "label": "Dietary needs",
+                                "instructions": "",
+                                "required": false,
+                                "hideLabel": false,
+                                "settings": {}
+                            }
+                        ]
+                    },
+                    {
+                        "uid": "e7084194-21cb-4883-b909-c46fc0b52eae",
+                        "fields": [
+                            {
+                                "uid": "bf241a5f-c21f-435a-ba6b-d302140da56b",
+                                "type": "checkboxes",
+                                "handle": "diet",
+                                "label": "Diet",
+                                "instructions": "",
+                                "required": false,
+                                "hideLabel": false,
+                                "settings": {
+                                    "options": [
+                                        {
+                                            "label": "Vegetarian",
+                                            "value": "vegetarian",
+                                            "selected": false
+                                        },
+                                        {
+                                            "label": "Vegan",
+                                            "value": "vegan",
+                                            "selected": false
+                                        }
+                                    ]
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "uid": "2b39af8c-8077-4ace-b8a6-a612aa59afbd",
+                        "fields": [
+                            {
+                                "uid": "c4f9ef5c-9394-47f8-b75e-795a46cf0d35",
+                                "type": "consent",
+                                "handle": "privacy",
+                                "label": "Privacy",
+                                "instructions": "",
+                                "required": true,
+                                "hideLabel": false,
+                                "settings": {}
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+}

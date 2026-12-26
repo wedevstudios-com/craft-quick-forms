@@ -30,3 +30,11 @@
 - Optional captchas (Cloudflare Turnstile, reCAPTCHA v3, hCaptcha, Friendly Captcha) and content services (Akismet,
   CleanTalk, OOPSpam), with secret keys in environment variables. Captchas load only when a visitor starts the form,
   or after consent.
+- The form builder: pages, rows of up to four fields, drag and drop with a full keyboard alternative, field settings
+  in a panel, undo and redo, a preview at three widths, version history with restore, and an accessibility check
+  (missing labels, placeholders used as labels, missing `autocomplete`, colour used alone, skipped heading levels,
+  puzzle captchas) with fixes in one click.
+- Starters for new forms: blank, contact, feedback, event sign-up and newsletter sign-up.
+- Form settings screens in sections (general, after sending, spam protection, data and privacy).
+- Limited users: without the "change advanced form settings" permission, people don't see hidden fields, spam,
+  privacy and redirect settings or the handles of saved fields, and the server refuses those changes.

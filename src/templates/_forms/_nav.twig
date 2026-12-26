@@ -1,0 +1,7 @@
+{# The parts of one form: its fields in the builder, and its settings. Later phases add notifications and integrations. #}
+<nav class="qf-formnav" aria-label="{{ 'Parts of this form'|t('quick-forms') }}">
+  <ul>
+    <li><a href="{{ cpUrl('quick-forms/forms/' ~ form.id) }}"{% if current == 'fields' %} aria-current="page"{% endif %}>{{ 'Fields'|t('quick-forms') }}</a></li>
+    <li><a href="{{ cpUrl('quick-forms/forms/' ~ form.id ~ '/settings') }}"{% if current == 'settings' %} aria-current="page"{% endif %}>{{ 'Settings'|t('quick-forms') }}</a></li>
+  </ul>
+</nav>

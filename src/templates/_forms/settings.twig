@@ -1,0 +1,280 @@
+{# One section of a form's settings. Advanced settings are left out for people who may not change them: the server refuses them too. #}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% import '_includes/forms.twig' as forms %}
+{% set settings = document.settings %}
+<div class="qf qf-screen">
+  {% include 'quick-forms/_forms/_nav' with {form: form, current: 'settings'} only %}
+  <div class="qf-sectioned">
+    <nav class="qf-sections" aria-label="{{ 'Sections'|t('quick-forms') }}">
+      <ul>
+        {% for key, item in sections %}
+          <li><a href="{{ cpUrl('quick-forms/forms/' ~ form.id ~ '/settings/' ~ key) }}"{% if key == section %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
+        {% endfor %}
+      </ul>
+    </nav>
+    <div class="qf-section">
+      <h2>{{ sections[section].label }}</h2>
+      {{ hiddenInput('formId', form.id) }}
+      {{ hiddenInput('section', section) }}
+      {% for message in errors[''] ?? [] %}
+        <p class="error">{{ message }}</p>
+      {% endfor %}
+
+      {% if section == 'general' %}
+        {{ forms.textField({
+          label: 'Name'|t('quick-forms'),
+          id: 'name',
+          name: 'name',
+          value: document.name,
+          required: true,
+          maxlength: 255,
+          errors: errors['name'] ?? null,
+        }) }}
+        {{ forms.textField({
+          label: 'Handle'|t('quick-forms'),
+          instructions: advanced
+            ? 'How templates and the API name the form. Letters, digits and underscores, starting with a letter.'|t('quick-forms')
+            : 'Templates use it, so only people who may change advanced form settings can change it.'|t('quick-forms'),
+          id: 'handle',
+          name: advanced ? 'handle' : null,
+          class: 'code',
+          value: document.handle,
+          required: true,
+          maxlength: 64,
+          disabled: not advanced,
+          errors: errors['handle'] ?? null,
+        }) }}
+        {{ forms.textField({
+          label: 'Group'|t('quick-forms'),
+          instructions: 'Optional. Forms in the same group are listed together.'|t('quick-forms'),
+          id: 'groupName',
+          name: 'groupName',
+          value: groupName,
+          maxlength: 255,
+          list: 'qf-groups',
+          errors: errors['group'] ?? null,
+        }) }}
+        <datalist id="qf-groups">
+          {% for group in groups %}<option value="{{ group }}">{% endfor %}
+        </datalist>
+        {{ forms.lightswitchField({
+          label: 'On'|t('quick-forms'),
+          instructions: 'Visitors can see and send the form.'|t('quick-forms'),
+          id: 'enabled',
+          name: 'enabled',
+          on: status == 'enabled',
+        }) }}
+        {{ forms.textareaField({
+          label: 'Description'|t('quick-forms'),
+          instructions: 'For your team. Visitors don’t see it.'|t('quick-forms'),
+          id: 'description',
+          name: 'settings[description]',
+          value: settings.description,
+          maxlength: 1000,
+          rows: 3,
+          errors: errors['settings.description'] ?? null,
+        }) }}
+
+      {% elseif section == 'after' %}
+        {{ forms.textField({
+          label: 'Send button'|t('quick-forms'),
+          id: 'submitLabel',
+          name: 'settings[submitLabel]',
+          value: settings.submitLabel,
+          maxlength: 100,
+          required: true,
+          errors: errors['settings.submitLabel'] ?? null,
+        }) }}
+        {% if advanced %}
+          {{ forms.radioGroupField({
+            label: 'What happens next'|t('quick-forms'),
+            id: 'afterSubmit',
+            name: 'settings[afterSubmit]',
+            options: [
+              {label: 'Show a message'|t('quick-forms'), value: 'message'},
+              {label: 'Go to an entry'|t('quick-forms'), value: 'entry'},
+              {label: 'Go to an address'|t('quick-forms'), value: 'url'},
+            ],
+            value: settings.afterSubmit,
+            errors: errors['settings.afterSubmit'] ?? null,
+          }) }}
+        {% endif %}
+        {{ forms.textareaField({
+          label: 'Success message'|t('quick-forms'),
+          instructions: 'Shown after the form is sent, unless it goes to an entry or address. Answers can go in as placeholders, such as {example}.'|t('quick-forms', {example: '{field:firstName}'}),
+          id: 'successMessage',
+          name: 'settings[successMessage]',
+          value: settings.successMessage,
+          maxlength: 2000,
+          rows: 3,
+          errors: errors['settings.successMessage'] ?? null,
+        }) }}
+        {% if advanced %}
+          {{ forms.elementSelectField({
+            label: 'Entry'|t('quick-forms'),
+            instructions: 'Where people go after sending, when the form goes to an entry.'|t('quick-forms'),
+            id: 'redirectEntry',
+            name: 'settings[redirectEntry]',
+            elementType: 'craft\\elements\\Entry',
+            elements: entry ? [entry] : [],
+            limit: 1,
+            errors: errors['settings.redirectEntry'] ?? null,
+          }) }}
+          {{ forms.textField({
+            label: 'Address'|t('quick-forms'),
+            instructions: 'Where people go after sending, when the form goes to an address: a path on your site, such as /thanks, or a full address.'|t('quick-forms'),
+            id: 'redirectUrl',
+            name: 'settings[redirectUrl]',
+            value: settings.redirectUrl,
+            maxlength: 2000,
+            class: 'code',
+            errors: errors['settings.redirectUrl'] ?? null,
+          }) }}
+        {% endif %}
+        {{ forms.textareaField({
+          label: 'Error message'|t('quick-forms'),
+          instructions: 'Shown above the list of problems when answers need fixing.'|t('quick-forms'),
+          id: 'errorMessage',
+          name: 'settings[errorMessage]',
+          value: settings.errorMessage,
+          maxlength: 500,
+          rows: 2,
+          errors: errors['settings.errorMessage'] ?? null,
+        }) }}
+
+      {% elseif section == 'spam' %}
+        <p class="qf-intro">{{ 'The built-in checks need no keys and nothing leaves your site. They’re on for new forms.'|t('quick-forms') }}</p>
+        {{ forms.lightswitchField({
+          label: 'Honeypot'|t('quick-forms'),
+          instructions: 'A hidden field that only bots fill in.'|t('quick-forms'),
+          id: 'honeypot',
+          name: 'settings[honeypot]',
+          on: settings.honeypot,
+        }) }}
+        {{ forms.lightswitchField({
+          label: 'Proof of work'|t('quick-forms'),
+          instructions: 'The visitor’s browser solves a small puzzle while they fill in the form. They don’t see it.'|t('quick-forms'),
+          id: 'proofOfWork',
+          name: 'settings[proofOfWork]',
+          on: settings.proofOfWork,
+        }) }}
+        {{ forms.textField({
+          label: 'Time trap'|t('quick-forms'),
+          instructions: 'Seconds. Posts sent sooner than this after the form loads are spam; people who are quicker wait a moment. 0 turns it off.'|t('quick-forms'),
+          id: 'minSeconds',
+          name: 'settings[minSeconds]',
+          type: 'number',
+          min: 0,
+          max: 3600,
+          size: 6,
+          value: settings.minSeconds,
+          errors: errors['settings.minSeconds'] ?? null,
+        }) }}
+        {{ forms.textField({
+          label: 'Rate limit'|t('quick-forms'),
+          instructions: 'Posts an hour from one connection. 0 turns it off.'|t('quick-forms'),
+          id: 'rateLimit',
+          name: 'settings[rateLimit]',
+          type: 'number',
+          min: 0,
+          max: 10000,
+          size: 6,
+          value: settings.rateLimit,
+          errors: errors['settings.rateLimit'] ?? null,
+        }) }}
+        {{ forms.lightswitchField({
+          label: 'Content rules'|t('quick-forms'),
+          instructions: 'Blocked words, email addresses, domains and IP addresses, links and random letters, as the plugin settings set them.'|t('quick-forms'),
+          id: 'contentRules',
+          name: 'settings[contentRules]',
+          on: settings.contentRules,
+        }) }}
+        {{ forms.lightswitchField({
+          label: 'Accept posts from browsers without JavaScript'|t('quick-forms'),
+          instructions: 'Off: they go to the spam folder, where you can let them through. On: they skip the time trap and the proof of work.'|t('quick-forms'),
+          id: 'acceptWithoutScript',
+          name: 'settings[acceptWithoutScript]',
+          on: settings.acceptWithoutScript,
+        }) }}
+        {{ forms.radioGroupField({
+          label: 'What a caught visitor sees'|t('quick-forms'),
+          id: 'spamResponse',
+          name: 'settings[spamResponse]',
+          options: [
+            {label: 'The usual success message: a bot can’t tell it was caught'|t('quick-forms'), value: 'success'},
+            {label: 'The message below'|t('quick-forms'), value: 'message'},
+          ],
+          value: settings.spamResponse,
+          errors: errors['settings.spamResponse'] ?? null,
+        }) }}
+        {{ forms.textareaField({
+          label: 'Message for caught visitors'|t('quick-forms'),
+          id: 'spamMessage',
+          name: 'settings[spamMessage]',
+          value: settings.spamMessage,
+          maxlength: 500,
+          rows: 2,
+          errors: errors['settings.spamMessage'] ?? null,
+        }) }}
+        <hr>
+        <h3>{{ 'Optional services'|t('quick-forms') }}</h3>
+        {% set captchaOptions = [{label: 'None'|t('quick-forms'), value: ''}] %}
+        {% for name, label in {turnstile: 'Cloudflare Turnstile', recaptcha: 'Google reCAPTCHA v3', hcaptcha: 'hCaptcha', friendlycaptcha: 'Friendly Captcha'} %}
+          {% set ready = providers.hasCaptcha(name) %}
+          {% set captchaOptions = captchaOptions|merge([{label: ready ? label : '{name} (no keys yet)'|t('quick-forms', {name: label}), value: name, disabled: not ready and settings.captcha != name}]) %}
+        {% endfor %}
+        {{ forms.selectField({
+          label: 'Captcha'|t('quick-forms'),
+          instructions: 'Loads when the visitor starts the form. Keys are added in the plugin settings.'|t('quick-forms'),
+          id: 'captcha',
+          name: 'settings[captcha]',
+          options: captchaOptions,
+          value: settings.captcha,
+          errors: errors['settings.captcha'] ?? null,
+        }) }}
+        {% set serviceOptions = [{label: 'None'|t('quick-forms'), value: ''}] %}
+        {% for name, label in {akismet: 'Akismet', cleantalk: 'CleanTalk', oopspam: 'OOPSpam'} %}
+          {% set ready = providers.hasService(name) %}
+          {% set serviceOptions = serviceOptions|merge([{label: ready ? label : '{name} (no keys yet)'|t('quick-forms', {name: label}), value: name, disabled: not ready and settings.spamService != name}]) %}
+        {% endfor %}
+        {{ forms.selectField({
+          label: 'Content check'|t('quick-forms'),
+          instructions: 'Asked only about posts that passed the built-in checks. It receives the answers, the email address, the IP address and the browser’s name.'|t('quick-forms'),
+          id: 'spamService',
+          name: 'settings[spamService]',
+          options: serviceOptions,
+          value: settings.spamService,
+          errors: errors['settings.spamService'] ?? null,
+        }) }}
+
+      {% elseif section == 'privacy' %}
+        {{ forms.textField({
+          label: 'Keep answers for'|t('quick-forms'),
+          instructions: 'Days. Older submissions are deleted, with their files.'|t('quick-forms'),
+          id: 'retentionDays',
+          name: 'settings[retentionDays]',
+          type: 'number',
+          min: 1,
+          max: 3650,
+          size: 6,
+          value: settings.retentionDays,
+          errors: errors['settings.retentionDays'] ?? null,
+        }) }}
+        {{ forms.lightswitchField({
+          label: 'Store answers'|t('quick-forms'),
+          instructions: 'Off: the form only sends its notifications and keeps nothing.'|t('quick-forms'),
+          id: 'storeData',
+          name: 'settings[storeData]',
+          on: settings.storeData,
+        }) }}
+        {{ forms.lightswitchField({
+          label: 'Store IP addresses'|t('quick-forms'),
+          instructions: 'Only when the plugin settings allow it too.'|t('quick-forms'),
+          id: 'storeIp',
+          name: 'settings[storeIp]',
+          on: settings.storeIp,
+        }) }}
+      {% endif %}
+    </div>
+  </div>
+</div>

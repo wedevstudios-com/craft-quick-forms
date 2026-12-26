@@ -43,7 +43,7 @@
       <tbody>
         {% for form in forms %}
           <tr>
-            <th scope="row">{{ form.name }}</th>
+            <th scope="row">{% if can.edit %}<a href="{{ cpUrl('quick-forms/forms/' ~ form.id) }}">{{ form.name }}</a>{% else %}{{ form.name }}{% endif %}</th>
             <td><code>{{ form.handle }}</code></td>
             <td>{{ form.groupName ?? '' }}</td>
             <td>
@@ -55,6 +55,7 @@
             <td class="qf-actions">
               <div class="flex">
                 {% if can.edit %}
+                  <a class="btn small" href="{{ cpUrl('quick-forms/forms/' ~ form.id ~ '/settings') }}">{{ 'Settings'|t('quick-forms') }}<span class="visually-hidden"> {{ form.name }}</span></a>
                   <a class="btn small" href="{{ cpUrl('quick-forms/forms/' ~ form.id ~ '/versions') }}">{{ 'Versions'|t('quick-forms') }}<span class="visually-hidden"> {{ form.name }}</span></a>
                   <a class="btn small" href="{{ actionUrl('quick-forms/forms/export', {formId: form.id}) }}" download>{{ 'Export'|t('quick-forms') }}<span class="visually-hidden"> {{ form.name }}</span></a>
                   <form method="post" accept-charset="UTF-8">
