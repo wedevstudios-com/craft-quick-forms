@@ -8,6 +8,7 @@
 import { parse, references, ExpressionError } from '../../src/web/assets/front/dist/logic.js';
 import { t } from './i18n.js';
 import { fieldsOf, uid } from './model.js';
+import { pruneNotifications } from './notifications.js';
 
 /** Operators that take no value, and those that take a list. */
 export const NO_VALUE = ['isEmpty', 'isNotEmpty'];
@@ -127,7 +128,9 @@ export function pruneRules(doc) {
     .filter((rule) => (rule.target === 'field' ? fields.has(rule.of) : rule.target === 'page' ? pages.has(rule.of) : true))
     .map((rule) => ({ ...rule, when: prune(rule.when) }))
     .filter((rule) => rule.when.conditions.length > 0);
-  return rules.length === (doc.rules ?? []).length && JSON.stringify(rules) === JSON.stringify(doc.rules ?? []) ? doc : { ...doc, rules };
+  const pruned = rules.length === (doc.rules ?? []).length && JSON.stringify(rules) === JSON.stringify(doc.rules ?? []) ? doc : { ...doc, rules };
+  // Notifications' conditions on the field go too, and a choice of recipients by it.
+  return pruneNotifications(pruned);
 }
 
 /** How many conditions a rule has, in all its groups. */

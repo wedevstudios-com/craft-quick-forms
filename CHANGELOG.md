@@ -65,3 +65,18 @@
   download them. Files never sent are deleted with Craft's garbage collection once a day has passed, by default.
 - Signature fields: draw with a mouse, finger or pen, or type a full name, which is always possible.
 - PDFs of submissions, with a template of the form's own if it has one.
+- Email notifications: any number per form, to fixed addresses, environment variables, the address a visitor gave,
+  or people chosen by an answer (such as a department), with Reply-To, From, a subject and a message with the
+  answers, simple formatting and links, a layout of the site's own rendered in Craft's Twig sandbox, conditions,
+  and the submission's PDF and files attached. A visitor's address only ever goes in To or Reply-To, and emails to
+  visitors are capped per address and per connection.
+- Emails are sent by queue jobs, once each, tried again three times when the mail server refuses them, and kept in a
+  log with their state, where they can be read and sent again. Nothing is sent for spam; a post marked "not spam"
+  sends its notifications then. Forms that keep no answers keep no copy of their emails.
+- In the builder: a Notifications tab with a preview (with a recent submission's answers or made-up ones), a test
+  sent to yourself, and a check of the sender's domain (SPF, DKIM and DMARC) in plain words.
+- Alerts when a notification can't be sent, and an optional daily digest of submissions, spam, failed emails and
+  quiet forms.
+- A task every five minutes (Laravel's scheduler on Craft 6, `php craft quick-forms/schedule` from cron on Craft 5)
+  that sends lost emails again, sends the digest and deletes expired spam, drafts and abandoned uploads.
+

@@ -24,19 +24,23 @@ use wedevstudios\quickforms\helpers\ClassEvents;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\helpers\Permissions;
 use wedevstudios\quickforms\models\Settings;
+use wedevstudios\quickforms\services\Alerts;
 use wedevstudios\quickforms\services\Builder;
 use wedevstudios\quickforms\services\Documents;
 use wedevstudios\quickforms\services\Drafts;
 use wedevstudios\quickforms\services\EmailLayouts;
+use wedevstudios\quickforms\services\Emails;
 use wedevstudios\quickforms\services\FieldTypes;
 use wedevstudios\quickforms\services\FormFiles;
 use wedevstudios\quickforms\services\Forms;
 use wedevstudios\quickforms\services\Funnel;
 use wedevstudios\quickforms\services\Logic;
+use wedevstudios\quickforms\services\Notifications;
 use wedevstudios\quickforms\services\Pdfs;
 use wedevstudios\quickforms\services\Placeholders;
 use wedevstudios\quickforms\services\Renderer;
 use wedevstudios\quickforms\services\Scanner;
+use wedevstudios\quickforms\services\SenderCheck;
 use wedevstudios\quickforms\services\Spam;
 use wedevstudios\quickforms\services\Starters;
 use wedevstudios\quickforms\services\Statuses;
@@ -75,19 +79,23 @@ class Plugin extends BasePlugin
     {
         return [
             'components' => [
+                'alerts' => Alerts::class,
                 'builder' => Builder::class,
                 'documents' => Documents::class,
                 'drafts' => Drafts::class,
                 'emailLayouts' => EmailLayouts::class,
+                'emails' => Emails::class,
                 'fieldTypes' => FieldTypes::class,
                 'formFiles' => FormFiles::class,
                 'funnel' => Funnel::class,
                 'forms' => Forms::class,
                 'logic' => Logic::class,
+                'notifications' => Notifications::class,
                 'pdfs' => Pdfs::class,
                 'placeholders' => Placeholders::class,
                 'renderer' => Renderer::class,
                 'scanner' => Scanner::class,
+                'senderCheck' => SenderCheck::class,
                 'spam' => Spam::class,
                 'starters' => Starters::class,
                 'statuses' => Statuses::class,
@@ -117,6 +125,33 @@ class Plugin extends BasePlugin
         $this->registerTemplates();
         $this->registerProjectConfigHandlers();
         $this->registerGarbageCollection();
+        // Craft 6 runs the scheduler's work itself; Craft 5 sites run `php craft quick-forms/schedule` from cron.
+        Compat::scheduleEveryFiveMinutes('quick-forms', static fn() => self::getInstance()->runScheduled());
+    }
+
+    /**
+     * The work that runs every five minutes: emails whose job was lost go again, stuck ones are marked, the
+     * day's digest goes, and what has expired is cleaned up (Craft's garbage collection does that too, but only now
+     * and then).
+     *
+     * @return array<string, int>
+     */
+    public function runScheduled(): array
+    {
+        $emails = $this->getEmails()->sweep();
+        $digest = $this->getAlerts()->digest();
+
+        return $emails + [
+            'digest' => $digest !== null ? 1 : 0,
+            'spam' => $this->getSpam()->deleteExpired(),
+            'drafts' => $this->getDrafts()->deleteExpired(),
+            'uploads' => $this->getUploads()->deleteAbandoned(),
+        ];
+    }
+
+    public function getAlerts(): Alerts
+    {
+        return $this->get('alerts');
     }
 
     public function getBuilder(): Builder
@@ -144,6 +179,11 @@ class Plugin extends BasePlugin
         return $this->get('emailLayouts');
     }
 
+    public function getEmails(): Emails
+    {
+        return $this->get('emails');
+    }
+
     public function getFieldTypes(): FieldTypes
     {
         return $this->get('fieldTypes');
@@ -162,6 +202,11 @@ class Plugin extends BasePlugin
     public function getLogic(): Logic
     {
         return $this->get('logic');
+    }
+
+    public function getNotifications(): Notifications
+    {
+        return $this->get('notifications');
     }
 
     public function getPdfs(): Pdfs
@@ -192,6 +237,11 @@ class Plugin extends BasePlugin
     public function getScanner(): Scanner
     {
         return $this->get('scanner');
+    }
+
+    public function getSenderCheck(): SenderCheck
+    {
+        return $this->get('senderCheck');
     }
 
     public function getSpam(): Spam
@@ -235,10 +285,22 @@ class Plugin extends BasePlugin
             return null;
         }
         $item['label'] = Craft::t(self::HANDLE, 'Forms');
-        $item['url'] = reset($subnav)['url'];
+        // The section's own address, which sends people on to their first screen: Craft opens the section in the
+        // sidebar only on screens under the item's address.
+        $item['url'] = self::HANDLE;
         $item['subnav'] = $subnav;
 
         return $item;
+    }
+
+    /**
+     * The address of the first of the section's screens the user may open, or null when there's none.
+     */
+    public function firstScreen(): ?string
+    {
+        $subnav = $this->cpSubnav();
+
+        return $subnav === [] ? null : reset($subnav)['url'];
     }
 
     public function getSettingsResponse(): mixed
@@ -264,6 +326,9 @@ class Plugin extends BasePlugin
         }
         if (Permissions::can(Permissions::VIEW_SUBMISSIONS)) {
             $items['submissions'] = ['label' => Craft::t(self::HANDLE, 'Submissions'), 'url' => 'quick-forms/submissions'];
+        }
+        if (Permissions::can(Permissions::VIEW_SUBMISSIONS)) {
+            $items['emails'] = ['label' => Craft::t(self::HANDLE, 'Emails'), 'url' => 'quick-forms/emails'];
         }
         if (Permissions::can(Permissions::MANAGE_SETTINGS)) {
             $items['settings'] = ['label' => Craft::t(self::HANDLE, 'Settings'), 'url' => 'quick-forms/settings'];
@@ -292,7 +357,7 @@ class Plugin extends BasePlugin
             UrlManager::class,
             UrlManager::EVENT_REGISTER_CP_URL_RULES,
             static function(RegisterUrlRulesEvent $event): void {
-                $event->rules['quick-forms'] = 'quick-forms/forms/index';
+                $event->rules['quick-forms'] = 'quick-forms/section/index';
                 $event->rules['quick-forms/forms'] = 'quick-forms/forms/index';
                 $event->rules['quick-forms/forms/trash'] = 'quick-forms/forms/trash';
                 $event->rules['quick-forms/forms/new'] = 'quick-forms/forms/new';
@@ -300,6 +365,10 @@ class Plugin extends BasePlugin
                 $event->rules['quick-forms/forms/<formId:\\d+>/settings'] = 'quick-forms/forms/settings';
                 $event->rules['quick-forms/forms/<formId:\\d+>/settings/<section:[a-z]+>'] = 'quick-forms/forms/settings';
                 $event->rules['quick-forms/forms/<formId:\\d+>/versions'] = 'quick-forms/forms/versions';
+                $event->rules['quick-forms/forms/<formId:\\d+>/notifications'] = 'quick-forms/builder/notifications';
+                $event->rules['quick-forms/emails'] = 'quick-forms/emails/index';
+                $event->rules['quick-forms/emails/<emailId:\\d+>'] = 'quick-forms/emails/view';
+                $event->rules['quick-forms/settings/layouts'] = 'quick-forms/settings/layouts';
                 $event->rules['quick-forms/submissions'] = 'quick-forms/submissions/index';
                 $event->rules['quick-forms/uploads/<uid:[0-9a-f-]{36}>'] = 'quick-forms/uploads/download';
                 $event->rules['quick-forms/submissions/<submissionId:\\d+>/pdf'] = 'quick-forms/submissions/pdf';
@@ -367,6 +436,8 @@ class Plugin extends BasePlugin
             while (Plugin::getInstance()->getUploads()->deleteAbandoned() === 500) {
                 // Another batch.
             }
+            // A site whose scheduler doesn't run still gets lost emails sent, later.
+            Plugin::getInstance()->getEmails()->sweep();
         });
     }
 }

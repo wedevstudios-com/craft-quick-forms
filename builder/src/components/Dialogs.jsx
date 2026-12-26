@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { post } from '../api.js';
 import { t } from '../i18n.js';
+import { Check } from './Check.jsx';
 import { fieldsOf } from '../model.js';
 
 /** A modal dialog, with the browser's own focus trap and Escape. Focus goes back where it was when it closes. */
@@ -89,11 +90,8 @@ export function PreviewDialog({ config, doc, onClose }) {
         <fieldset class="qfb-field" key={field.uid}>
           <legend class="qfb-label">{field.label || field.handle}</legend>
           {options.map((option, i) => (
-            <label key={i} class="qfb-radio">
-              <input type="checkbox" class="checkbox" checked={chosen.includes(option.value)}
-                onChange={(event) => set(event.currentTarget.checked ? [...chosen, option.value] : chosen.filter((item) => item !== option.value))} />
-              {option.label}
-            </label>
+            <Check key={i} id={`${id}-${i}`} label={option.label} checked={chosen.includes(option.value)}
+              onChange={(checked) => set(checked ? [...chosen, option.value] : chosen.filter((item) => item !== option.value))} />
           ))}
         </fieldset>
       );

@@ -3,6 +3,7 @@
 namespace wedevstudios\quickforms\jobs;
 
 use InvalidArgumentException;
+use wedevstudios\quickforms\Plugin;
 
 /**
  * Background work, run by the queue of either Craft version. Each task takes IDs and plain values only, reads
@@ -16,6 +17,7 @@ final class Tasks
     public static function run(string $task, array $args): void
     {
         match ($task) {
+            'sendEmail' => Plugin::getInstance()->getEmails()->send((int)$args['id']),
             default => throw new InvalidArgumentException("Unknown task: $task"),
         };
     }

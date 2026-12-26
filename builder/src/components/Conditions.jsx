@@ -1,4 +1,5 @@
 import { t } from '../i18n.js';
+import { Check } from './Check.jsx';
 import { fieldByUid, uid } from '../model.js';
 import { LIST_VALUE, NO_VALUE, conditionCount, conditionFields, newCondition, operatorLabel } from '../rules.js';
 
@@ -126,11 +127,8 @@ function Condition({ config, doc, condition, fields, id, number, errors, errorPr
       <fieldset class="qfb-condition__choices">
         <legend class="qfb-visually-hidden">{t('Answers for condition {num}', { num: number })}</legend>
         {options.map((option, i) => (
-          <label key={i} class="qfb-radio">
-            <input type="checkbox" class="checkbox" checked={chosen.includes(option.value)}
-              onChange={(event) => onChange({ ...condition, value: event.currentTarget.checked ? [...chosen, option.value] : chosen.filter((item) => item !== option.value) })} />
-            {option.label}
-          </label>
+          <Check key={i} id={`${id}-choice-${i}`} label={option.label} checked={chosen.includes(option.value)}
+            onChange={(checked) => onChange({ ...condition, value: checked ? [...chosen, option.value] : chosen.filter((item) => item !== option.value) })} />
         ))}
       </fieldset>
     );

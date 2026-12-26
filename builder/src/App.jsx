@@ -7,6 +7,7 @@ import {
   moveField, moveInner, movePage, newField, newInner, placeAfter, removeField, removeInner, removePage, renamePage, stepTarget,
   updateField, updateInner,
 } from './model.js';
+import { renameField } from './notifications.js';
 import { pruneRules } from './rules.js';
 import { init, isDirty, reducer } from './state.js';
 import { Canvas } from './components/Canvas.jsx';
@@ -210,6 +211,8 @@ export function App({ config }) {
         return copy;
       });
     }
+    // Placeholders for the answer, in notifications, follow the handle.
+    next = renameField(next, fieldByUid(doc, uid)?.handle, fieldByUid(next, uid)?.handle);
     edit(next, { key: `${uid}.${key}` });
     if (state.errors[`${uid}.${key}`]) {
       const errors = { ...state.errors };

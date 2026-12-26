@@ -112,6 +112,78 @@
   }) }}
 
   <hr>
+  <h2>{{ 'Email'|t('quick-forms') }}</h2>
+  <p>{{ 'Notifications go through the mailer in Craft’s email settings, from its sender unless a notification has its own. A visitor’s address only ever goes in To or Reply-To.'|t('quick-forms') }}</p>
+  <p><a href="{{ cpUrl('quick-forms/settings/layouts') }}">{{ 'Email layouts'|t('quick-forms') }}</a></p>
+  {{ forms.textField({
+    label: 'Emails to one visitor’s address'|t('quick-forms'),
+    instructions: 'At most this many an hour, such as confirmations, so a form can’t be used to flood someone’s inbox.'|t('quick-forms'),
+    id: 'confirmationsPerAddress',
+    name: 'settings[confirmationsPerAddress]',
+    type: 'number',
+    min: 1,
+    max: 1000,
+    value: settings.confirmationsPerAddress,
+    disabled: readOnly,
+    size: 6,
+    errors: settings.getErrors('confirmationsPerAddress'),
+  }) }}
+  {{ forms.textField({
+    label: 'Emails to visitors from one connection'|t('quick-forms'),
+    instructions: 'At most this many an hour, whatever addresses they give.'|t('quick-forms'),
+    id: 'confirmationsPerIp',
+    name: 'settings[confirmationsPerIp]',
+    type: 'number',
+    min: 1,
+    max: 1000,
+    value: settings.confirmationsPerIp,
+    disabled: readOnly,
+    size: 6,
+    errors: settings.getErrors('confirmationsPerIp'),
+  }) }}
+  {{ forms.textField({
+    label: 'Attachments, in all'|t('quick-forms'),
+    instructions: 'Megabytes one email can take. Files past it are left out, and the delivery log says which.'|t('quick-forms'),
+    id: 'attachmentLimit',
+    name: 'settings[attachmentLimit]',
+    type: 'number',
+    min: 0.1,
+    max: 50,
+    step: 0.1,
+    value: settings.attachmentLimit,
+    disabled: readOnly,
+    size: 6,
+    errors: settings.getErrors('attachmentLimit'),
+  }) }}
+  {{ forms.autosuggestField({
+    label: 'Who gets alerts'|t('quick-forms'),
+    instructions: 'Addresses, separated by commas, or an environment variable that holds them. They hear when an email can’t be sent, once an hour at most.'|t('quick-forms'),
+    id: 'alertRecipients',
+    name: 'settings[alertRecipients]',
+    value: settings.alertRecipients,
+    suggestEnvVars: true,
+    disabled: readOnly,
+    errors: settings.getErrors('alertRecipients'),
+  }) }}
+  {{ forms.lightswitchField({
+    label: 'Send a daily digest'|t('quick-forms'),
+    instructions: 'Each morning, the people who get alerts hear how many submissions and how much spam each form had the day before, which emails failed, and which forms went quiet.'|t('quick-forms'),
+    id: 'sendDigest',
+    name: 'settings[sendDigest]',
+    on: settings.sendDigest,
+    disabled: readOnly,
+  }) }}
+  {{ forms.textField({
+    label: 'DKIM selectors'|t('quick-forms'),
+    instructions: 'Optional. The sender check looks for DKIM keys under the names mail services commonly use; add your service’s, separated by commas, if it uses another.'|t('quick-forms'),
+    id: 'dkimSelectors',
+    name: 'settings[dkimSelectors]',
+    value: settings.dkimSelectors,
+    disabled: readOnly,
+    errors: settings.getErrors('dkimSelectors'),
+  }) }}
+
+  <hr>
   <h2>{{ 'Spam protection'|t('quick-forms') }}</h2>
   <p>{{ 'Forms check every post with a honeypot, a time trap, a proof of work and a rate limit, which need no keys. Each form can turn them off in its own settings. The rules below apply to every form that uses content rules.'|t('quick-forms') }}</p>
   {{ forms.textField({

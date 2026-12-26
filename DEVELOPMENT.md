@@ -40,6 +40,8 @@ Notes for working on the plugin. Not shipped (see `.gitattributes`).
 | The same on a saved HTML copy of the page, as a CDN would serve it | `SAVED_COPY=copy.html node tests/browser/pages-check.mjs http://localhost:8081 http://localhost:8081/qf-saved-order` |
 | Uploads and signatures in a browser, with and without the script, with axe | `node tests/browser/uploads-check.mjs http://localhost:8080` |
 | The virus scan against a real ClamAV daemon (skipped without the variable) | `QF_TEST_CLAMD=tcp://127.0.0.1:3310 vendor/bin/pest --filter=ClamAV` |
+| A form's notifications in a browser: the insert menus, formatting, the sender check, the preview, saving and a mistake, with axe; sends no email | `QF_DEV_PASSWORD=… node tests/browser/notifications-check.mjs http://localhost:8080 qf-admin` |
+| Real delivery over SMTP into Mailpit, through each way a site sends (skipped without the variable) | `QF_MAILPIT=127.0.0.1:1126:8126 vendor/bin/pest --filter=MailDelivery`, and the same with `php tests/pest-craft6` |
 
 The form pages of the test site (`tests/_craft/templates/qf`) are linked into both development sites by
 `php tests/dev-site update craft5|craft6`: `/qf/form?form=fixtureContact&theme=bootstrap` shows a form in a theme.
@@ -61,7 +63,9 @@ database, then the seed project, in about a second. `QF_TEST_FRESH=0` reuses the
 Integration tests run in a transaction that is rolled back. A test that sends requests to the test web server
 (`Support\Web`) calls `withoutTransaction()` first, because the server only sees committed rows, and cleans up after
 itself (`asUser()` does for users). Tests never reach the internet: `Compat::$httpHandler` refuses any request that
-wasn't recorded.
+wasn't recorded. Emails never reach a mail server either: `Support\CapturedMail` puts a transport that keeps them in
+a list in place of the site's, under Craft 5's mailer (whose test app otherwise writes mail to files) and as
+Laravel's default mailer on Craft 6, so they go through the plugin's real sending code.
 
 CI (`.github/workflows/ci.yml`) runs the same on PHP 8.2–8.5 with Craft 5 and PHP 8.5 with Craft 6, each on the three
 databases.
@@ -180,6 +184,22 @@ Tested in `tests/Integration/RateLimitTest.php` on the same six combinations.
   window. On Craft 6 it's atomic (Laravel's `Cache::add()` then `increment()`); on Craft 5 it's a read and a write,
   which can miss a hit or two under heavy concurrency, enough for spam limits. `Compat::hits()` reads without
   counting.
+
+### Email on Craft 6 (open item 3)
+
+Tested in `tests/Integration/MailDeliveryTest.php`, against a Mailpit container
+(`docker run -d --name qf-test-mailpit -p 127.0.0.1:1126:1025 -p 127.0.0.1:8126:8025 axllent/mailpit`).
+
+- Craft 6 deprecates `Craft::$app->getMailer()` (it records a legacy use), so the plugin sends through Laravel:
+  `Mail::mailer(EmailSettings::fromProjectConfig()->resolveForSite($siteId)->resolvedMailer())`, the mailer the site
+  chose in Settings → Email for the email's site, or the default one.
+- A site upgraded from Craft 5 keeps its transport adapter in project config (`email.transportType`). The adapter
+  makes it the `craft-transport` mailer, which becomes the default unless the site chose a Laravel mailer
+  (`email.mailer`, `MAIL_MAILER`, or `mail.default` other than `log`).
+- Delivery over SMTP works through all three: Craft 5's mailer, Craft 6's `craft-transport` mailer and a Laravel SMTP
+  mailer, each with the From name and address, Reply-To, UTF-8 text in both parts and a PDF attachment.
+- Craft 5's mailer catches the transport's error and only logs it; `compat\craft5\Mail` reads the reason from the
+  messages logged during the send, so the log shows what the server said.
 
 ## Forms and their documents
 
@@ -330,8 +350,8 @@ Tested in `tests/Integration/RateLimitTest.php` on the same six combinations.
 - **Cleanup:** `Uploads::deleteAbandoned()` with Craft's garbage collection, in batches of 500: expired pending
   uploads, and attached ones whose submission is gone (Craft's garbage collection deletes trashed submissions in
   SQL, which leaves their uploads without one). A submission deleted for good deletes its uploads at once
-  (`Submission::beforeDelete()` finds them before Craft deletes the row). The five-minute task comes with the
-  scheduler in a later phase.
+  (`Submission::beforeDelete()` finds them before Craft deletes the row). It runs every five minutes too, with the
+  scheduler (phase 7).
 - **Downloads:** `UploadsController::actionDownload()` at `quick-forms/uploads/<uid>` in the control panel needs
   "view submissions" and Craft's view check on the submission, and always answers with `Content-Disposition:
   attachment`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox` and
@@ -343,10 +363,66 @@ Tested in `tests/Integration/RateLimitTest.php` on the same six combinations.
 - **PDFs** (`services\Pdfs`): Dompdf with remote files, PHP and JavaScript off, and its folders limited to the
   templates, the web root and its own fonts. The template is the form's `pdfTemplate` (a path in the project's
   templates folder) or `_quick-forms/pdf`; it gets `submission`, `form`, `title`, `date` and `fields` (each with its
-  label, text, files and signature, a drawing as a data URI). `quick-forms/submissions/<id>/pdf` downloads one; PDF
-  attachments to emails come with notifications in phase 7.
+  label, text, files and signature, a drawing as a data URI). `quick-forms/submissions/<id>/pdf` downloads one; PDFs go
+  with notifications as attachments too (phase 7).
 - **Direct uploads** to a cloud filesystem (Craft 5.13's) aren't used yet: `Compat::directUploads()` says no, and
   every file goes through the checks on the server.
+
+## Notifications and email (phase 7)
+
+- **In the document.** A form's `notifications` are a list in its document, checked with the rest
+  (`Notifications::check()`): at most 20, each with at most 20 addresses and 100 routes. A notification has a name,
+  `to` (addresses, `$ENV` variables and `{field:handle}` of email fields), optional `routes` (a dropdown or radio
+  buttons field and the addresses for each answer), `replyTo`, `fromName` and `fromEmail` (never a placeholder:
+  the From address is always the site's), `subject`, `body`, `layout`, `attachPdf`, `attachFiles` and `when` (a
+  group of conditions, as in rules). Who gets emails is an advanced setting: changing `to`, `routes`, `replyTo`,
+  From or attachments, or adding or removing a notification, needs "change advanced form settings", so an editor
+  who may not see submissions can't send the answers to themselves.
+- **Placeholders, not Twig.** Subjects and messages use the placeholders of phase 1, plus `{allAnswers}` (a table in
+  HTML, lines in text) and `{submission.url}`. The message is a small Markdown: `**bold**`, `_italic_`,
+  `[links](https://…)` and lines that start with `- `, made into HTML by the plugin, with the answers put in
+  afterwards and escaped, so an answer is never read as formatting, a link or a placeholder. A link's address must
+  be `http(s)` or `mailto` once filled in; answers in it are URL-encoded. Headers are one line: the subject, and
+  visitors' addresses, which must be one valid address and nothing else.
+- **Layouts.** A layout is a site template (Settings → Email layouts, in project config) rendered in Craft's Twig
+  sandbox (`Compat::renderSandboxedSiteTemplate()`), with `subject`, `body` (the message as markup), `formName`,
+  `siteName`, `siteUrl` and `language`. Without one, `_quick-forms/email` is used. A layout that fails marks its email
+  failed with a plain reason.
+- **Rows before jobs.** Each notification of a submission is a row in `quickforms_emails`, written when the
+  submission is stored, then a queue job (`Tasks` `sendEmail`). The job claims its row atomically
+  (`UPDATE … SET state = 'sending' WHERE id = ? AND state = 'queued'`), so a job that runs twice sends once. A
+  refused email is tried three times in all, 5 and then 10 minutes apart, then marked failed. Every five minutes
+  `Emails::sweep()` queues again rows whose job was lost (queued for 15 minutes) and marks rows stuck in `sending`
+  for 15 minutes as failed, without sending them again: they may have gone. Rows of no submission (tests, alerts)
+  are deleted after 30 days; the others go with their submission.
+- **Nothing for spam.** Posts caught as spam create no rows. Marking one "not spam" stores the submission and queues
+  its notifications then.
+- **Visitors' addresses.** A visitor's address goes only in To or Reply-To. Emails to one address are capped
+  (`confirmationsPerAddress`, 3 an hour) and so are emails to visitors from one connection (`confirmationsPerIp`,
+  10 an hour), so a form can't flood someone's inbox; the team still gets its copy, and the row says who was left
+  out.
+- **Forms that keep nothing.** With `storeData` off, the row keeps no copy: once its email has gone or failed, the
+  subject, bodies, Reply-To and visitors' addresses are cleared, and it can't be sent again. Such forms can't attach
+  anything.
+- **Attachments.** The submission's PDF and its uploaded files, up to `attachmentLimit` MB in all; what doesn't fit is
+  left out and the row says so. Tests from the builder have no attachments.
+- **Control panel.** The Notifications tab of a form (`builder/src/components/Notifications.jsx`): a list, an editor
+  with insert menus and a formatting bar for the message, the sender check, a preview in a sandboxed `<iframe>` with
+  a recent submission's answers (for people who may see submissions) or made-up ones, and "Send a test to me" (only
+  to the user's own address, at most 10 an hour). Emails (`quick-forms/emails`) lists every email with its state and
+  shows one with its message in a sandboxed frame; "Send again" (with "edit submissions") queues a copy as it was.
+  People only see emails of submissions they may see.
+- **Sender check** (`services\SenderCheck`): SPF (one record, not `+all`), DMARC (with its policy) and DKIM under the
+  usual selectors and those in `dkimSelectors`, looked up in DNS and cached for an hour, as a verdict in plain words.
+  Tests give it records through `SenderCheck::$resolver`.
+- **Alerts and the digest** (`services\Alerts`): the addresses in `alertRecipients` hear when a notification fails,
+  once an hour at most, and with `sendDigest`, each morning from 7 o'clock site time, how many submissions and how
+  much spam each form had the day before, which emails failed, and which forms went quiet.
+- **Scheduler.** `Plugin::runScheduled()` sweeps emails, sends the digest, and deletes expired spam, drafts and
+  abandoned uploads. Craft 6 runs it every five minutes with Laravel's scheduler (`php artisan schedule:list` shows
+  `quick-forms`). Craft 5 has no scheduler: add `*/5 * * * * php craft quick-forms/schedule` to cron. Without it,
+  Craft's garbage collection still sweeps emails, but lost jobs wait longer and the digest doesn't go.
+- **Not yet:** subjects and messages aren't translated per site; a notification has one text for every site.
 
 ## Repository
 

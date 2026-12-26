@@ -133,3 +133,20 @@ it('keeps every permission’s parents', function() {
     $user = userWith(Permissions::VIEW_FORMS, Permissions::EDIT_FORMS, Permissions::EDIT_ADVANCED);
     expect(Permissions::can(Permissions::EDIT_ADVANCED, $user))->toBeTrue();
 });
+
+it('opens the section on each of its screens, and sends people to the first they may see', function() {
+    $this->withoutTransaction();
+    asUser([Permissions::VIEW_SUBMISSIONS], function(string $name, $user) {
+        Craft::$app->getUser()->setIdentity($user);
+        $item = wedevstudios\quickforms\Plugin::getInstance()->getCpNavItem();
+        expect($item['url'])->toBe('quick-forms')
+            ->and(array_keys($item['subnav']))->toBe(['submissions', 'emails']);
+
+        $response = Web::cp($name, 'quick-forms');
+        expect($response->getStatusCode())->toBe(302)
+            ->and($response->getHeaderLine('Location'))->toEndWith('/admin/quick-forms/submissions');
+    });
+    asUser([Permissions::VIEW_FORMS], function(string $name) {
+        expect(Web::cp($name, 'quick-forms')->getHeaderLine('Location'))->toEndWith('/admin/quick-forms/forms');
+    });
+});

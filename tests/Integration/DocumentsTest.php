@@ -96,7 +96,9 @@ it('keeps forms within their limits', function() {
         ->and(documents()->check([...$document, 'schema' => 2]))->toHaveKey('schema')
         ->and(documents()->check([...$document, 'rules' => [['when' => 'x']]]))->toHaveKey('rules.0.target')
         ->and(documents()->check([...$document, 'rules' => ['x' => []]]))->toHaveKey('rules')
-        ->and(documents()->check([...$document, 'notifications' => [['to' => 'x']]]))->toHaveKey('notifications')
+        ->and(documents()->check([...$document, 'notifications' => [['to' => 'x']]]))->toHaveKey('notifications.0.name')
+        ->and(documents()->check([...$document, 'notifications' => ['x' => []]]))->toHaveKey('notifications')
+        ->and(documents()->check([...$document, 'integrations' => [['x' => 1]]]))->toHaveKey('integrations')
         ->and(documents()->check('{"handle":"x"}'))->toHaveKey('')
         ->and(documents()->check([1, 2]))->toHaveKey('');
 });

@@ -167,7 +167,7 @@ class Documents extends Component
                 ], array_values($page['rows'] ?? [])),
             ], array_values($document['pages'] ?? [])),
             'rules' => Plugin::getInstance()->getLogic()->normalizeRules(is_array($document['rules'] ?? null) ? $document['rules'] : []),
-            'notifications' => $document['notifications'] ?? [],
+            'notifications' => Plugin::getInstance()->getNotifications()->normalize(is_array($document['notifications'] ?? null) ? $document['notifications'] : []),
             'integrations' => $document['integrations'] ?? [],
         ];
     }
@@ -238,6 +238,7 @@ class Documents extends Component
             }
         }
         $errors += Plugin::getInstance()->getLogic()->check($normalized, is_array($document['rules'] ?? null) ? $document['rules'] : []);
+        $errors += Plugin::getInstance()->getNotifications()->check($normalized, $document['notifications'] ?? null);
         $unknown = Plugin::getInstance()->getPlaceholders()->unknown($settings['redirectUrl'] . ' ' . $settings['successMessage'], $normalized);
         if ($unknown !== []) {
             $errors['settings.successMessage'] ??= Craft::t('quick-forms', 'These placeholders don’t exist: {names}', ['names' => implode(', ', $unknown)]);
@@ -252,13 +253,13 @@ class Documents extends Component
 
     /**
      * What a change from one document to another does that needs "Change advanced form settings": advanced
-     * settings, hidden fields, and the handles of the form and of fields it had before, which templates,
+     * settings, hidden fields, who gets notifications, and the handles of the form and of fields it had before, which templates,
      * placeholders and integrations use. Both documents must have passed {@see self::check()}.
      *
      * @param array<string, mixed> $old
      * @param array<string, mixed> $new
      * @return string[] What changed: `handle`, `settings.<name>`, `rules.<uid>` (redirect and status rules),
-     *     `fields.<uid>` or `fields.<uid>.handle`
+     *     `notifications.<uid>` (who gets them), `fields.<uid>` or `fields.<uid>.handle`
      */
     public function advancedChanges(array $old, array $new): array
     {
@@ -280,6 +281,9 @@ class Documents extends Component
             if (!isset($oldRules[$uid], $newRules[$uid]) || $this->encode($oldRules[$uid]) !== $this->encode($newRules[$uid])) {
                 $changes[] = "rules.$uid";
             }
+        }
+        foreach (Plugin::getInstance()->getNotifications()->advancedChanges($old['notifications'], $new['notifications']) as $uid) {
+            $changes[] = "notifications.$uid";
         }
         $before = $this->fieldsOf($old);
         $after = $this->fieldsOf($new);
@@ -463,7 +467,10 @@ class Documents extends Component
         if (isset($document['rules']) && (!is_array($document['rules']) || ($document['rules'] !== [] && !array_is_list($document['rules'])))) {
             $errors['rules'] = Craft::t('quick-forms', 'This must be a list.');
         }
-        foreach (['notifications', 'integrations'] as $later) {
+        if (isset($document['notifications']) && (!is_array($document['notifications']) || ($document['notifications'] !== [] && !array_is_list($document['notifications'])))) {
+            $errors['notifications'] = Craft::t('quick-forms', 'This must be a list.');
+        }
+        foreach (['integrations'] as $later) {
             if (isset($document[$later]) && $document[$later] !== []) {
                 $errors[$later] = Craft::t('quick-forms', 'This version of Quick Forms doesn’t have {name} yet.', ['name' => $later]);
             }

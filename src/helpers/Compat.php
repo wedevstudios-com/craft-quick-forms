@@ -21,6 +21,7 @@ use GuzzleHttp\Utils as GuzzleUtils;
 use RuntimeException;
 use Twig\Extension\ExtensionInterface;
 use wedevstudios\quickforms\compat\craft5\Cache as Craft5Cache;
+use wedevstudios\quickforms\compat\craft5\Mail as Craft5Mail;
 use wedevstudios\quickforms\compat\craft5\Migrations as Craft5Migrations;
 use wedevstudios\quickforms\compat\craft5\QueueJob as Craft5QueueJob;
 use wedevstudios\quickforms\compat\craft5\TemplateRoots as Craft5TemplateRoots;
@@ -31,6 +32,7 @@ use wedevstudios\quickforms\compat\craft6\Encryption;
 use wedevstudios\quickforms\compat\craft6\Environment;
 use wedevstudios\quickforms\compat\craft6\Headers;
 use wedevstudios\quickforms\compat\craft6\Locale;
+use wedevstudios\quickforms\compat\craft6\Mail as Craft6Mail;
 use wedevstudios\quickforms\compat\craft6\Migrations;
 use wedevstudios\quickforms\compat\craft6\QueueJob;
 use wedevstudios\quickforms\compat\craft6\Scheduling;
@@ -545,6 +547,38 @@ final class Compat
         return self::isCraft6()
             ? Templates::render($template, $variables)
             : self::view()->renderTemplate($template, $variables, View::TEMPLATE_MODE_SITE);
+    }
+
+    /**
+     * Renders a site template in Craft's Twig sandbox, for templates whose authors aren't trusted with PHP.
+     *
+     * @param array<string, mixed> $variables
+     */
+    public static function renderSandboxedSiteTemplate(string $template, array $variables): string
+    {
+        return self::isCraft6()
+            ? Templates::renderSandboxed($template, $variables)
+            : self::view()->renderSandboxedTemplate($template, $variables, View::TEMPLATE_MODE_SITE);
+    }
+
+    /**
+     * Sends an email through the site's own mailer, or throws.
+     *
+     * @param array{siteId: ?int, language?: ?string, from: array<string, string>, to: list<string>, replyTo: ?string, subject: string, html: string, text: string, attachments: list<array{name: string, mimeType: string, content: string}>} $email
+     */
+    public static function sendEmail(array $email): void
+    {
+        self::isCraft6() ? Craft6Mail::send($email) : Craft5Mail::send($email);
+    }
+
+    /**
+     * The site's sender: the From address and name in Settings → Email.
+     *
+     * @return array{email: string, name: string}
+     */
+    public static function mailFrom(?int $siteId): array
+    {
+        return self::isCraft6() ? Craft6Mail::from($siteId) : Craft5Mail::from($siteId);
     }
 
     /**

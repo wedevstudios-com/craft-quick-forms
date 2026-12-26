@@ -1,0 +1,82 @@
+{# The delivery log: every email the plugin sent or tried to, newest first, with filters by form and state. #}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% set states = {
+  queued: 'Waiting'|t('quick-forms'),
+  sending: 'Sending'|t('quick-forms'),
+  sent: 'Sent'|t('quick-forms'),
+  failed: 'Failed'|t('quick-forms'),
+  skipped: 'Not sent'|t('quick-forms'),
+} %}
+{% set kinds = {
+  notification: 'Notification'|t('quick-forms'),
+  test: 'Test'|t('quick-forms'),
+  alert: 'Alert'|t('quick-forms'),
+  digest: 'Digest'|t('quick-forms'),
+} %}
+<div class="qf qf-screen">
+  <form method="get" class="qf-filters" action="{{ cpUrl('quick-forms/emails') }}">
+    <div class="qf-filter">
+      <label for="qf-email-form">{{ 'Form'|t('quick-forms') }}</label>
+      <div class="select">
+        <select id="qf-email-form" name="formId">
+          <option value="">{{ 'All forms'|t('quick-forms') }}</option>
+          {% for id, name in forms %}
+            <option value="{{ id }}"{% if id == formId %} selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="qf-filter">
+      <label for="qf-email-state">{{ 'Status'|t('quick-forms') }}</label>
+      <div class="select">
+        <select id="qf-email-state" name="state">
+          <option value="">{{ 'Any status'|t('quick-forms') }}</option>
+          {% for value, label in states %}
+            <option value="{{ value }}"{% if value == state %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <button type="submit" class="btn">{{ 'Show'|t('quick-forms') }}</button>
+  </form>
+
+  {% if emails is empty %}
+    <p class="qf-empty">{{ (state or formId ? 'No emails match.' : 'No emails yet. They show here once a form with notifications is sent.')|t('quick-forms') }}</p>
+  {% else %}
+    <table class="data fullwidth qf-emails">
+      <caption class="visually-hidden">{{ 'Emails'|t('quick-forms') }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ 'Sent'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Subject'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Form'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'To'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Status'|t('quick-forms') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for email in emails %}
+          {% set addresses = email.recipients|column('email') %}
+          <tr>
+            <td>{{ (email.dateSent ?? email.dateCreated)|timestamp('short') }}</td>
+            <th scope="row">
+              <a href="{{ cpUrl('quick-forms/emails/' ~ email.id) }}">{{ email.subject ?: ('Email {id}'|t('quick-forms', {id: email.id})) }}</a>
+              {% if email.kind != 'notification' %}<span class="light">· {{ kinds[email.kind] ?? email.kind }}</span>{% endif %}
+            </th>
+            <td>{{ forms[email.formId] ?? '—' }}</td>
+            <td>{{ addresses|slice(0, 2)|join(', ') }}{% if addresses|length > 2 %} {{ '+{count} more'|t('quick-forms', {count: addresses|length - 2}) }}{% endif %}</td>
+            <td><span class="qf-state qf-state--{{ email.state }}">{{ states[email.state] ?? email.state }}</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if pages > 1 %}
+      <nav class="qf-pager" aria-label="{{ 'Pages of emails'|t('quick-forms') }}">
+        {% set query = {formId: formId, state: state}|filter(v => v) %}
+        {% if page > 1 %}<a class="btn" href="{{ cpUrl('quick-forms/emails', query|merge({page: page - 1})) }}">{{ 'Newer'|t('quick-forms') }}</a>{% endif %}
+        <span>{{ 'Page {page} of {pages}'|t('quick-forms', {page: page, pages: pages}) }}</span>
+        {% if page < pages %}<a class="btn" href="{{ cpUrl('quick-forms/emails', query|merge({page: page + 1})) }}">{{ 'Older'|t('quick-forms') }}</a>{% endif %}
+      </nav>
+    {% endif %}
+  {% endif %}
+</div>

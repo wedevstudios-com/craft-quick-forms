@@ -848,3 +848,210 @@
   padding: 0;
   border: 0;
 }
+
+/* A form's notifications */
+.qfb-n-layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .qfb-n-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.qfb-n-list ul {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.qfb-n-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--qfb-hair);
+  border-radius: 6px;
+  background: var(--qfb-bg);
+  color: var(--qfb-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.qfb-n-item[aria-current="true"] {
+  border-color: var(--qfb-accent);
+  box-shadow: inset 3px 0 0 var(--qfb-accent);
+}
+.qfb-n-item__name {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+.qfb-n-item__to {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--qfb-light);
+  font-size: 0.9em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qfb-tag--error {
+  background: var(--qfb-error-bg);
+  color: var(--qfb-error);
+}
+.qfb-n-editor {
+  min-width: 0;
+  padding: 14px 18px;
+  border: 1px solid var(--qfb-hair);
+  border-radius: 8px;
+  background: var(--qfb-bg);
+}
+.qfb-n-editor__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.qfb-n-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.qfb-n-section {
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--qfb-hair);
+}
+.qfb-n-section > legend {
+  padding: 0;
+}
+.qfb-n-inline {
+  display: flex;
+  gap: 6px;
+  align-items: start;
+}
+.qfb-n-inline > input {
+  flex: 1;
+}
+.qfb-n-from {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+@media (max-width: 600px) {
+  .qfb-n-from {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.qfb-n-routes {
+  margin-top: 8px;
+}
+.qfb-checkline {
+  display: flex;
+  align-items: center;
+  /* Craft 6 shows the native box; Craft 5 positions it over its label's own. */
+  gap: 6px;
+  /* A 24px target (WCAG 2.5.8). */
+  min-block-size: 24px;
+  margin: 2px 0;
+}
+.qfb-n-map {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+}
+.qfb-n-map th,
+.qfb-n-map td {
+  padding: 4px 6px 4px 0;
+  text-align: start;
+  vertical-align: top;
+}
+.qfb-n-format {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.qfb-n-body {
+  font-family: SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 0.92em;
+}
+.qfb-n-sender {
+  margin: 4px 0 12px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--qfb-sunk);
+}
+.qfb-n-sender p,
+.qfb-n-sender ul {
+  margin: 0 0 4px;
+}
+.qfb-n-sender--good {
+  background: rgb(30 107 52 / 0.12);
+}
+.qfb-n-sender--poor {
+  background: var(--qfb-error-bg);
+}
+.qfb-n-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.qfb-n-preview {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--qfb-hair);
+}
+.qfb-n-preview__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.qfb-n-preview__meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 14px;
+  margin: 8px 0 12px;
+}
+.qfb-n-preview__meta dt {
+  font-weight: 600;
+}
+.qfb-n-preview__meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.qfb-n-preview__frame {
+  width: 100%;
+  min-height: 460px;
+  border: 1px solid var(--qfb-hair);
+  border-radius: 6px;
+  background: #fff;
+}
+.qfb-n-log {
+  margin-top: 24px;
+}
+.qf-state {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--qfb-sunk);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+.qf-state--sent {
+  background: rgb(30 107 52 / 0.12);
+  color: var(--qfb-success);
+}
+.qf-state--failed {
+  background: var(--qfb-error-bg);
+  color: var(--qfb-error);
+}

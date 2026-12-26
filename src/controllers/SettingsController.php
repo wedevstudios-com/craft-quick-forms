@@ -4,12 +4,14 @@ namespace wedevstudios\quickforms\controllers;
 
 use Craft;
 use craft\web\Response;
+use wedevstudios\quickforms\errors\InvalidFormException;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\helpers\Permissions;
 use wedevstudios\quickforms\models\Settings;
 use wedevstudios\quickforms\Plugin;
 use wedevstudios\quickforms\spam\Providers;
 use wedevstudios\quickforms\web\Access;
+use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response as YiiResponse;
 
@@ -23,6 +25,9 @@ final class SettingsController extends BaseController
         return [
             'index' => Access::view(Permissions::MANAGE_SETTINGS),
             'save' => Access::change(Permissions::MANAGE_SETTINGS),
+            'layouts' => Access::view(Permissions::MANAGE_SETTINGS),
+            'save-layout' => Access::change(Permissions::MANAGE_SETTINGS),
+            'delete-layout' => Access::change(Permissions::MANAGE_SETTINGS),
         ];
     }
 
@@ -78,6 +83,62 @@ final class SettingsController extends BaseController
         }
 
         return $this->asSuccess(Craft::t('quick-forms', 'Settings saved.'));
+    }
+
+    /**
+     * Email layouts: templates of the site's that notifications can be wrapped in.
+     *
+     * @param array<string, string> $errors Errors of a layout that didn't save, by setting
+     * @param array<string, string>|null $layout What was posted
+     */
+    public function actionLayouts(array $errors = [], ?array $layout = null): Response
+    {
+        return $this->asCpScreen()
+            ->title(Craft::t('quick-forms', 'Email layouts'))
+            ->selectedSubnavItem('settings')
+            ->addCrumb(Craft::t('quick-forms', 'Settings'), 'quick-forms/settings')
+            ->contentTemplate('quick-forms/_settings/layouts', [
+                'layouts' => Plugin::getInstance()->getEmailLayouts()->all(),
+                'readOnly' => !$this->allowsAdminChanges(),
+                'errors' => $errors,
+                'posted' => $layout,
+            ]);
+    }
+
+    public function actionSaveLayout(): ?YiiResponse
+    {
+        if (!$this->allowsAdminChanges()) {
+            throw new ForbiddenHttpException(Craft::t('quick-forms', 'Settings can’t be changed in this environment, because admin changes are turned off.'));
+        }
+        $layout = [
+            'uid' => $this->request->getBodyParam('uid') ?: null,
+            'name' => (string)$this->request->getBodyParam('name', ''),
+            'handle' => (string)$this->request->getBodyParam('handle', ''),
+            'template' => (string)$this->request->getBodyParam('template', ''),
+        ];
+        if ($layout['uid'] !== null && !isset(Plugin::getInstance()->getEmailLayouts()->all()[$layout['uid']])) {
+            throw new BadRequestHttpException();
+        }
+        try {
+            Plugin::getInstance()->getEmailLayouts()->save($layout);
+        } catch (InvalidFormException $e) {
+            return $this->asFailure(Craft::t('quick-forms', 'The layout wasn’t saved.'), ['errors' => $e->errors], [
+                'errors' => $e->errors,
+                'layout' => $layout,
+            ]);
+        }
+
+        return $this->asSuccess(Craft::t('quick-forms', 'Layout saved.'));
+    }
+
+    public function actionDeleteLayout(): ?YiiResponse
+    {
+        if (!$this->allowsAdminChanges()) {
+            throw new ForbiddenHttpException(Craft::t('quick-forms', 'Settings can’t be changed in this environment, because admin changes are turned off.'));
+        }
+        Plugin::getInstance()->getEmailLayouts()->delete((string)$this->request->getRequiredBodyParam('uid'));
+
+        return $this->asSuccess(Craft::t('quick-forms', 'Layout deleted.'));
     }
 
     /**

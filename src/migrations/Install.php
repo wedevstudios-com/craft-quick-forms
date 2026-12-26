@@ -175,6 +175,47 @@ class Install extends Migration
         $this->addForeignKey(null, Table::UPLOADS, ['submissionId'], Table::SUBMISSIONS, ['id'], 'SET NULL');
         $this->addForeignKey(null, Table::UPLOADS, ['assetId'], CraftTable::ELEMENTS, ['id'], 'SET NULL');
 
+        // Every email the plugin sends, written before it's queued by its ID, and kept as it went out for the log.
+        $this->createTable(Table::EMAILS, [
+            'id' => $this->primaryKey(),
+            'formId' => $this->integer(),
+            'submissionId' => $this->integer(),
+            'notificationUid' => $this->string(36),
+            // `notification`, `test`, `alert` or `digest`.
+            'kind' => $this->string(20)->notNull(),
+            // `queued`, `sending`, `sent`, `failed` or `skipped`.
+            'state' => $this->string(10)->notNull(),
+            'siteId' => $this->integer(),
+            'language' => $this->string(12),
+            'fromName' => $this->string(255)->notNull()->defaultValue(''),
+            'fromEmail' => $this->string(255)->notNull(),
+            // A JSON list of `{email, visitor}`: whether the address came from an answer.
+            'recipients' => $this->text()->notNull(),
+            'replyTo' => $this->string(255),
+            'subject' => $this->string(255)->notNull()->defaultValue(''),
+            'htmlBody' => $this->mediumText(),
+            'textBody' => $this->mediumText(),
+            // A JSON list of what to attach when it's sent: `pdf` and `files`.
+            'attachments' => $this->string(255),
+            // Whether the copy goes once it's sent, for forms that keep no answers.
+            'forget' => $this->boolean()->notNull()->defaultValue(false),
+            'attempts' => $this->smallInteger()->notNull()->defaultValue(0),
+            'error' => $this->text(),
+            'resendOf' => $this->integer(),
+            'userId' => $this->integer(),
+            'dateSent' => $this->dateTime(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createIndex(null, Table::EMAILS, ['state', 'dateUpdated']);
+        $this->createIndex(null, Table::EMAILS, ['formId', 'dateCreated']);
+        $this->createIndex(null, Table::EMAILS, ['submissionId']);
+        $this->addForeignKey(null, Table::EMAILS, ['formId'], Table::FORMS, ['id'], 'CASCADE');
+        $this->addForeignKey(null, Table::EMAILS, ['submissionId'], Table::SUBMISSIONS, ['id'], 'CASCADE');
+        $this->addForeignKey(null, Table::EMAILS, ['resendOf'], Table::EMAILS, ['id'], 'SET NULL');
+        $this->addForeignKey(null, Table::EMAILS, ['userId'], CraftTable::USERS, ['id'], 'SET NULL');
+
         // How far visitors get, counted per form and day without cookies: `view`, `start`, `page:<uid>`, `submit`.
         $this->createTable(Table::FUNNEL, [
             'id' => $this->primaryKey(),

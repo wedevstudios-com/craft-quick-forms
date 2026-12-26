@@ -256,8 +256,8 @@ final class Spam extends Component
     }
 
     /**
-     * "Not spam": makes a submission from a row, as it was sent, and takes the row out of the folder. The answers
-     * are not checked again; the person who marks it has read them.
+     * "Not spam": makes a submission from a row, as it was sent, and takes the row out of the folder, and sends the
+     * form's notifications for it. The answers are not checked again; the person who marks it has read them.
      */
     public function promote(int $id): Submission
     {
@@ -295,6 +295,17 @@ final class Spam extends Component
         } catch (\Throwable $e) {
             $transaction->rollBack();
             throw $e;
+        }
+
+        // Nothing was sent for it while it was spam: its notifications go now, as they would have then.
+        $site ??= Craft::$app->getSites()->getPrimarySite();
+        try {
+            Compat::withLanguage($submission->language ?: $site->language, static function() use ($plugin, $form, $document, $values, $site, $submission): void {
+                $resolved = $plugin->getLogic()->resolve($plugin->getDocuments()->normalize($document), $values)['values'];
+                $plugin->getNotifications()->queue($form, $plugin->getDocuments()->normalize($document), $resolved, $site, $submission, null);
+            });
+        } catch (\Throwable $e) {
+            Craft::$app->getErrorHandler()->logException($e);
         }
 
         return $submission;

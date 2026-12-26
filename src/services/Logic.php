@@ -143,6 +143,48 @@ final class Logic extends Component
     }
 
     /**
+     * Whether a group of conditions, such as a notification's "Send when", holds for answers that
+     * {@see resolve()} gave: hidden fields count as unanswered.
+     *
+     * @param array<string, mixed> $document Normalised
+     * @param array<string, mixed> $group
+     * @param array<string, mixed> $values Answers by field UID, as {@see resolve()} gives them
+     */
+    public function holds(array $document, array $group, array $values): bool
+    {
+        $types = Plugin::getInstance()->getFieldTypes();
+        $handles = [];
+        $byHandle = [];
+        foreach (Plugin::getInstance()->getDocuments()->fieldsOf($document) as $uid => $field) {
+            $handles[$uid] = $field['handle'];
+            $type = $types->of($field);
+            if ($type::hasValue()) {
+                $byHandle[$field['handle']] = $type::isComputed() ? ($values[$uid] ?? null) : $type->logicValue($values[$uid] ?? null);
+            }
+        }
+
+        return Resolver::test($group, $byHandle, $handles);
+    }
+
+    /**
+     * What's wrong with a group of conditions outside a rule, such as a notification's "Send when", by path.
+     *
+     * @param array<string, mixed> $document Normalised
+     * @return array<string, string>
+     */
+    public function checkConditions(array $document, mixed $group, string $path): array
+    {
+        $fields = Plugin::getInstance()->getDocuments()->fieldsOf($document);
+        $count = 0;
+        $errors = $this->checkGroup($group, $path, 1, $count, $fields, null);
+        if ($count > self::MAX_CONDITIONS) {
+            $errors[$path] = Craft::t('quick-forms', 'A rule can have {max} conditions at most.', ['max' => self::MAX_CONDITIONS]);
+        }
+
+        return $errors;
+    }
+
+    /**
      * Today's date in the site's time zone, for `today()` and `age()`.
      */
     public function today(): string

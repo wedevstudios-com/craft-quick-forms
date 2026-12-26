@@ -123,3 +123,80 @@
 .qf craft-radio-group > div + div {
   margin-top: 4px;
 }
+
+/* The delivery log. */
+.qf-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.qf-filter label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.qf-empty {
+  color: var(--gray-600, #606d7b);
+}
+.qf-pager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+.qf-state {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--gray-100, #edf0f4);
+  color: var(--gray-800, #33404d);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.qf-state--sent {
+  background: #d9f2e1;
+  color: #0e5a2a;
+}
+.qf-state--failed {
+  background: #fbe1e1;
+  color: #8a1414;
+}
+.qf-state--queued,
+.qf-state--sending {
+  background: #fff1cc;
+  color: #6b4b00;
+}
+.qf-email__meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 18px;
+  margin: 0 0 18px;
+}
+.qf-email__meta dt {
+  font-weight: 600;
+}
+.qf-email__meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.qf-email__error {
+  color: #8a1414;
+}
+.qf-email__resend {
+  margin-bottom: 18px;
+}
+.qf-email__frame {
+  width: 100%;
+  min-height: 480px;
+  border: 1px solid var(--gray-200, #dfe5ec);
+  border-radius: 4px;
+  background: #fff;
+}
+.qf-email__text pre {
+  white-space: pre-wrap;
+  padding: 12px;
+  background: var(--gray-050, #f3f7fc);
+  border-radius: 4px;
+}

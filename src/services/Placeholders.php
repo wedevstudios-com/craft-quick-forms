@@ -28,6 +28,12 @@ class Placeholders extends Component
     /** One line, without control characters, for email headers. */
     public const HEADER = 'header';
 
+    /** Values escaped for HTML, with their line breaks kept. */
+    public const HTML = 'html';
+
+    /** All the answers, in an email's message. */
+    public const ALL_ANSWERS = 'allAnswers';
+
     /** Anything written like a placeholder, known or not. */
     private const PATTERN = '/\{([a-z][a-zA-Z0-9_]*(?:[.:][a-zA-Z0-9_]+)*)\}/';
 
@@ -59,9 +65,12 @@ class Placeholders extends Component
      * @param array<string, mixed> $document
      * @return string[]
      */
-    public function unknown(string $template, array $document): array
+    public function unknown(string $template, array $document, bool $email = false): array
     {
         $known = array_diff(array_keys(self::definitions()), ['field:handle']);
+        if ($email) {
+            $known[] = self::ALL_ANSWERS;
+        }
         $documents = Plugin::getInstance()->getDocuments();
         $unknown = [];
         preg_match_all(self::PATTERN, $template, $matches);
@@ -81,18 +90,22 @@ class Placeholders extends Component
     /**
      * A text with its placeholders filled in. Unknown placeholders and fields without an answer become nothing.
      *
-     * @param array{document: array<string, mixed>, values?: array<string, mixed>, site?: ?Site, submission?: array{id?: int, uid?: string, date?: DateTimeInterface, url?: string}} $context
-     *   `values` holds the answers by field UID
-     * @param string $as {@see self::TEXT}, {@see self::URL} or {@see self::HEADER}
+     * @param array{document: array<string, mixed>, values?: array<string, mixed>, site?: ?Site, submission?: array{id?: int, uid?: string, date?: DateTimeInterface, url?: string}, allAnswers?: array{text: string, html: string}} $context
+     *   `values` holds the answers by field UID; `allAnswers` what `{allAnswers}` becomes in an email, as text and as HTML
+     * @param string $as {@see self::TEXT}, {@see self::URL}, {@see self::HEADER} or {@see self::HTML}
      */
     public function resolve(string $template, array $context, string $as = self::TEXT): string
     {
         $resolved = preg_replace_callback(self::PATTERN, function(array $match) use ($context, $as): string {
+            if ($match[1] === self::ALL_ANSWERS && isset($context['allAnswers']) && in_array($as, [self::TEXT, self::HTML], true)) {
+                return $context['allAnswers'][$as === self::HTML ? 'html' : 'text'];
+            }
             $value = $this->value($match[1], $context);
 
             return match ($as) {
                 self::URL => rawurlencode($value),
                 self::HEADER => $this->oneLine($value),
+                self::HTML => nl2br(htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), false),
                 default => $value,
             };
         }, $template) ?? '';

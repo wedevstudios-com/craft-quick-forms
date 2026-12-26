@@ -79,6 +79,24 @@ final class Settings extends Model
     /** How many hours an upload waits for its form to be sent before it's deleted. Saved answers keep theirs longer. */
     public int $pendingUploadHours = 24;
 
+    /** Emails like a confirmation, to an address a visitor gave, at most this many an hour to one address. */
+    public int $confirmationsPerAddress = 3;
+
+    /** And at most this many an hour from one connection. */
+    public int $confirmationsPerIp = 10;
+
+    /** Megabytes of attachments one email can take, in all. */
+    public float $attachmentLimit = 10;
+
+    /** Who gets alerts when an email fails, and the daily digest: addresses or an environment variable. */
+    public string $alertRecipients = '';
+
+    /** Whether the people who get alerts also get a digest each morning. */
+    public bool $sendDigest = false;
+
+    /** DKIM selectors to look for in the sender-domain check, besides the common ones. */
+    public string $dkimSelectors = '';
+
     /** The settings that are keys, which the settings screen shows as environment variable fields. */
     public const KEYS = [
         'turnstileSiteKey', 'turnstileSecretKey', 'recaptchaSiteKey', 'recaptchaSecretKey', 'hcaptchaSiteKey',
@@ -98,6 +116,13 @@ final class Settings extends Model
             [['recaptchaMinScore'], 'number', 'min' => 0, 'max' => 1],
             [['storeIpAddresses', 'includeCss', 'detectGibberish', 'captchaAfterConsent', 'allowSvgUploads'], 'boolean'],
             [['pendingUploadHours'], 'integer', 'min' => 1, 'max' => 720],
+            [['confirmationsPerAddress', 'confirmationsPerIp'], 'integer', 'min' => 1, 'max' => 1000],
+            [['attachmentLimit'], 'number', 'min' => 0.1, 'max' => 50],
+            [['sendDigest'], 'boolean'],
+            [['alertRecipients'], 'string', 'max' => 1000],
+            [['alertRecipients'], 'validateRecipients'],
+            [['dkimSelectors'], 'match', 'pattern' => '/^[A-Za-z0-9._\-\s,]*$/', 'message' => \Craft::t('quick-forms', 'Give selectors separated by commas, such as {example}.', ['example' => 's1, mail'])],
+            [['dkimSelectors'], 'string', 'max' => 500],
             [['whenScannerFails'], 'in', 'range' => ['refuse', 'accept']],
             [['uploadVolume'], 'validateUploadVolume'],
             [['virusScanner'], 'validateScanner'],
@@ -122,6 +147,20 @@ final class Settings extends Model
             $this->addError($attribute, \Craft::t('quick-forms', 'That volume doesn’t exist.'));
         } elseif (\wedevstudios\quickforms\helpers\Compat::volumeHasUrls($volume)) {
             $this->addError($attribute, \Craft::t('quick-forms', 'Files in that volume have public URLs. Choose a volume without them, so only people who may see submissions can download what visitors upload.'));
+        }
+    }
+
+    /**
+     * Addresses, separated by commas, or an environment variable that holds them.
+     */
+    public function validateRecipients(string $attribute): void
+    {
+        foreach (\wedevstudios\quickforms\services\Notifications::entries((string)$this->$attribute) as $entry) {
+            if (preg_match('/^\$[A-Z_][A-Z0-9_]*$/', $entry) !== 1 && filter_var($entry, FILTER_VALIDATE_EMAIL) === false) {
+                $this->addError($attribute, \Craft::t('quick-forms', '“{entry}” isn’t an email address.', ['entry' => mb_substr($entry, 0, 100)]));
+
+                return;
+            }
         }
     }
 

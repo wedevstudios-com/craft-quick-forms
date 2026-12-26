@@ -6,6 +6,7 @@ use Craft;
 use craft\base\Component;
 use craft\elements\Entry;
 use craft\models\Site;
+use Throwable;
 use wedevstudios\quickforms\elements\Submission;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\models\Form;
@@ -296,6 +297,13 @@ final class Submit extends Component
         }
         $plugin->getDrafts()->forget($form, Drafts::RESUME, $qf['resume'] ?? null);
         $plugin->getDrafts()->forget($form, Drafts::PARTIAL, $qf['partial'] ?? null);
+
+        // 6. Notifications: rows now, sent in the background. A problem here never costs the visitor their answers.
+        try {
+            $plugin->getNotifications()->queue($form, $document, $values, $site, $submission, $ip);
+        } catch (Throwable $e) {
+            Craft::$app->getErrorHandler()->logException($e);
+        }
 
         [$message, $redirect] = $this->next($document, $values, $site, $submission, $logic['redirect']);
 

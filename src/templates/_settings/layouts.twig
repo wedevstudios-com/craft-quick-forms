@@ -1,0 +1,83 @@
+{#
+  Email layouts: templates of the site's that notifications can be wrapped in, kept in project config. Each names a
+  template in the site's templates folder; the template itself is a file of the site's.
+#}
+{% import '_includes/forms.twig' as forms %}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+<div class="qf qf-screen">
+  <p class="qf-intro">{{ 'A layout is a template of your site that wraps a notification’s message, such as one with your logo. It’s rendered in Craft’s Twig sandbox and gets {vars}. Emails without a layout use the plugin’s own.'|t('quick-forms', {vars: 'subject, body, formName, siteName, siteUrl, language'}) }}</p>
+
+  {% if layouts is not empty %}
+    <table class="data fullwidth">
+      <caption class="visually-hidden">{{ 'Email layouts'|t('quick-forms') }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ 'Name'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Handle'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Template'|t('quick-forms') }}</th>
+          {% if not readOnly %}<th scope="col"><span class="visually-hidden">{{ 'Actions'|t('quick-forms') }}</span></th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for layout in layouts %}
+          <tr>
+            <th scope="row">{{ layout.name }}</th>
+            <td><code>{{ layout.handle }}</code></td>
+            <td><code>{{ layout.template }}</code></td>
+            {% if not readOnly %}
+              <td>
+                <form method="post" accept-charset="UTF-8">
+                  {{ actionInput('quick-forms/settings/delete-layout') }}
+                  {{ csrfInput() }}
+                  {{ hiddenInput('uid', layout.uid) }}
+                  <button type="submit" class="btn small">{{ 'Delete'|t('quick-forms') }}<span class="visually-hidden"> {{ layout.name }}</span></button>
+                </form>
+              </td>
+            {% endif %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="qf-empty">{{ 'No layouts yet.'|t('quick-forms') }}</p>
+  {% endif %}
+
+  {% if readOnly %}
+    <p class="light">{{ 'Layouts can’t be changed in this environment, because admin changes are turned off.'|t('quick-forms') }}</p>
+  {% else %}
+    <hr>
+    <h2>{{ 'Add a layout'|t('quick-forms') }}</h2>
+    <form method="post" accept-charset="UTF-8">
+      {{ actionInput('quick-forms/settings/save-layout') }}
+      {{ csrfInput() }}
+      {{ forms.textField({
+        label: 'Name'|t('quick-forms'),
+        id: 'layout-name',
+        name: 'name',
+        value: posted.name ?? '',
+        errors: errors.name is defined ? [errors.name] : [],
+        required: true,
+      }) }}
+      {{ forms.textField({
+        label: 'Handle'|t('quick-forms'),
+        id: 'layout-handle',
+        name: 'handle',
+        value: posted.handle ?? '',
+        class: 'code',
+        errors: errors.handle is defined ? [errors.handle] : [],
+        required: true,
+      }) }}
+      {{ forms.textField({
+        label: 'Template'|t('quick-forms'),
+        instructions: 'The path of a template in your site’s templates folder, such as {example}.'|t('quick-forms', {example: '`_emails/form.twig`'}),
+        id: 'layout-template',
+        name: 'template',
+        value: posted.template ?? '',
+        class: 'code',
+        errors: errors.template is defined ? [errors.template] : [],
+        required: true,
+      }) }}
+      <button type="submit" class="btn submit">{{ 'Add layout'|t('quick-forms') }}</button>
+    </form>
+  {% endif %}
+</div>

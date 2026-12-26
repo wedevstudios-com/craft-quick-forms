@@ -6,9 +6,11 @@ use Craft;
 use craft\helpers\UrlHelper;
 use craft\web\Response;
 use wedevstudios\quickforms\errors\InvalidFormException;
+use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\helpers\Permissions;
 use wedevstudios\quickforms\models\Form;
 use wedevstudios\quickforms\Plugin;
+use wedevstudios\quickforms\services\Emails;
 use wedevstudios\quickforms\services\Forms;
 use wedevstudios\quickforms\web\Access;
 use wedevstudios\quickforms\web\assets\builder\BuilderAsset;
@@ -29,6 +31,10 @@ final class BuilderController extends BaseController
             'save' => Access::change(Permissions::EDIT_FORMS),
             'preview' => Access::change(Permissions::EDIT_FORMS),
             'versions' => Access::change(Permissions::EDIT_FORMS),
+            'notifications' => Access::view(Permissions::EDIT_FORMS),
+            'notification-preview' => Access::change(Permissions::EDIT_FORMS),
+            'test-email' => Access::change(Permissions::EDIT_FORMS),
+            'sender-check' => Access::change(Permissions::EDIT_FORMS),
         ];
     }
 
@@ -46,6 +52,110 @@ final class BuilderController extends BaseController
                 'form' => $form,
                 'config' => Plugin::getInstance()->getBuilder()->config($form, $url),
             ]);
+    }
+
+    /**
+     * The form's notifications: the same builder, on its emails.
+     */
+    public function actionNotifications(int $formId): Response
+    {
+        $form = $this->form($formId);
+        $this->getView()->registerAssetBundle(BuilderAsset::class);
+        $url = UrlHelper::cpUrl("quick-forms/forms/$form->id/notifications");
+
+        return $this->asCpScreen()
+            ->title($form->name)
+            ->selectedSubnavItem('forms')
+            ->addCrumb(Craft::t('quick-forms', 'Forms'), 'quick-forms/forms')
+            ->contentTemplate('quick-forms/_forms/notifications', [
+                'form' => $form,
+                'config' => Plugin::getInstance()->getBuilder()->notificationsConfig($form, $url),
+            ]);
+    }
+
+    /**
+     * A notification of the builder's unsaved document as it would go out.
+     */
+    public function actionNotificationPreview(): YiiResponse
+    {
+        $form = $this->form((int)$this->request->getRequiredBodyParam('formId'));
+        $document = $this->document($form);
+        if ($document instanceof YiiResponse) {
+            return $document;
+        }
+        $preview = Plugin::getInstance()->getBuilder()->notificationPreview(
+            $form,
+            Plugin::getInstance()->getDocuments()->normalize($document),
+            (string)$this->request->getRequiredBodyParam('notification'),
+            Permissions::can(Permissions::VIEW_SUBMISSIONS),
+        );
+        if ($preview === null) {
+            return $this->answer(404, ['message' => Craft::t('quick-forms', 'That notification isn’t in the form.')]);
+        }
+
+        return $this->asJson(array_intersect_key($preview, array_flip(['subject', 'html', 'text', 'to', 'replyTo', 'from', 'source'])));
+    }
+
+    /**
+     * Sends a notification of the builder's document to the user, and only to them: with made-up answers, or the
+     * latest submission's when they may see submissions, and without attachments.
+     */
+    public function actionTestEmail(): YiiResponse
+    {
+        $form = $this->form((int)$this->request->getRequiredBodyParam('formId'));
+        $user = $this->user();
+        if ($user->email === null || $user->email === '') {
+            return $this->answer(400, ['message' => Craft::t('quick-forms', 'Your account has no email address to send the test to.')]);
+        }
+        if (!Plugin::getInstance()->getEmails()->allowTest((int)$user->id)) {
+            return $this->answer(429, ['message' => Craft::t('quick-forms', 'You’ve sent {max} tests in the last hour. Try again later.', ['max' => Emails::TESTS_PER_HOUR])]);
+        }
+        $document = $this->document($form);
+        if ($document instanceof YiiResponse) {
+            return $document;
+        }
+        $plugin = Plugin::getInstance();
+        $preview = $plugin->getBuilder()->notificationPreview(
+            $form,
+            $plugin->getDocuments()->normalize($document),
+            (string)$this->request->getRequiredBodyParam('notification'),
+            Permissions::can(Permissions::VIEW_SUBMISSIONS),
+        );
+        if ($preview === null) {
+            return $this->answer(404, ['message' => Craft::t('quick-forms', 'That notification isn’t in the form.')]);
+        }
+        $id = $plugin->getEmails()->create([
+            'formId' => $form->id,
+            'notificationUid' => $preview['notification']['uid'],
+            'kind' => Emails::KIND_TEST,
+            'siteId' => $preview['site']->id,
+            'language' => $preview['submission']?->language ?: $preview['site']->language,
+            'fromName' => $preview['fromName'],
+            'fromEmail' => $preview['fromEmail'],
+            'recipients' => [['email' => $user->email, 'visitor' => false]],
+            'replyTo' => $preview['replyTo'],
+            'subject' => Craft::t('quick-forms', 'Test: {subject}', ['subject' => $preview['subject']]),
+            'htmlBody' => $preview['html'],
+            'textBody' => $preview['text'],
+            'userId' => $user->id,
+        ]);
+        $plugin->getEmails()->queue($id);
+
+        return $this->asJson(['message' => Craft::t('quick-forms', 'A test is on its way to {email}.', ['email' => $user->email]), 'emailId' => $id]);
+    }
+
+    /**
+     * Whether mail from an address's domain is likely to arrive; the site's own sender when none is given.
+     */
+    public function actionSenderCheck(): YiiResponse
+    {
+        $email = trim((string)$this->request->getBodyParam('email', ''));
+        if ($email === '' || str_starts_with($email, '$')) {
+            $email = $email === '' ? Compat::mailFrom(null)['email'] : Compat::env($email);
+        }
+        $result = Plugin::getInstance()->getSenderCheck()->check($email);
+
+        return $this->asJson($result ?? ['verdict' => null, 'summary' => Craft::t('quick-forms', 'There’s no address to check.')]);
     }
 
     /**
@@ -69,7 +179,7 @@ final class BuilderController extends BaseController
         $changes = $plugin->getDocuments()->advancedChanges($form->document, $document);
         if ($changes !== [] && !Permissions::can(Permissions::EDIT_ADVANCED)) {
             return $this->answer(403, [
-                'message' => Craft::t('quick-forms', 'Only people who may change advanced form settings can change handles, hidden fields, spam protection, privacy settings or redirects.'),
+                'message' => Craft::t('quick-forms', 'Only people who may change advanced form settings can change handles, hidden fields, spam protection, privacy settings, redirects or who gets emails.'),
                 'changes' => $changes,
             ]);
         }

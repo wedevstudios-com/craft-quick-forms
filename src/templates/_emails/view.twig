@@ -1,0 +1,64 @@
+{# One email as it went out: who it went to, what happened, and its message. The HTML is shown in a sandboxed frame with no scripts. #}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% set states = {
+  queued: 'Waiting'|t('quick-forms'),
+  sending: 'Sending'|t('quick-forms'),
+  sent: 'Sent'|t('quick-forms'),
+  failed: 'Failed'|t('quick-forms'),
+  skipped: 'Not sent'|t('quick-forms'),
+} %}
+<div class="qf qf-screen qf-email">
+  <dl class="qf-email__meta">
+    <dt>{{ 'Status'|t('quick-forms') }}</dt>
+    <dd><span class="qf-state qf-state--{{ email.state }}">{{ states[email.state] ?? email.state }}</span>
+      {%- if email.dateSent %} · {{ email.dateSent|timestamp('short') }}{% endif %}
+      {%- if email.attempts > 1 %} · {{ '{count} tries'|t('quick-forms', {count: email.attempts}) }}{% endif %}</dd>
+    {% if email.error %}
+      <dt>{{ email.state == 'sent' ? 'Note'|t('quick-forms') : 'What went wrong'|t('quick-forms') }}</dt>
+      <dd class="qf-email__error">{{ email.error|nl2br }}</dd>
+    {% endif %}
+    <dt>{{ 'From'|t('quick-forms') }}</dt>
+    <dd>{{ email.fromName ? email.fromName ~ ' <' ~ email.fromEmail ~ '>' : email.fromEmail }}</dd>
+    <dt>{{ 'To'|t('quick-forms') }}</dt>
+    <dd>{{ email.recipients|column('email')|join(', ') ?: '—' }}</dd>
+    {% if email.replyTo %}
+      <dt>{{ 'Reply-To'|t('quick-forms') }}</dt>
+      <dd>{{ email.replyTo }}</dd>
+    {% endif %}
+    {% if form %}
+      <dt>{{ 'Form'|t('quick-forms') }}</dt>
+      <dd>{{ form.name }}{% if notification %} · {{ notification.name }}{% endif %}</dd>
+    {% endif %}
+    {% if email.submissionId %}
+      <dt>{{ 'Submission'|t('quick-forms') }}</dt>
+      <dd>#{{ email.submissionId }}</dd>
+    {% endif %}
+    {% if email.attachments is not empty %}
+      <dt>{{ 'Attachments'|t('quick-forms') }}</dt>
+      <dd>{{ email.attachments|map(a => a == 'pdf' ? 'A PDF of the answers'|t('quick-forms') : 'Uploaded files'|t('quick-forms'))|join(', ') }}</dd>
+    {% endif %}
+    {% if email.resendOf %}
+      <dt>{{ 'Sent again from'|t('quick-forms') }}</dt>
+      <dd><a href="{{ cpUrl('quick-forms/emails/' ~ email.resendOf) }}">{{ 'Email {id}'|t('quick-forms', {id: email.resendOf}) }}</a></dd>
+    {% endif %}
+  </dl>
+
+  {% if email.htmlBody is not null %}
+    {% if canResend and email.state not in ['queued', 'sending'] and email.recipients is not empty %}
+      <form method="post" accept-charset="UTF-8" class="qf-email__resend">
+        {{ actionInput('quick-forms/emails/resend') }}
+        {{ csrfInput() }}
+        {{ hiddenInput('emailId', email.id) }}
+        <button type="submit" class="btn">{{ 'Send again'|t('quick-forms') }}</button>
+      </form>
+    {% endif %}
+    <h2>{{ 'Message'|t('quick-forms') }}</h2>
+    <iframe class="qf-email__frame" title="{{ 'The email’s message'|t('quick-forms') }}" sandbox srcdoc="{{ email.htmlBody }}"></iframe>
+    <details class="qf-email__text">
+      <summary>{{ 'Plain text'|t('quick-forms') }}</summary>
+      <pre>{{ email.textBody }}</pre>
+    </details>
+  {% else %}
+    <p class="light">{{ 'The message wasn’t kept: this form keeps no answers.'|t('quick-forms') }}</p>
+  {% endif %}
+</div>

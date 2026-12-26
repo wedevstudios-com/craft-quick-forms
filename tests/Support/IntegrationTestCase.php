@@ -46,6 +46,8 @@ abstract class IntegrationTestCase extends TestCase
         $this->settings = Plugin::getInstance()->getSettings()->getAttributes();
         $this->storedSettings = Craft::$app->getProjectConfig()->get(self::SETTINGS);
         self::stayOffline();
+        // Emails land in a list, never at a mail server.
+        CapturedMail::start();
     }
 
     /**

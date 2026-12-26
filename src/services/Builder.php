@@ -4,6 +4,12 @@ namespace wedevstudios\quickforms\services;
 
 use Craft;
 use craft\base\Component;
+use craft\db\Query;
+use craft\db\Table as CraftTable;
+use craft\elements\User;
+use craft\helpers\UrlHelper;
+use wedevstudios\quickforms\db\Table;
+use wedevstudios\quickforms\elements\Submission;
 use wedevstudios\quickforms\fields\FieldType;
 use wedevstudios\quickforms\fields\TextLike;
 use wedevstudios\quickforms\helpers\Compat;
@@ -68,6 +74,146 @@ class Builder extends Component
             'messages' => $this->messages(),
             'maxBytes' => Documents::MAX_BYTES,
         ];
+    }
+
+    /**
+     * What the notifications screen starts with: the builder's config, and what emails need.
+     *
+     * @return array<string, mixed>
+     */
+    public function notificationsConfig(Form $form, string $postUrl): array
+    {
+        $plugin = Plugin::getInstance();
+        $user = Craft::$app->getUser()->getIdentity();
+        $settings = $plugin->getSettings();
+        $placeholders = [];
+        foreach (Placeholders::definitions() as $name => $definition) {
+            if ($name !== 'field:handle') {
+                $placeholders[] = ['token' => '{' . $name . '}', 'label' => $definition['label']];
+            }
+        }
+        $recent = [];
+        if (Permissions::can(Permissions::VIEW_SUBMISSIONS)) {
+            foreach ($plugin->getEmails()->find(['formId' => $form->id], 8) as $email) {
+                $recent[] = [
+                    'id' => $email['id'],
+                    'subject' => $email['subject'],
+                    'state' => $email['state'],
+                    'notificationUid' => $email['notificationUid'],
+                    'to' => array_column($email['recipients'], 'email'),
+                    'date' => Craft::$app->getFormatter()->asDatetime($email['dateSent'] ?? $email['dateCreated'], 'short'),
+                    'url' => UrlHelper::cpUrl("quick-forms/emails/{$email['id']}"),
+                ];
+            }
+        }
+
+        return [
+            'view' => 'notifications',
+            'blank' => $plugin->getNotifications()->blank(),
+            'layouts' => array_values(array_map(static fn(array $layout): array => ['handle' => $layout['handle'], 'name' => $layout['name']], $plugin->getEmailLayouts()->all())),
+            'defaultFrom' => Compat::mailFrom(Craft::$app->getSites()->getPrimarySite()->id),
+            'myEmail' => $user instanceof User ? $user->email : null,
+            'placeholders' => $placeholders,
+            'emailLimits' => [
+                'notifications' => Notifications::MAX_NOTIFICATIONS,
+                'recipients' => Notifications::MAX_RECIPIENTS,
+                'routes' => Notifications::MAX_ROUTES,
+                'body' => Notifications::MAX_BODY,
+            ],
+            'addressTypes' => Notifications::ADDRESS_TYPES,
+            'routeTypes' => Notifications::ROUTE_TYPES,
+            'confirmationCap' => $settings->confirmationsPerAddress,
+            'attachmentLimit' => Uploads::size((int)round($settings->attachmentLimit * 1024 * 1024)),
+            'canSeeAnswers' => Permissions::can(Permissions::VIEW_SUBMISSIONS),
+            'recentEmails' => $recent,
+            'logUrl' => Permissions::can(Permissions::VIEW_SUBMISSIONS) ? UrlHelper::cpUrl('quick-forms/emails', ['formId' => $form->id]) : null,
+        ] + $this->config($form, $postUrl);
+    }
+
+    /**
+     * A notification of an unsaved document as it would go out: with the answers of the form's latest
+     * submission when the user may see submissions and there is one, or with made-up answers.
+     *
+     * @param array<string, mixed> $document Normalised
+     * @return array<string, mixed>|null `subject`, `html`, `text`, `to`, `replyTo`, `from` and `source` (where the
+     *     answers came from) for the screen; `values`, `site`, `submission` and `notification` for a test send
+     */
+    public function notificationPreview(Form $form, array $document, string $uid, bool $realAnswers): ?array
+    {
+        $plugin = Plugin::getInstance();
+        $notification = array_column($document['notifications'], null, 'uid')[strtolower($uid)] ?? null;
+        if ($notification === null) {
+            return null;
+        }
+        // The latest by its ID: element queries order differently on Craft 5 and 6.
+        $latest = $realAnswers
+            ? (new Query())->select(['s.id'])->from(['s' => Table::SUBMISSIONS])
+                ->innerJoin(['e' => CraftTable::ELEMENTS], '[[e.id]] = [[s.id]]')
+                ->where(['s.formId' => $form->id, 'e.dateDeleted' => null])
+                ->orderBy(['s.id' => SORT_DESC])->limit(1)->scalar()
+            : false;
+        $submission = $latest !== false && $latest !== null ? Submission::find()->id((int)$latest)->status(null)->one() : null;
+        if ($submission !== null && !Compat::canView($submission)) {
+            $submission = null;
+        }
+        $site = ($submission?->fromSiteId !== null ? Craft::$app->getSites()->getSiteById($submission->fromSiteId) : null)
+            ?? Craft::$app->getSites()->getPrimarySite();
+        $values = $submission !== null
+            ? $plugin->getLogic()->resolve($document, $submission->getAnswers())['values']
+            : $this->sampleValues($document);
+        $email = $plugin->getNotifications()->render($document, $notification, $values, $site, $submission);
+
+        return [
+            'subject' => $email['subject'],
+            'html' => $email['html'],
+            'text' => $email['text'],
+            'to' => array_column($email['recipients'], 'email'),
+            'replyTo' => $email['replyTo'],
+            'from' => $email['fromName'] !== '' ? "{$email['fromName']} <{$email['fromEmail']}>" : $email['fromEmail'],
+            'source' => $submission !== null
+                ? Craft::t('quick-forms', 'With the answers of submission {id}, sent {date}.', ['id' => $submission->id, 'date' => Craft::$app->getFormatter()->asDatetime($submission->dateCreated, 'short')])
+                : Craft::t('quick-forms', 'With made-up answers.'),
+            'fromName' => $email['fromName'],
+            'fromEmail' => $email['fromEmail'],
+            'values' => $values,
+            'site' => $site,
+            'submission' => $submission,
+            'notification' => $notification,
+        ];
+    }
+
+    /**
+     * Made-up answers for a preview: one for each field that has a plain answer.
+     *
+     * @param array<string, mixed> $document
+     * @return array<string, mixed>
+     */
+    public function sampleValues(array $document): array
+    {
+        $types = Plugin::getInstance()->getFieldTypes();
+        $values = [];
+        foreach (Plugin::getInstance()->getDocuments()->fieldsOf($document) as $uid => $field) {
+            $type = $types->of($field);
+            if (!$type::hasValue() || $type::isComputed()) {
+                continue;
+            }
+            $options = array_column($field['settings']['options'] ?? [], 'value');
+            $value = match (true) {
+                in_array($field['type'], Notifications::ADDRESS_TYPES, true) => 'someone@example.com',
+                $type::valueKind() === 'text' => Craft::t('quick-forms', 'An answer to “{label}”', ['label' => $field['label'] ?? $field['handle']]),
+                $type::valueKind() === 'number' => 42,
+                $type::valueKind() === 'date' => (new \DateTime())->format('Y-m-d'),
+                $type::valueKind() === 'choice' => $options[0] ?? null,
+                $type::valueKind() === 'list' => array_slice($options, 0, 1),
+                $type::valueKind() === 'bool' => true,
+                default => null,
+            };
+            if ($value !== null) {
+                $values[$uid] = $value;
+            }
+        }
+
+        return $values;
     }
 
     /**
@@ -311,11 +457,14 @@ class Builder extends Component
         };
         // BUILDER MESSAGES START
         $t('+ {count} more');
+        $t('A PDF of the answers');
         $t('A calculation can be {max, number} characters at most.');
         $t('A calculation can’t use its own result.');
         $t('A field that’s gone');
         $t('A form can have {max} fields at most.');
         $t('A form can have {max} pages at most.');
+        $t('A form that keeps no answers can’t attach them.');
+        $t('A layout that’s gone');
         $t('A page can have {max} rows at most.');
         $t('Accessibility check');
         $t('Actions');
@@ -323,33 +472,50 @@ class Builder extends Component
         $t('Add');
         $t('Add a choice');
         $t('Add a condition');
+        $t('Add a dropdown or radio buttons field first, such as “Department”.');
         $t('Add a field');
         $t('Add a field inside');
         $t('Add a field to the calculation');
         $t('Add a group');
         $t('Add a page');
         $t('Add a rule');
+        $t('Add an answer…');
+        $t('Add notification');
+        $t('Add the answer to an email field to “{label}”');
         $t('Added page {num}.');
         $t('Added “{label}”.');
         $t('Address');
+        $t('Addresses for “{answer}”');
+        $t('Addresses, separated by commas, or an environment variable such as {example}. Add the answer to an email field to send it to the person who filled the form in.');
         $t('Advanced');
         $t('All changes saved');
+        $t('All of this form’s emails');
+        $t('All the answers');
+        $t('Also send it to people chosen by an answer');
         $t('Always show the send button');
         $t('Always show this field');
         $t('Always show this page');
+        $t('Answer');
         $t('Answer for condition {num}');
+        $t('Answers');
         $t('Answers for condition {num}');
         $t('At first');
+        $t('Attach');
         $t('Back to “{label}”');
+        $t('Bold');
         $t('Builder');
         $t('By');
+        $t('By the answer to');
         $t('Change');
+        $t('Checking the sender’s domain…');
         $t('Checks');
         $t('Choice {num} is chosen at first');
         $t('Choose a field to change its settings, or a page to rename it.');
+        $t('Choose a notification, or add one.');
         $t('Choose a type to add it after the selected field, or drag it onto the form.');
         $t('Choose…');
         $t('Chosen at first');
+        $t('Chosen by an answer');
         $t('Clear the answers');
         $t('Close');
         $t('Close the check');
@@ -361,19 +527,34 @@ class Builder extends Component
         $t('Current');
         $t('Delete');
         $t('Delete field');
+        $t('Delete notification');
         $t('Delete page');
+        $t('Delete the notification “{name}”?');
+        $t('Deleted “{label}”.');
         $t('Deleted “{label}”. Undo brings it back.');
         $t('Desktop');
+        $t('Details');
         $t('Drag to move');
         $t('Duplicate');
         $t('Each save keeps a version. Restoring one saves a copy of it as the newest, so nothing is lost.');
+        $t('Email layout');
+        $t('Email {id}');
+        $t('Emails to a visitor’s address: at most {max} an hour to one address.');
+        $t('Empty, it’s the sender in Craft’s email settings.');
+        $t('Every time the form is sent');
+        $t('Failed');
         $t('Field for condition {num}');
         $t('Find a field type');
         $t('Fix the settings the save would refuse, then preview again.');
         $t('Fixed.');
+        $t('For you: the list and the delivery log show it.');
         $t('Form');
         $t('Form rules');
         $t('Form saved.');
+        $t('Formatting');
+        $t('From');
+        $t('From address');
+        $t('From name');
         $t('General');
         $t('Go to the field');
         $t('Group of conditions');
@@ -381,15 +562,22 @@ class Builder extends Component
         $t('Hide it when…');
         $t('History');
         $t('How templates, placeholders and exports name the field.');
+        $t('Insert an answer into the message');
+        $t('Insert an answer into the subject');
+        $t('Insert…');
         $t('It can’t go further that way.');
+        $t('Italic');
         $t('Label');
         $t('Label hidden');
         $t('Label of choice {num}');
+        $t('Link');
+        $t('List');
         $t('Load theirs');
         $t('Loading the preview…');
         $t('Loading the versions…');
         $t('Logic');
         $t('Look');
+        $t('Message');
         $t('Move back');
         $t('Move cancelled.');
         $t('Move choice {num} down');
@@ -407,15 +595,29 @@ class Builder extends Component
         $t('Move “{label}” up');
         $t('Moving “{label}”. Arrow keys move it, Page Up and Page Down move it to another page, Enter puts it down, Escape puts it back.');
         $t('Moving “{label}”: arrow keys move it, Enter puts it down, Escape puts it back.');
+        $t('Name');
+        $t('Needs fixing');
         $t('No answer');
         $t('No field type matches.');
+        $t('No notifications yet. Add one to email the team, or the person who filled the form in, when it’s sent.');
+        $t('No one: the answers gave no address.');
+        $t('None yet. Emails show here once the form is sent.');
+        $t('Not sent');
         $t('Note');
         $t('Nothing found. The check looks for missing labels, placeholders used as labels, missing autocomplete, colour used alone, headings that skip a level and captchas with puzzles.');
+        $t('Nothing is sent for answers caught as spam. If you mark one as not spam, its emails go then.');
+        $t('Notification {num}');
+        $t('Notifications');
         $t('Numbers, + - * / % ^, brackets, comparisons such as > and ==, and the functions abs, round, floor, ceil, min, max, sum, avg, count, if, length, contains, number, today, year, month, day, weekday, days, addDays and age. For a group’s or repeater’s field, write {example}.');
+        $t('Off');
+        $t('On');
         $t('One thing to look at. It doesn’t stop you saving.');
         $t('Only people who may change advanced form settings can change hidden fields.');
         $t('Only people who may change advanced form settings can change these.');
+        $t('Only people who may change advanced form settings can change who gets emails.');
+        $t('Only when…');
         $t('Option {num}');
+        $t('Optional. Where replies go: an address, or the answer to an email field.');
         $t('Page deleted. Its fields moved to the page before it.');
         $t('Page moved to place {num}.');
         $t('Page name');
@@ -425,7 +627,9 @@ class Builder extends Component
         $t('Phone');
         $t('Preview');
         $t('Preview of the form');
+        $t('Preview with a recent submission');
         $t('Put down. {where}');
+        $t('Recent emails');
         $t('Redo');
         $t('Redone.');
         $t('Remove');
@@ -433,6 +637,7 @@ class Builder extends Component
         $t('Remove condition {num}');
         $t('Remove group');
         $t('Remove “{label}”');
+        $t('Reply-To');
         $t('Required');
         $t('Restore');
         $t('Restoring a version loses your unsaved changes. Restore version {num}?');
@@ -445,6 +650,10 @@ class Builder extends Component
         $t('Saved');
         $t('Saving…');
         $t('See what shows, and what calculations come to, for some answers. Every page shows at once here.');
+        $t('Send a test to me');
+        $t('Send to');
+        $t('Sending');
+        $t('Sent');
         $t('Set autocomplete to “{value}”');
         $t('Settings');
         $t('Show it only when…');
@@ -456,50 +665,66 @@ class Builder extends Component
         $t('Skip it when…');
         $t('Starts with https://, http:// or /. Answers can go in as placeholders, such as {example}.');
         $t('Status');
+        $t('Subject');
         $t('Tablet');
         $t('Templates use it, so only people who may change advanced form settings can change it.');
         $t('Text in the calculation needs a closing quotation mark.');
         $t('That row is full.');
+        $t('The From address is always yours. A visitor’s address can only go in Reply-To.');
         $t('The calculation needs “{token}” here.');
         $t('The calculation stops before it’s complete.');
         $t('The calculation uses “{name}”, which isn’t one of its functions.');
+        $t('The email’s message');
         $t('The first rule whose conditions hold sends people to its address. When none holds, the form’s own setting decides.');
         $t('The first rule whose conditions hold sets the status. When none holds, submissions get the default status.');
         $t('The form couldn’t be saved.');
         $t('The form couldn’t be saved. Check your connection, then try again.');
         $t('The heading “{name}” skips a level. Use level {level} here.');
         $t('The preview couldn’t be made.');
+        $t('The standard layout');
         $t('The status of a new submission');
+        $t('The test couldn’t be sent.');
         $t('The version couldn’t be restored.');
         $t('The versions couldn’t be loaded.');
         $t('There’s no field with the handle “{handle}” to calculate with.');
         $t('There’s something unexpected in the calculation: “{token}”.');
         $t('This calculation has too many brackets inside each other.');
         $t('This page has no fields yet. Choose a field type, or drag one here.');
+        $t('To');
         $t('Try answers');
         $t('Two fields on one page are called “{name}”. Screen reader users can’t tell them apart.');
         $t('Type of the new field');
         $t('Undo');
         $t('Undone.');
         $t('Unsaved changes');
+        $t('Untitled');
+        $t('Up to {max} in all. Files past it are left out.');
+        $t('Uploaded files');
         $t('Use level {level}');
         $t('Value');
         $t('Value of choice {num}');
         $t('Version');
         $t('Versions');
+        $t('Waiting');
         $t('What a calculation can use');
+        $t('What it says');
         $t('When');
+        $t('When it’s sent');
         $t('When the send button shows');
         $t('When this field shows');
         $t('When this page shows');
         $t('Where people go after sending');
+        $t('Who gets it');
         $t('Width');
+        $t('Working…');
         $t('Write a field in a calculation as its handle in curly brackets, such as {example}.');
         $t('Write the calculation.');
+        $t('Your account has no email address to send a test to.');
         $t('Your unsaved changes will be lost.');
         $t('all of these are true');
         $t('any of these is true');
         $t('beside {fields}, place {index} of {count}');
+        $t('bold text');
         $t('contains');
         $t('doesn’t contain');
         $t('doesn’t include');
@@ -524,10 +749,13 @@ class Builder extends Component
         $t('is one of');
         $t('isn’t');
         $t('isn’t checked');
+        $t('italic text');
+        $t('link text');
         $t('on its own');
         $t('rule {num}');
         $t('starts with');
         $t('version {num}');
+        $t('{allAnswers} puts in every answer. **Bold**, _italic_, [a link](https://…) and lines that start with “- ” become formatting; answers are never read as formatting.');
         $t('{count} things to look at. They don’t stop you saving.');
         $t('{label} (copy)');
         $t('{type} inside “{label}”');
@@ -537,6 +765,9 @@ class Builder extends Component
         $t('“{name}” in the calculation has the wrong number of values.');
         $t('“{name}” shows only a placeholder, which disappears as people type. Show its label.');
         $t('“{name}” uses colour alone to say something. Say it in words too.');
+
+
+
 
         // BUILDER MESSAGES END
 

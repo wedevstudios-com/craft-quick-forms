@@ -1,9 +1,10 @@
 import { render } from 'preact';
 import { App } from './App.jsx';
+import { NotificationsApp } from './components/Notifications.jsx';
 import './builder.css';
 
 /**
- * Starts the builder in every element that asks for it. The page gives the form and the strings it needs as
+ * Starts the builder, or a form's notifications, in every element that asks for it. The page gives the form and the strings it needs as
  * JSON in `data-builder`; the builder holds nothing of its own on the server.
  */
 export function mount(element) {
@@ -13,7 +14,7 @@ export function mount(element) {
   element.dataset.builderMounted = '1';
   const config = JSON.parse(element.dataset.builder || '{}');
   element.replaceChildren();
-  render(<App config={config} />, element);
+  render(config.view === 'notifications' ? <NotificationsApp config={config} /> : <App config={config} />, element);
 }
 
 function mountAll(root = document) {
