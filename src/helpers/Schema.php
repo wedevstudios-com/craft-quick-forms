@@ -10,8 +10,8 @@ use craft\helpers\StringHelper;
  * settings. Values of the wrong type are refused, not converted, so a broken import is noticed.
  *
  * A description maps each setting to its rules:
- * - `type`: `string` (one line), `text` (lines), `int`, `number`, `bool`, `enum`, `uid`, `date` (Y-m-d) or `options`
- *   (the choices of a choice field);
+ * - `type`: `string` (one line), `text` (lines), `int`, `number`, `bool`, `enum`, `uid`, `date` (Y-m-d), `options`
+ *   (the choices of a choice field) or `fields` (the fields a group, repeater or table holds);
  * - `default`: what a missing setting gets;
  * - `max` and `min`: the longest text, the most options, or the highest and lowest number;
  * - `values`: what an `enum` may be;
@@ -118,6 +118,12 @@ final class Schema
             'uid' => is_string($value) && StringHelper::isUUID($value) ? null : Craft::t('quick-forms', 'This must be a UID.'),
             'date' => is_string($value) && ($value === '' || self::isDate($value)) ? null : Craft::t('quick-forms', 'This must be a date as YYYY-MM-DD.'),
             'options' => self::checkOptions($value, $max ?? 1000),
+            // A group's, repeater's or table's own fields; services\Documents checks each.
+            'fields' => match (true) {
+                !is_array($value) || !array_is_list($value) => Craft::t('quick-forms', 'This must be a list of fields.'),
+                count($value) > ($max ?? 20) => Craft::t('quick-forms', 'This can hold {max} fields at most.', ['max' => $max ?? 20]),
+                default => null,
+            },
             default => Craft::t('quick-forms', 'This setting doesn’t exist.'),
         };
     }

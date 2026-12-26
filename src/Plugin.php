@@ -26,10 +26,13 @@ use wedevstudios\quickforms\helpers\Permissions;
 use wedevstudios\quickforms\models\Settings;
 use wedevstudios\quickforms\services\Builder;
 use wedevstudios\quickforms\services\Documents;
+use wedevstudios\quickforms\services\Drafts;
 use wedevstudios\quickforms\services\EmailLayouts;
 use wedevstudios\quickforms\services\FieldTypes;
 use wedevstudios\quickforms\services\FormFiles;
 use wedevstudios\quickforms\services\Forms;
+use wedevstudios\quickforms\services\Funnel;
+use wedevstudios\quickforms\services\Logic;
 use wedevstudios\quickforms\services\Placeholders;
 use wedevstudios\quickforms\services\Renderer;
 use wedevstudios\quickforms\services\Spam;
@@ -71,10 +74,13 @@ class Plugin extends BasePlugin
             'components' => [
                 'builder' => Builder::class,
                 'documents' => Documents::class,
+                'drafts' => Drafts::class,
                 'emailLayouts' => EmailLayouts::class,
                 'fieldTypes' => FieldTypes::class,
                 'formFiles' => FormFiles::class,
+                'funnel' => Funnel::class,
                 'forms' => Forms::class,
+                'logic' => Logic::class,
                 'placeholders' => Placeholders::class,
                 'renderer' => Renderer::class,
                 'spam' => Spam::class,
@@ -117,6 +123,16 @@ class Plugin extends BasePlugin
         return $this->get('documents');
     }
 
+    public function getDrafts(): Drafts
+    {
+        return $this->get('drafts');
+    }
+
+    public function getFunnel(): Funnel
+    {
+        return $this->get('funnel');
+    }
+
     public function getEmailLayouts(): EmailLayouts
     {
         return $this->get('emailLayouts');
@@ -135,6 +151,11 @@ class Plugin extends BasePlugin
     public function getForms(): Forms
     {
         return $this->get('forms');
+    }
+
+    public function getLogic(): Logic
+    {
+        return $this->get('logic');
     }
 
     public function getPlaceholders(): Placeholders
@@ -314,10 +335,12 @@ class Plugin extends BasePlugin
     private function registerGarbageCollection(): void
     {
         // Forms in the trash longer than `softDeleteDuration` go for good, with their versions and translations.
-        // The spam folder keeps what it caught for `spamRetentionDays`.
+        // The spam folder keeps what it caught for `spamRetentionDays`; resume links and partial entries go when they
+        // expire.
         ClassEvents::on(Gc::class, Gc::EVENT_RUN, static function(): void {
             Compat::hardDelete(Table::FORMS);
             Plugin::getInstance()->getSpam()->deleteExpired();
+            Plugin::getInstance()->getDrafts()->deleteExpired();
         });
     }
 }

@@ -55,6 +55,8 @@ class SubmitController extends BaseController
         $settings = $form->document['settings'];
         $stamp = $tokens->issue($form->uid);
         $nonce = explode('.', $stamp)[1];
+        // The script asks for this when a visitor first moves into the form.
+        Plugin::getInstance()->getFunnel()->count($form, 'start');
 
         return $this->asJson(array_filter([
             'form' => $form->uid,
@@ -63,19 +65,28 @@ class SubmitController extends BaseController
             'proof' => $settings['proofOfWork'] ? $tokens->challenge($nonce) : null,
             'wait' => (int)$settings['minSeconds'],
             'csrf' => Compat::csrfTokenForOldBrowsers(),
+            // For `today()` in calculations, in the site's time zone.
+            'today' => Plugin::getInstance()->getLogic()->today(),
         ], static fn($value) => $value !== null));
     }
 
     /**
      * Sends a form, on Craft 5 (Craft 6 takes posts on the page itself: {@see \wedevstudios\quickforms\compat\craft6\SitePosts}).
      * With JavaScript the answer is JSON; without, a redirect, or nothing, so that Craft renders the page the form
-     * is on and the form shows its result.
+     * is on and the form shows its result. A post with `qf[do]` is one of the script's other requests
+     * ({@see \wedevstudios\quickforms\services\Submit::act()}).
      */
     public function actionIndex(): ?YiiResponse
     {
         $qf = $this->request->getBodyParam('qf');
         $form = $this->form(is_array($qf) ? ($qf['form'] ?? null) : null);
         $body = $this->request->getBodyParams();
+        $do = is_array($qf) ? ($qf['do'] ?? null) : null;
+        if (is_string($do) && $do !== '') {
+            [$status, $answer] = Plugin::getInstance()->getSubmit()->act($form, $do, is_array($body) ? $body : [], Craft::$app->getSites()->getCurrentSite());
+
+            return $this->asJson($answer)->setStatusCode($status);
+        }
         $result = Plugin::getInstance()->getSubmit()->submit($form, is_array($body) ? $body : [], Craft::$app->getSites()->getCurrentSite());
 
         if ($this->request->getAcceptsJson()) {

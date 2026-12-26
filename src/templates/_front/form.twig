@@ -1,9 +1,13 @@
 {#-
   Quick Forms: a form. To change it, copy this file to templates/_quick-forms/form.twig in your project.
-  Everything here is plain values, escaped on output. `formAttributes`, `hiddenInputs`, `captcha.attributes` and
-  each field's `attributes` and `wrapperAttributes` are HTML that the plugin built and escaped; the attribute
-  lists start with a space (`<form{{ formAttributes|raw }}>`). Keep the honeypot (`qf[url]`) hidden with your
-  visually-hidden class: spam checks call any post that fills it in spam.
+  Everything here is plain values, escaped on output. `formAttributes`, `hiddenInputs`, `captcha.attributes`, each
+  page's `attributes` and each field's `attributes` and `wrapperAttributes` are HTML that the plugin built and
+  escaped; the attribute lists start with a space (`<form{{ formAttributes|raw }}>`). Keep the honeypot (`qf[url]`)
+  hidden with your visually-hidden class: spam checks call any post that fills it in spam.
+
+  Forms with more than one page show every page without JavaScript; the script shows one at a time, with the
+  progress, the Back and Next buttons, and the review step. Keep the `data-qf-…` attributes: the script finds the
+  parts by them.
 -#}
 <div id="{{ id }}" class="{{ classes.root }}" data-qf-root>
   <form{{ formAttributes|raw }}>
@@ -16,8 +20,18 @@
         {%- endfor %}
       </ul>
     </div>
+    <div class="{{ classes.saved }}" tabindex="-1" role="status" data-qf-saved hidden></div>
+    {% if progress %}
+    <div class="{{ classes.progress }}" data-qf-progress hidden>
+      <p class="{{ classes.progressText }}" id="{{ progress.id }}" data-qf-progress-text></p>
+      <progress class="{{ classes.progressBar }}" max="1" value="0" aria-labelledby="{{ progress.id }}" data-qf-progress-bar></progress>
+    </div>
+    {% endif %}
     {% for page in pages %}
-    <div class="{{ classes.page }}">
+    <div{{ page.attributes|raw }}>
+      {% if multiPage %}
+      <h2 class="{{ classes.pageTitle }}" id="{{ page.titleId }}" tabindex="-1" data-qf-page-title>{{ page.label }}</h2>
+      {% endif %}
       {% for row in page.rows %}
       <div class="{{ classes.row }}">
         {% for field in row.fields %}
@@ -27,6 +41,12 @@
       {% endfor %}
     </div>
     {% endfor %}
+    {% if review %}
+    <div class="{{ classes.review }}" data-qf-review hidden>
+      <h2 class="{{ classes.reviewTitle }}" id="{{ review.id }}" tabindex="-1" data-qf-review-title>{{ review.title }}</h2>
+      <div data-qf-review-list></div>
+    </div>
+    {% endif %}
     {% if honeypot %}
     <div class="{{ classes.visuallyHidden }}" aria-hidden="true">
       <label for="{{ honeypot.id }}">{{ honeypot.label }}</label>
@@ -38,7 +58,14 @@
     {% endif %}
     <div class="{{ classes.visuallyHidden }}" role="status" data-qf-status></div>
     <div class="{{ classes.actions }}">
-      <button type="submit" class="{{ classes.button }}">{{ submitLabel }}</button>
+      {% if multiPage %}
+      <button type="button" class="{{ classes.secondaryButton }}" data-qf-back hidden>{{ backLabel }}</button>
+      <button type="button" class="{{ classes.button }}" data-qf-next hidden>{{ nextLabel }}</button>
+      {% endif %}
+      <button type="submit" class="{{ classes.button }}" data-qf-submit{% if submitHidden %} hidden data-qf-off{% endif %}>{{ submitLabel }}</button>
+      {% if saveLabel %}
+      <button type="button" class="{{ classes.secondaryButton }}" data-qf-save hidden>{{ saveLabel }}</button>
+      {% endif %}
     </div>
   </form>
 </div>

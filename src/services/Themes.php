@@ -24,6 +24,9 @@ final class Themes extends Component
         'error', 'input', 'inputInvalid', 'textarea', 'select', 'choices', 'choice', 'choiceHorizontal',
         'choiceInput', 'choiceLabel', 'affix', 'affixText', 'heading', 'paragraph', 'summary', 'summaryTitle',
         'summaryList', 'summaryLink', 'captcha', 'actions', 'button', 'success', 'visuallyHidden',
+        // Pages, calculations, groups, repeaters and tables, the review step and resume links.
+        'pageTitle', 'progress', 'progressText', 'progressBar', 'secondaryButton', 'output', 'group', 'items', 'item',
+        'itemTitle', 'table', 'review', 'reviewTitle', 'reviewList', 'reviewTerm', 'reviewAnswer', 'saved', 'savedLink',
     ];
 
     /**
@@ -68,6 +71,7 @@ final class Themes extends Component
         }
         $classes['textarea'] = 'qf-input qf-textarea';
         $classes['select'] = 'qf-input qf-select';
+        $classes['secondaryButton'] = 'qf-button qf-button--secondary';
 
         return $classes;
     }
@@ -114,6 +118,24 @@ final class Themes extends Component
             'button' => 'rounded-md bg-gray-900 px-5 py-2 font-semibold text-white',
             'success' => 'rounded-md border-2 border-green-800 p-4 text-gray-900',
             'visuallyHidden' => 'sr-only',
+            'pageTitle' => 'text-xl font-semibold text-gray-900',
+            'progress' => 'space-y-1',
+            'progressText' => 'text-sm text-gray-700',
+            'progressBar' => 'h-2 w-full accent-gray-900',
+            'secondaryButton' => 'rounded-md border border-gray-900 px-5 py-2 font-semibold text-gray-900',
+            'output' => 'block text-lg font-semibold text-gray-900',
+            'group' => 'space-y-4',
+            'items' => 'space-y-4',
+            'item' => 'space-y-4 rounded-md border border-gray-300 p-4',
+            'itemTitle' => 'font-semibold text-gray-900',
+            'table' => 'w-full text-left',
+            'review' => 'space-y-4',
+            'reviewTitle' => 'text-xl font-semibold text-gray-900',
+            'reviewList' => 'divide-y divide-gray-300',
+            'reviewTerm' => 'pt-3 font-medium text-gray-900',
+            'reviewAnswer' => 'pb-3 text-gray-800',
+            'saved' => 'rounded-md border-2 border-gray-900 p-4 text-gray-900',
+            'savedLink' => 'break-all font-semibold underline',
         ];
     }
 
@@ -158,6 +180,24 @@ final class Themes extends Component
             'button' => 'btn btn-primary',
             'success' => 'alert alert-success',
             'visuallyHidden' => 'visually-hidden',
+            'pageTitle' => 'h4 mb-3',
+            'progress' => 'mb-3',
+            'progressText' => 'form-text mb-1',
+            'progressBar' => 'w-100',
+            'secondaryButton' => 'btn btn-outline-secondary',
+            'output' => 'd-block fs-5 fw-semibold',
+            'group' => '',
+            'items' => '',
+            'item' => 'border rounded p-3 mb-3',
+            'itemTitle' => 'fs-6 fw-semibold',
+            'table' => 'table',
+            'review' => 'mb-3',
+            'reviewTitle' => 'h4',
+            'reviewList' => 'row',
+            'reviewTerm' => 'col-sm-4',
+            'reviewAnswer' => 'col-sm-8',
+            'saved' => 'alert alert-info',
+            'savedLink' => 'text-break fw-semibold',
         ];
     }
 }

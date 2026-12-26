@@ -17,8 +17,9 @@ use wedevstudios\quickforms\Plugin;
  *
  * 1. decode and verify tokens (the signed start stamp);
  * 2. spam checks that need no answers, and the rate limit ({@see Spam});
- * 3. validate the answers against the form version, then the spam checks on valid answers;
- * 4. recompute conditions and calculations (phase 5);
+ * 3. work out the form's rules and calculations from the answers ({@see Logic}): hidden fields' answers are dropped
+ *    and every calculation is worked out again, whatever the page sent;
+ * 4. validate the answers that count against the form version, then the spam checks on valid answers;
  * 5. store;
  * 6. write delivery rows (emails, integrations: phases 7 and 9);
  * 7. queue them by ID.
@@ -42,6 +43,89 @@ final class Submit extends Component
     }
 
     /**
+     * What a form's script asks for besides sending it, by `qf[do]`, as a status code and JSON:
+     *
+     * - `validate`: the errors on one page (`qf[page]`), before the visitor goes on;
+     * - `save`: keep the answers for a resume link (forms with `allowResume`);
+     * - `resume`: the answers and page a resume token (`qf[resume]`) holds;
+     * - `partial`: keep unfinished answers under the visit's key (`qf[partial]`, forms with `savePartials`);
+     * - `count`: count a step of the funnel (`qf[step]`: `view` or `page:<uid>`).
+     *
+     * Nothing here stores a submission or runs the spam checks; `save` and `partial` count against the rate limit.
+     *
+     * @param array<string, mixed> $input
+     * @return array{0: int, 1: array<string, mixed>}
+     */
+    public function act(Form $form, string $do, array $input, Site $site): array
+    {
+        $plugin = Plugin::getInstance();
+        $translations = $plugin->getTranslations();
+        $document = $translations->apply($form->document, $translations->forSite($form->id, $site));
+        $qf = is_array($input['qf'] ?? null) ? $input['qf'] : [];
+
+        return Compat::withLanguage($site->language, function() use ($plugin, $form, $document, $do, $input, $qf, $site): array {
+            $settings = $document['settings'];
+            $request = Craft::$app->getRequest();
+            $ip = $request instanceof \craft\web\Request ? $request->getUserIP() : null;
+            switch ($do) {
+                case 'validate':
+                    $page = is_string($qf['page'] ?? null) ? $qf['page'] : '';
+                    [, $errors] = $this->check($document, $this->answers($document, $input), $page);
+
+                    return [200, $errors === []
+                        ? ['success' => true]
+                        : ['success' => false, 'message' => (string)$settings['errorMessage'], 'errors' => $this->byHandle($document, $errors)], ];
+                case 'save':
+                case 'partial':
+                    $allowed = $do === 'save' ? $settings['allowResume'] : $settings['savePartials'];
+                    $key = $qf[$do === 'save' ? 'resume' : 'partial'] ?? null;
+                    if (!$allowed || ($do === 'partial' && !(is_string($key) && preg_match(Drafts::TOKEN_PATTERN, $key) === 1))) {
+                        return [400, ['success' => false, 'message' => Craft::t('quick-forms', 'This form can’t keep answers for later.')]];
+                    }
+                    if ($plugin->getSpam()->rateLimited($form, $settings, $ip)) {
+                        return [429, ['success' => false, 'message' => Craft::t('quick-forms', 'This form has been sent from your connection many times in the last hour. Try again later.')]];
+                    }
+                    $plugin->getSpam()->count($form, $ip);
+                    $pages = array_column($document['pages'], 'uid');
+                    $page = in_array($qf['page'] ?? null, $pages, true) ? $qf['page'] : null;
+                    $answers = $this->answers($document, $input);
+                    if ($do === 'partial') {
+                        $plugin->getDrafts()->savePartial($form, $site, (string)$key, $answers, $page);
+
+                        return [200, ['success' => true]];
+                    }
+                    $saved = $plugin->getDrafts()->saveForLater($form, $site, $answers, $page, $key);
+
+                    return [200, [
+                        'success' => true,
+                        'token' => $saved['token'],
+                        'expires' => Craft::$app->getFormatter()->asDate($saved['expires'], 'long'),
+                    ]];
+                case 'resume':
+                    $draft = $plugin->getDrafts()->resume($form, $qf['resume'] ?? null);
+                    if ($draft === null) {
+                        return [404, ['success' => false, 'message' => Craft::t('quick-forms', 'This link to your saved answers has expired or was already used.')]];
+                    }
+                    $values = [];
+                    foreach ($plugin->getDocuments()->fieldsOf($document) as $uid => $field) {
+                        $type = $plugin->getFieldTypes()->of($field);
+                        if ($type::hasValue() && !$type::isComputed() && array_key_exists($uid, $draft['answers'])) {
+                            $values[$field['handle']] = $type->logicValue($draft['answers'][$uid]);
+                        }
+                    }
+
+                    return [200, ['success' => true, 'values' => (object)$values, 'page' => $draft['page']]];
+                case 'count':
+                    $step = $qf['step'] ?? null;
+
+                    return [200, ['success' => is_string($step) && $step !== 'start' && $step !== 'submit' && $plugin->getFunnel()->count($form, $step)]];
+            }
+
+            return [400, ['success' => false, 'message' => Craft::t('quick-forms', 'This form can’t do that.')]];
+        });
+    }
+
+    /**
      * The form a visitor may send, by the UID their post names: one that exists and is on.
      */
     public function postableForm(mixed $uid): ?Form
@@ -61,14 +145,8 @@ final class Submit extends Component
         if ($result->success) {
             return array_filter(['success' => true, 'message' => $result->message, 'redirect' => $result->redirect], static fn($value) => $value !== null);
         }
-        $errors = [];
-        foreach (Plugin::getInstance()->getDocuments()->fieldsOf($form->document) as $field) {
-            if (isset($result->errors[$field['uid']])) {
-                $errors[$field['handle']] = $result->errors[$field['uid']];
-            }
-        }
 
-        return ['success' => false, 'message' => $result->formError, 'errors' => (object)$errors];
+        return ['success' => false, 'message' => $result->formError, 'errors' => $this->byHandle($form->document, $result->errors)];
     }
 
     /**
@@ -151,32 +229,21 @@ final class Submit extends Component
         if ($spam->rateLimited($form, $settings, $ip)) {
             return new SubmitResult(false, formError: Craft::t('quick-forms', 'This form has been sent from your connection many times in the last hour. Try again later.'));
         }
-        $values = [];
-        foreach ($plugin->getDocuments()->fieldsOf($document) as $field) {
-            $type = $plugin->getFieldTypes()->of($field);
-            if ($type::hasValue()) {
-                $values[$field['uid']] = $type->normalizeValue($input[$field['handle']] ?? null);
-            }
-        }
+        $values = $this->answers($document, $input);
         $reasons = $spam->early($settings, $qf, $stamp, $ip);
         if ($reasons !== []) {
             return $this->caught($form, $document, $values, $reasons, $site, $ip);
         }
 
-        // 3. Validation, against the form as it is now (its current version).
-        $errors = [];
-        foreach ($plugin->getDocuments()->fieldsOf($document) as $field) {
-            if (!array_key_exists($field['uid'], $values)) {
-                continue;
-            }
-            $messages = $plugin->getFieldTypes()->of($field)->validateValue($values[$field['uid']]);
-            if ($messages !== []) {
-                $errors[$field['uid']] = $messages;
-            }
-        }
+        // 3 and 4. The rules and calculations, then validation of what shows, against the form as it is now.
+        [$logic, $errors] = $this->check($document, $values);
         if ($errors !== []) {
             return new SubmitResult(false, $values, $errors, (string)$settings['errorMessage']);
         }
+        if (!$logic['submit']) {
+            return new SubmitResult(false, $values, formError: Craft::t('quick-forms', 'This form can’t be sent with these answers.'));
+        }
+        $values = $logic['values'];
 
         // The checks on valid answers, which may ask a service. A stamp is used up here, so a visitor can fix
         // errors and send the form again, but a post can't be sent twice.
@@ -188,14 +255,17 @@ final class Submit extends Component
             return $this->caught($form, $document, $values, $reasons, $site, $ip);
         }
         $spam->count($form, $ip);
+        $plugin->getFunnel()->count($form, 'submit');
 
-        // 5. Store, unless the form keeps nothing.
+        // 5. Store, unless the form keeps nothing. A resume link or partial entry for these answers goes.
         $submission = null;
         if ($settings['storeData']) {
-            $submission = $this->store($form, $document, $values, $site);
+            $submission = $this->store($form, $document, $values, $site, $logic['status'], $this->parameters($settings, $qf));
         }
+        $plugin->getDrafts()->forget($form, Drafts::RESUME, $qf['resume'] ?? null);
+        $plugin->getDrafts()->forget($form, Drafts::PARTIAL, $qf['partial'] ?? null);
 
-        [$message, $redirect] = $this->next($document, $values, $site, $submission);
+        [$message, $redirect] = $this->next($document, $values, $site, $submission, $logic['redirect']);
 
         return new SubmitResult(true, $values, message: $message, redirect: $redirect, submission: $submission);
     }
@@ -226,7 +296,10 @@ final class Submit extends Component
      * @param array<string, mixed> $document
      * @param array<string, mixed> $values
      */
-    private function store(Form $form, array $document, array $values, Site $site): Submission
+    /**
+     * @param array<string, string> $parameters URL parameters to keep with it
+     */
+    private function store(Form $form, array $document, array $values, Site $site, ?string $statusUid, array $parameters): Submission
     {
         $plugin = Plugin::getInstance();
         $request = Craft::$app->getRequest();
@@ -237,13 +310,17 @@ final class Submit extends Component
                 $meta['ip'] = $request->getUserIP();
             }
         }
+        if ($parameters !== []) {
+            $meta['parameters'] = $parameters;
+        }
+        $statuses = $plugin->getStatuses()->all();
 
         $submission = new Submission();
         $submission->formId = $form->id;
         $submission->formVersion = $form->version;
         $submission->fromSiteId = $site->id;
         $submission->language = $site->language;
-        $submission->statusUid = $plugin->getStatuses()->default()['uid'] ?? null;
+        $submission->statusUid = $statusUid !== null && isset($statuses[$statusUid]) ? $statusUid : ($plugin->getStatuses()->default()['uid'] ?? null);
         $submission->userId = Craft::$app->getUser()->getId();
         $submission->title = $this->summary($document, $values);
         $submission->setAnswers($values);
@@ -256,13 +333,112 @@ final class Submit extends Component
     }
 
     /**
+     * The answers a post holds for each field with one, by UID, as the field types clean them up.
+     *
+     * @param array<string, mixed> $document
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    private function answers(array $document, array $input): array
+    {
+        $plugin = Plugin::getInstance();
+        $values = [];
+        foreach ($plugin->getDocuments()->fieldsOf($document) as $field) {
+            $type = $plugin->getFieldTypes()->of($field);
+            if ($type::hasValue()) {
+                $values[$field['uid']] = $type->normalizeValue($input[$field['handle']] ?? null);
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * Works out the rules and calculations, then checks the answers of the fields that show: all of them, or
+     * one page's.
+     *
+     * @param array<string, mixed> $document
+     * @param array<string, mixed> $values By field UID
+     * @return array{0: array{fields: array<string, bool>, pages: array<string, bool>, submit: bool, values: array<string, mixed>, redirect: string|null, status: string|null}, 1: array<string, string[]>}
+     */
+    private function check(array $document, array $values, ?string $pageUid = null): array
+    {
+        $plugin = Plugin::getInstance();
+        $logic = $plugin->getLogic()->resolve($document, $values);
+        $errors = [];
+        foreach ($document['pages'] as $page) {
+            if ($pageUid !== null && $page['uid'] !== $pageUid) {
+                continue;
+            }
+            foreach ($page['rows'] as $row) {
+                foreach ($row['fields'] as $field) {
+                    if (!($logic['fields'][$field['uid']] ?? true) || !array_key_exists($field['uid'], $logic['values'])) {
+                        continue;
+                    }
+                    $messages = $plugin->getFieldTypes()->of($field)->validateValue($logic['values'][$field['uid']]);
+                    if ($messages !== []) {
+                        $errors[$field['uid']] = $messages;
+                    }
+                }
+            }
+        }
+
+        return [$logic, $errors];
+    }
+
+    /**
+     * Errors by field handle, which is what the page knows.
+     *
+     * @param array<string, mixed> $document
+     * @param array<string, string[]> $errors By field UID
+     * @return object
+     */
+    private function byHandle(array $document, array $errors): object
+    {
+        $byHandle = [];
+        foreach (Plugin::getInstance()->getDocuments()->fieldsOf($document) as $uid => $field) {
+            if (isset($errors[$uid])) {
+                $byHandle[$field['handle']] = $errors[$uid];
+            }
+        }
+
+        return (object)$byHandle;
+    }
+
+    /**
+     * The URL parameters a post brought (`qf[params]`) that the form keeps: the five utm_ ones with `captureUtm`,
+     * and those `captureParameters` lists. At most 20, as text of 500 characters at most.
+     *
+     * @param array<string, mixed> $settings
+     * @param array<string, mixed> $qf
+     * @return array<string, string>
+     */
+    private function parameters(array $settings, array $qf): array
+    {
+        $allowed = array_filter(preg_split('/[\s,]+/', trim((string)$settings['captureParameters'])) ?: []);
+        if ($settings['captureUtm']) {
+            array_push($allowed, ...Documents::UTM_PARAMETERS);
+        }
+        $sent = is_array($qf['params'] ?? null) ? $qf['params'] : [];
+        $kept = [];
+        foreach (array_unique($allowed) as $name) {
+            $value = $sent[$name] ?? null;
+            if (is_string($value) && trim($value) !== '' && count($kept) < 20) {
+                $kept[$name] = mb_substr(trim((string)preg_replace('/[\x00-\x1F\x7F]+/u', ' ', mb_scrub($value, 'UTF-8'))), 0, 500);
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
      * The message to show, or the address to go to.
      *
      * @param array<string, mixed> $document
      * @param array<string, mixed> $values
      * @return array{0: string|null, 1: string|null}
      */
-    private function next(array $document, array $values, Site $site, ?Submission $submission): array
+    private function next(array $document, array $values, Site $site, ?Submission $submission, ?string $ruleUrl = null): array
     {
         $settings = $document['settings'];
         $context = [
@@ -275,6 +451,13 @@ final class Submit extends Component
                 'date' => $submission->dateCreated,
             ]) : [],
         ];
+        // A redirect rule that holds comes first.
+        if ($ruleUrl !== null) {
+            $url = $this->redirectUrl($ruleUrl, $context);
+            if ($url !== null) {
+                return [null, $url];
+            }
+        }
         if ($settings['afterSubmit'] === 'entry' && is_string($settings['redirectEntry'])) {
             $url = Entry::find()->uid($settings['redirectEntry'])->siteId($site->id)->one()?->getUrl();
             if ($url !== null) {

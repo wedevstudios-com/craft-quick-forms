@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { post } from '../api.js';
 import { t } from '../i18n.js';
+import { fieldsOf } from '../model.js';
 
 /** A modal dialog, with the browser's own focus trap and Escape. Focus goes back where it was when it closes. */
-function Dialog({ title, onClose, children, wide }) {
+export function Dialog({ title, onClose, children, wide }) {
   const dialog = useRef(null);
   useLayoutEffect(() => {
     const opener = document.activeElement;
@@ -42,11 +43,18 @@ export function PreviewDialog({ config, doc, onClose }) {
   const [size, setSize] = useState('desktop');
   const [html, setHtml] = useState(null);
   const [error, setError] = useState(null);
+  const [answers, setAnswers] = useState({});
+  const [applied, setApplied] = useState({});
   const names = { desktop: t('Desktop'), tablet: t('Tablet'), phone: t('Phone') };
+  const hasRules = (doc.rules ?? []).length > 0 || fieldsOf(doc).some(({ field }) => config.types[field.type]?.computed);
+  // Test answers for the fields that rules and calculations can look at.
+  const testable = fieldsOf(doc).map(({ field }) => field)
+    .filter((field) => ['text', 'number', 'date', 'choice', 'list', 'bool'].includes(config.types[field.type]?.kind) && !config.types[field.type]?.computed && field.type !== 'hidden');
 
   useEffect(() => {
     let current = true;
-    post(config, 'quick-forms/builder/preview', { formId: String(config.formId), document: JSON.stringify(doc) }).then(({ ok, data }) => {
+    setHtml(null);
+    post(config, 'quick-forms/builder/preview', { formId: String(config.formId), document: JSON.stringify(doc), answers: JSON.stringify(applied) }).then(({ ok, data }) => {
       if (!current) {
         return;
       }
@@ -59,7 +67,54 @@ export function PreviewDialog({ config, doc, onClose }) {
     return () => {
       current = false;
     };
-  }, []);
+  }, [applied]);
+
+  const answer = (field) => {
+    const kind = config.types[field.type].kind;
+    const id = `qfb-test-${field.uid}`;
+    const set = (value) => setAnswers({ ...answers, [field.handle]: value });
+    const value = answers[field.handle];
+    const options = field.settings?.options ?? [];
+    if (kind === 'bool') {
+      return (
+        <div class="qfb-field qfb-field--check" key={field.uid}>
+          <input id={id} type="checkbox" class="checkbox" checked={value === '1'} onChange={(event) => set(event.currentTarget.checked ? '1' : '')} />
+          <label for={id}>{field.label || field.handle}</label>
+        </div>
+      );
+    }
+    if (kind === 'list') {
+      const chosen = Array.isArray(value) ? value : [];
+      return (
+        <fieldset class="qfb-field" key={field.uid}>
+          <legend class="qfb-label">{field.label || field.handle}</legend>
+          {options.map((option, i) => (
+            <label key={i} class="qfb-radio">
+              <input type="checkbox" class="checkbox" checked={chosen.includes(option.value)}
+                onChange={(event) => set(event.currentTarget.checked ? [...chosen, option.value] : chosen.filter((item) => item !== option.value))} />
+              {option.label}
+            </label>
+          ))}
+        </fieldset>
+      );
+    }
+    return (
+      <div class="qfb-field" key={field.uid}>
+        <label for={id}>{field.label || field.handle}</label>
+        {kind === 'choice' ? (
+          <div class="select fullwidth">
+            <select id={id} value={value ?? ''} onChange={(event) => set(event.currentTarget.value)}>
+              <option value="">{t('No answer')}</option>
+              {options.map((option, i) => <option key={i} value={option.value}>{option.label}</option>)}
+            </select>
+          </div>
+        ) : (
+          <input id={id} class="text fullwidth" type={kind === 'date' ? 'date' : kind === 'number' ? 'number' : 'text'} step={kind === 'number' ? 'any' : undefined}
+            value={value ?? ''} onInput={(event) => set(event.currentTarget.value)} />
+        )}
+      </div>
+    );
+  };
 
   return (
     <Dialog title={t('Preview')} onClose={onClose} wide>
@@ -71,6 +126,19 @@ export function PreviewDialog({ config, doc, onClose }) {
         ))}
       </div>
       <p class="qfb-hint">{t('Shown in the plain theme. Your site’s own styles may change how it looks. Nothing is sent from the preview.')}</p>
+      {hasRules && testable.length > 0 && (
+        <details class="qfb-details qfb-test">
+          <summary>{t('Try answers')}</summary>
+          <p class="qfb-hint">{t('See what shows, and what calculations come to, for some answers. Every page shows at once here.')}</p>
+          <form class="qfb-test__form" onSubmit={(event) => { event.preventDefault(); setApplied({ ...answers }); }}>
+            {testable.map(answer)}
+            <div class="qfb-actions">
+              <button type="submit" class="btn small submit">{t('Show with these answers')}</button>
+              <button type="button" class="btn small" onClick={() => { setAnswers({}); setApplied({}); }}>{t('Clear the answers')}</button>
+            </div>
+          </form>
+        </details>
+      )}
       {error && <p class="qfb-error" role="alert">{error}</p>}
       {!error && html === null && <p role="status">{t('Loading the preview…')}</p>}
       {html !== null && (

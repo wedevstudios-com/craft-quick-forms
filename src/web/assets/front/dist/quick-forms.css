@@ -87,8 +87,8 @@
   border-width: 2px;
 }
 
-:where(.qf-input, .qf-choice-input, .qf-button, .qf-summary a):focus-visible,
-:where(.qf-summary, .qf-success):focus-visible {
+:where(.qf-input, .qf-choice-input, .qf-button, .qf-summary a, .qf-saved-link):focus-visible,
+:where(.qf-summary, .qf-success, .qf-saved, .qf-page-title, .qf-review-title):focus-visible {
   outline: 3px solid var(--qf-focus);
   outline-offset: 2px;
 }
@@ -234,6 +234,131 @@
   border: 0 !important;
 }
 
-[hidden]:where(.qf-summary, .qf-error) {
-  display: none;
+/* Hidden means hidden, whatever display a part has: pages, fields a rule hides, the summary. */
+:where(.qf-root) [hidden] {
+  display: none !important;
+}
+
+:where(.qf-page-title, .qf-review-title) {
+  margin: 0;
+  font-size: 1.25em;
+}
+
+:where(.qf-page-title, .qf-review-title, .qf-saved):focus:not(:focus-visible) {
+  outline: none;
+}
+
+:where(.qf-progress) {
+  display: grid;
+  gap: 0.25rem;
+}
+
+:where(.qf-progress-text) {
+  margin: 0;
+  color: var(--qf-muted);
+  font-size: 0.9375em;
+}
+
+:where(.qf-progress-bar) {
+  inline-size: 100%;
+  block-size: 0.5rem;
+  accent-color: var(--qf-text);
+}
+
+:where(.qf-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+:where(.qf-button--secondary) {
+  border-color: var(--qf-text);
+  background: #fff;
+  color: var(--qf-text);
+}
+
+:where(.qf-output) {
+  display: block;
+  font-size: 1.125em;
+  font-weight: 600;
+}
+
+:where(.qf-group, .qf-items, .qf-item, .qf-review) {
+  display: grid;
+  gap: 1rem;
+}
+
+:where(.qf-item) {
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--qf-border);
+  border-radius: var(--qf-radius);
+  min-inline-size: 0;
+}
+
+:where(.qf-item-title) {
+  padding: 0 0.25rem;
+  font-weight: 600;
+}
+
+:where(.qf-item > .qf-button--secondary) {
+  justify-self: start;
+}
+
+:where(.qf-table) {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+:where(.qf-table th) {
+  padding: 0 0.5rem 0.375rem 0;
+  font-weight: 600;
+  text-align: start;
+}
+
+:where(.qf-table td) {
+  padding: 0 0.5rem 0.5rem 0;
+  vertical-align: top;
+}
+
+:where(.qf-review-list) {
+  margin: 0;
+}
+
+:where(.qf-review-term) {
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--qf-border);
+  font-weight: 600;
+}
+
+:where(.qf-review-answer) {
+  margin: 0.25rem 0 0.75rem;
+}
+
+:where(.qf-review-answer .qf-button--secondary) {
+  min-block-size: 2.25rem;
+  margin-inline-start: 0.5rem;
+  padding: 0.25rem 0.75rem;
+}
+
+:where(.qf-saved) {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border: 3px solid var(--qf-text);
+  border-radius: var(--qf-radius);
+}
+
+:where(.qf-saved p) {
+  margin: 0;
+}
+
+:where(.qf-saved-link) {
+  overflow-wrap: anywhere;
+  color: var(--qf-text);
+  font-weight: 600;
+}
+
+:where(.qf-saved > .qf-button--secondary) {
+  justify-self: start;
 }

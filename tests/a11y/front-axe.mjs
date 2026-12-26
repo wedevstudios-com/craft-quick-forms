@@ -9,6 +9,9 @@
  * the contact fixture (tests/fixtures/forms/contact.json, imported as `fixtureContact` by default). The Tailwind
  * and Bootstrap themes are checked on their markup without the frameworks' stylesheets, so without the rules about
  * size and colour. Only what the plugin prints (inside `[data-qf-root]`) is checked.
+ * Then the form of three pages (`fixtureOrder`, tests/fixtures/forms/order.json) in each theme: its first page, its
+ * second with two repeater items, the review step, and all its pages at once as a browser without JavaScript gets
+ * them.
  * Set CHROME to use another browser than Playwright's own. Exits 1 if anything is serious or critical.
  */
 import { readFileSync } from 'node:fs';
@@ -101,6 +104,36 @@ for (const theme of themes) {
     bad += 1;
     console.log(`${theme}: a good post without JavaScript doesn't show the message`);
   }
+  await plain.close();
+}
+
+// The form of three pages.
+for (const theme of themes) {
+  const url = `${root}/qf/form?form=fixtureOrder&theme=${theme}`;
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.waitForFunction(() => document.querySelector('[data-qf-next]') && !document.querySelector('[data-qf-next]').hidden);
+  await check(page, `${theme}: the first of three pages`, theme);
+  await page.check('[name="customer"][value="business"]');
+  await page.fill('[name="company"]', 'Acme');
+  await page.fill('[name="email"]', 'buyer@example.com');
+  await page.click('[data-qf-next]');
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-qf-page]')][1].hidden === false);
+  await page.fill('[name="quantity"]', '2');
+  await page.fill('[name="people[0][name]"]', 'Ada');
+  await page.click('[data-qf-field="people"] [data-qf-add]');
+  await check(page, `${theme}: the second page, with two items`, theme);
+  await page.click('[data-qf-next]');
+  await page.waitForSelector('[data-qf-review]:not([hidden])');
+  await check(page, `${theme}: the review`, theme);
+  await context.close();
+
+  const plain = await browser.newContext();
+  await plain.route(/\/quick-forms\.js/, (route) => route.abort());
+  const noScript = await plain.newPage();
+  await noScript.goto(url);
+  await check(noScript, `${theme}: three pages without JavaScript`, theme);
   await plain.close();
 }
 

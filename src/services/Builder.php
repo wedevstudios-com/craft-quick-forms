@@ -7,6 +7,7 @@ use craft\base\Component;
 use wedevstudios\quickforms\fields\FieldType;
 use wedevstudios\quickforms\fields\TextLike;
 use wedevstudios\quickforms\helpers\Permissions;
+use wedevstudios\quickforms\logic\Resolver;
 use wedevstudios\quickforms\models\Form;
 use wedevstudios\quickforms\Plugin;
 
@@ -21,6 +22,7 @@ class Builder extends Component
     public const TAB_GENERAL = 'general';
     public const TAB_CHECKS = 'checks';
     public const TAB_LOOK = 'look';
+    public const TAB_LOGIC = 'logic';
 
     /**
      * Everything the builder starts with, as JSON for its page.
@@ -51,6 +53,10 @@ class Builder extends Component
                 'fields' => Documents::MAX_FIELDS,
             ],
             'advancedTypes' => Documents::ADVANCED_TYPES,
+            // For conditions: the operators each kind of answer has, and the statuses a rule can set.
+            'operators' => array_filter(Resolver::OPERATORS),
+            'statuses' => array_values(array_map(static fn(array $status): array => ['uid' => $status['uid'], 'name' => $status['name']], Plugin::getInstance()->getStatuses()->all())),
+            'logicLimits' => ['rules' => Logic::MAX_RULES, 'conditions' => Logic::MAX_CONDITIONS, 'depth' => Logic::MAX_DEPTH],
             'reserved' => array_values(array_unique(array_map(strtolower(...), [
                 ...Documents::RESERVED_HANDLES,
                 (string)Craft::$app->getConfig()->getGeneral()->csrfTokenName,
@@ -69,7 +75,10 @@ class Builder extends Component
      * `common` has the labels of settings every field has, where this type words them differently: an object, so
      * none is `{}` in JSON.
      *
-     * @return array<string, array{name: string, group: string, hasValue: bool, settings: array<string, array<string, mixed>>, common: object}>
+     * `kind` is the kind of answer conditions compare ({@see Resolver::OPERATORS}); `computed` says the form works
+     * the answer out; `subFieldTypes` are the types a group, repeater or table can hold.
+     *
+     * @return array<string, array{name: string, group: string, hasValue: bool, kind: string, computed: bool, canBeRequired: bool, subFieldTypes: string[], settings: array<string, array<string, mixed>>, common: object}>
      */
     public function types(): array
     {
@@ -80,6 +89,10 @@ class Builder extends Component
                 'name' => $class::displayName(),
                 'group' => $class::group(),
                 'hasValue' => $class::hasValue(),
+                'kind' => $class::hasValue() ? $class::valueKind() : 'none',
+                'computed' => $class::isComputed(),
+                'canBeRequired' => $class::canBeRequired(),
+                'subFieldTypes' => $class::subFieldTypes(),
                 'settings' => $this->describe($class::settings(), $type),
                 'common' => (object)$this->describe(array_filter(FieldType::COMMON, static fn(string $name): bool => isset($texts["$type.$name"]), ARRAY_FILTER_USE_KEY), $type),
             ];
@@ -92,12 +105,26 @@ class Builder extends Component
      * A page with a form document rendered as a visitor sees it, for the builder's preview. It's shown in a
      * sandboxed frame with no scripts, in the plain theme, with that theme's styles inside the page.
      *
+     * Test answers fill the form in and decide what its rules show, as they would for a visitor; calculations show
+     * what they come to.
+     *
      * @param array<string, mixed> $document Checked and normalised
+     * @param array<string, mixed> $answers Test answers by field handle, as a browser posts them
      */
-    public function preview(Form $form, array $document): string
+    public function preview(Form $form, array $document, array $answers = []): string
     {
         $draft = new Form($form->id, $form->uid, $document['handle'], $document['name'], $form->groupName, 'enabled', $document, $form->version, $form->dateCreated, $form->dateUpdated, null);
-        $html = Plugin::getInstance()->getRenderer()->html($draft, ['theme' => Themes::PLAIN, 'includeJs' => false, 'includeCss' => false]);
+        $values = [];
+        if ($answers !== []) {
+            $types = Plugin::getInstance()->getFieldTypes();
+            foreach (Plugin::getInstance()->getDocuments()->fieldsOf($document) as $uid => $field) {
+                $type = $types->of($field);
+                if ($type::hasValue() && !$type::isComputed() && array_key_exists($field['handle'], $answers)) {
+                    $values[$uid] = $type->normalizeValue($answers[$field['handle']]);
+                }
+            }
+        }
+        $html = Plugin::getInstance()->getRenderer()->html($draft, ['theme' => Themes::PLAIN, 'includeJs' => false, 'includeCss' => false, 'values' => $values]);
         $css = (string)file_get_contents(dirname(__DIR__) . '/web/assets/front/dist/quick-forms.css');
         $language = htmlspecialchars(Craft::$app->getSites()->getCurrentSite()->language, ENT_QUOTES);
         $title = htmlspecialchars(Craft::t('quick-forms', 'Preview'), ENT_QUOTES);
@@ -143,6 +170,13 @@ class Builder extends Component
                 $described[$name]['choices'] = [
                     'vertical' => Craft::t('quick-forms', 'One below the other'),
                     'horizontal' => Craft::t('quick-forms', 'Side by side'),
+                ];
+            } elseif ($name === 'format' && $type === 'calculation') {
+                $described[$name]['choices'] = [
+                    'number' => Craft::t('quick-forms', 'A number'),
+                    'currency' => Craft::t('quick-forms', 'An amount of money'),
+                    'percent' => Craft::t('quick-forms', 'A percentage (0.25 shows as 25%)'),
+                    'text' => Craft::t('quick-forms', 'Text, as it is'),
                 ];
             } elseif ("$type.$name" === 'heading.level') {
                 $described[$name]['choices'] = [
@@ -196,6 +230,20 @@ class Builder extends Component
             'consent.text' => [$t('What people agree to'), '', self::TAB_GENERAL],
             'paragraph.text' => [$t('Text'), $t('Blank lines start new paragraphs.'), self::TAB_GENERAL],
             'level' => [$t('Size'), $t('Level 2 is the largest heading inside the form.'), self::TAB_LOOK],
+            'prefill' => [$t('Fill in from the address'), $t('The name of a URL parameter: with “topic”, a link ending ?topic=billing fills in “billing”.'), self::TAB_LOGIC],
+            'formula' => [$t('Calculation'), $t('Fields by their handle in curly brackets, such as {quantity} * {price}.'), self::TAB_GENERAL],
+            'format' => [$t('Show the result as'), '', self::TAB_GENERAL],
+            'decimals' => [$t('Decimal places'), '', self::TAB_GENERAL],
+            'currency' => [$t('Currency'), $t('A three-letter code, such as EUR.'), self::TAB_GENERAL],
+            'calculation.prefix' => [$t('Before the result'), '', self::TAB_LOOK],
+            'calculation.suffix' => [$t('After the result'), '', self::TAB_LOOK],
+            'fields' => [$t('Fields inside'), '', self::TAB_GENERAL],
+            'repeater.min' => [$t('Fewest items'), '', self::TAB_CHECKS],
+            'repeater.max' => [$t('Most items'), '', self::TAB_CHECKS],
+            'table.min' => [$t('Fewest rows'), '', self::TAB_CHECKS],
+            'table.max' => [$t('Most rows'), '', self::TAB_CHECKS],
+            'addLabel' => [$t('Add button'), $t('Such as “Add another person”. Empty uses “Add another” and the item’s name.'), self::TAB_LOOK],
+            'itemLabel' => [$t('Name of one item'), $t('Such as “Person”: items are numbered “Person 1”, “Person 2”.'), self::TAB_LOOK],
         ];
     }
 
@@ -257,29 +305,52 @@ class Builder extends Component
         };
         // BUILDER MESSAGES START
         $t('+ {count} more');
+        $t('A calculation can be {max, number} characters at most.');
+        $t('A calculation can’t use its own result.');
+        $t('A field that’s gone');
         $t('A form can have {max} fields at most.');
         $t('A form can have {max} pages at most.');
         $t('A page can have {max} rows at most.');
         $t('Accessibility check');
         $t('Actions');
         $t('Actions for “{label}”');
+        $t('Add');
         $t('Add a choice');
+        $t('Add a condition');
         $t('Add a field');
+        $t('Add a field inside');
+        $t('Add a field to the calculation');
+        $t('Add a group');
         $t('Add a page');
+        $t('Add a rule');
         $t('Added page {num}.');
         $t('Added “{label}”.');
+        $t('Address');
         $t('Advanced');
         $t('All changes saved');
+        $t('Always show the send button');
+        $t('Always show this field');
+        $t('Always show this page');
+        $t('Answer for condition {num}');
+        $t('Answers for condition {num}');
         $t('At first');
+        $t('Back to “{label}”');
         $t('Builder');
         $t('By');
+        $t('Change');
         $t('Checks');
         $t('Choice {num} is chosen at first');
         $t('Choose a field to change its settings, or a page to rename it.');
         $t('Choose a type to add it after the selected field, or drag it onto the form.');
+        $t('Choose…');
         $t('Chosen at first');
+        $t('Clear the answers');
         $t('Close');
         $t('Close the check');
+        $t('Comparison for condition {num}');
+        $t('Condition {num}');
+        $t('Conditions');
+        $t('Conditions look at other fields’ answers. Add a field with an answer first.');
         $t('Copied “{label}”.');
         $t('Current');
         $t('Delete');
@@ -290,14 +361,18 @@ class Builder extends Component
         $t('Drag to move');
         $t('Duplicate');
         $t('Each save keeps a version. Restoring one saves a copy of it as the newest, so nothing is lost.');
+        $t('Field for condition {num}');
         $t('Find a field type');
         $t('Fix the settings the save would refuse, then preview again.');
         $t('Fixed.');
         $t('Form');
+        $t('Form rules');
         $t('Form saved.');
         $t('General');
         $t('Go to the field');
+        $t('Group of conditions');
         $t('Handle');
+        $t('Hide it when…');
         $t('History');
         $t('How templates, placeholders and exports name the field.');
         $t('It can’t go further that way.');
@@ -307,6 +382,7 @@ class Builder extends Component
         $t('Load theirs');
         $t('Loading the preview…');
         $t('Loading the versions…');
+        $t('Logic');
         $t('Look');
         $t('Move back');
         $t('Move cancelled.');
@@ -316,16 +392,23 @@ class Builder extends Component
         $t('Move left');
         $t('Move on');
         $t('Move right');
+        $t('Move rule {num} down');
+        $t('Move rule {num} up');
         $t('Move to page {num}: {name}');
         $t('Move up');
         $t('Move with the keyboard');
+        $t('Move “{label}” down');
+        $t('Move “{label}” up');
         $t('Moving “{label}”. Arrow keys move it, Page Up and Page Down move it to another page, Enter puts it down, Escape puts it back.');
         $t('Moving “{label}”: arrow keys move it, Enter puts it down, Escape puts it back.');
+        $t('No answer');
         $t('No field type matches.');
         $t('Note');
         $t('Nothing found. The check looks for missing labels, placeholders used as labels, missing autocomplete, colour used alone, headings that skip a level and captchas with puzzles.');
+        $t('Numbers, + - * / % ^, brackets, comparisons such as > and ==, and the functions abs, round, floor, ceil, min, max, sum, avg, count, if, length, contains, number, today, year, month, day, weekday, days, addDays and age. For a group’s or repeater’s field, write {example}.');
         $t('One thing to look at. It doesn’t stop you saving.');
         $t('Only people who may change advanced form settings can change hidden fields.');
+        $t('Only people who may change advanced form settings can change these.');
         $t('Option {num}');
         $t('Page deleted. Its fields moved to the page before it.');
         $t('Page moved to place {num}.');
@@ -339,32 +422,57 @@ class Builder extends Component
         $t('Put down. {where}');
         $t('Redo');
         $t('Redone.');
+        $t('Remove');
         $t('Remove choice {num}');
+        $t('Remove condition {num}');
+        $t('Remove group');
+        $t('Remove “{label}”');
         $t('Required');
         $t('Restore');
         $t('Restoring a version loses your unsaved changes. Restore version {num}?');
         $t('Restoring…');
         $t('Row {num}');
+        $t('Rule {num}');
+        $t('Rules for a field or a page are in its settings, on the Logic tab.');
         $t('Save');
         $t('Save mine anyway');
         $t('Saved');
         $t('Saving…');
+        $t('See what shows, and what calculations come to, for some answers. Every page shows at once here.');
         $t('Set autocomplete to “{value}”');
         $t('Settings');
+        $t('Show it only when…');
         $t('Show the label');
+        $t('Show with these answers');
         $t('Shown in the plain theme. Your site’s own styles may change how it looks. Nothing is sent from the preview.');
         $t('Shown in the progress bar of forms with more than one page.');
+        $t('Shows on conditions');
+        $t('Skip it when…');
+        $t('Starts with https://, http:// or /. Answers can go in as placeholders, such as {example}.');
+        $t('Status');
         $t('Tablet');
         $t('Templates use it, so only people who may change advanced form settings can change it.');
+        $t('Text in the calculation needs a closing quotation mark.');
         $t('That row is full.');
+        $t('The calculation needs “{token}” here.');
+        $t('The calculation stops before it’s complete.');
+        $t('The calculation uses “{name}”, which isn’t one of its functions.');
+        $t('The first rule whose conditions hold sends people to its address. When none holds, the form’s own setting decides.');
+        $t('The first rule whose conditions hold sets the status. When none holds, submissions get the default status.');
         $t('The form couldn’t be saved.');
         $t('The form couldn’t be saved. Check your connection, then try again.');
         $t('The heading “{name}” skips a level. Use level {level} here.');
         $t('The preview couldn’t be made.');
+        $t('The status of a new submission');
         $t('The version couldn’t be restored.');
         $t('The versions couldn’t be loaded.');
+        $t('There’s no field with the handle “{handle}” to calculate with.');
+        $t('There’s something unexpected in the calculation: “{token}”.');
+        $t('This calculation has too many brackets inside each other.');
         $t('This page has no fields yet. Choose a field type, or drag one here.');
+        $t('Try answers');
         $t('Two fields on one page are called “{name}”. Screen reader users can’t tell them apart.');
+        $t('Type of the new field');
         $t('Undo');
         $t('Undone.');
         $t('Unsaved changes');
@@ -373,19 +481,57 @@ class Builder extends Component
         $t('Value of choice {num}');
         $t('Version');
         $t('Versions');
+        $t('What a calculation can use');
+        $t('When');
+        $t('When the send button shows');
+        $t('When this field shows');
+        $t('When this page shows');
+        $t('Where people go after sending');
         $t('Width');
+        $t('Write a field in a calculation as its handle in curly brackets, such as {example}.');
+        $t('Write the calculation.');
         $t('Your unsaved changes will be lost.');
+        $t('all of these are true');
+        $t('any of these is true');
         $t('beside {fields}, place {index} of {count}');
+        $t('contains');
+        $t('doesn’t contain');
+        $t('doesn’t include');
+        $t('ends with');
         $t('hCaptcha can ask people to solve picture puzzles, which some can’t. Turnstile, Friendly Captcha and reCAPTCHA v3 don’t.');
+        $t('has an answer');
+        $t('has at least one item');
+        $t('has no answer');
+        $t('has no items');
+        $t('includes');
+        $t('is');
+        $t('is after');
+        $t('is at least');
+        $t('is at most');
+        $t('is before');
+        $t('is checked');
+        $t('is less than');
+        $t('is more than');
+        $t('is none of');
+        $t('is on or after');
+        $t('is on or before');
+        $t('is one of');
+        $t('isn’t');
+        $t('isn’t checked');
         $t('on its own');
+        $t('rule {num}');
+        $t('starts with');
         $t('version {num}');
         $t('{count} things to look at. They don’t stop you saving.');
         $t('{label} (copy)');
+        $t('{type} inside “{label}”');
         $t('{width} px');
         $t('“{name}” doesn’t say what it asks for, so browsers can’t fill it in.');
         $t('“{name}” has no label.');
+        $t('“{name}” in the calculation has the wrong number of values.');
         $t('“{name}” shows only a placeholder, which disappears as people type. Show its label.');
         $t('“{name}” uses colour alone to say something. Say it in words too.');
+
         // BUILDER MESSAGES END
 
         return $messages;

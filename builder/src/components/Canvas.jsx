@@ -159,6 +159,17 @@ function Sample({ field }) {
     case 'heading':
     case 'hidden':
       return null;
+    case 'calculation':
+      return <span class="qfb-sample qfb-sample--code">= {String(settings.formula ?? '').slice(0, 80)}</span>;
+    case 'group':
+    case 'repeater':
+    case 'table':
+      return (
+        <span class="qfb-sample qfb-sample--choices">
+          {(settings.fields ?? []).slice(0, 4).map((inner) => <span key={inner.uid}>▫ {inner.label || inner.handle}</span>)}
+          {(settings.fields ?? []).length > 4 && <span>{t('+ {count} more', { count: settings.fields.length - 4 })}</span>}
+        </span>
+      );
     case 'paragraph':
       return <span class="qfb-sample qfb-sample--text">{String(settings.text ?? '').slice(0, 160)}</span>;
     default:
@@ -171,7 +182,9 @@ function FieldCard(props) {
   const isMoving = moving?.uid === field.uid;
   const type = config.types[field.type];
   const locked = !config.advanced && config.advancedTypes.includes(field.type);
-  const fieldErrors = Object.entries(errors).filter(([key]) => key.startsWith(`${field.uid}.`));
+  const innerUids = (field.settings?.fields ?? []).map((inner) => `${inner.uid}.`);
+  const fieldErrors = Object.entries(errors).filter(([key]) => key.startsWith(`${field.uid}.`) || innerUids.some((prefix) => key.startsWith(prefix)));
+  const conditional = (doc.rules ?? []).some((rule) => rule.target === 'field' && rule.of === field.uid);
   const label = field.label || field.handle;
   const id = `qfb-card-${field.uid}`;
 
@@ -240,6 +253,7 @@ function FieldCard(props) {
           {type?.hasValue !== false && <span class="qfb-tag qfb-tag--code">{field.handle}</span>}
           {field.required && <span class="qfb-tag">{t('Required')}</span>}
           {field.hideLabel && <span class="qfb-tag">{t('Label hidden')}</span>}
+          {conditional && <span class="qfb-tag qfb-tag--logic">{t('Shows on conditions')}</span>}
           {locked && <span class="qfb-tag">{t('Advanced')}</span>}
           {fieldErrors.length > 0 && <span class="qfb-card__error">{fieldErrors.map(([, message]) => message).join(' ')}</span>}
         </p>

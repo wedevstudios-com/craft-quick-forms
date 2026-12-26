@@ -22,7 +22,7 @@ it('fills in what a document leaves out, in a fixed order', function() {
         ->and($document['schema'])->toBe(Documents::SCHEMA_VERSION)
         ->and($document['settings']['submitLabel'])->toBe('Send message')
         ->and($document['settings']['storeIp'])->toBeFalse()
-        ->and(array_keys($email))->toBe(['uid', 'type', 'handle', 'label', 'instructions', 'required', 'hideLabel', 'settings'])
+        ->and(array_keys($email))->toBe(['uid', 'type', 'handle', 'label', 'instructions', 'required', 'hideLabel', 'prefill', 'settings'])
         ->and($email['settings'])->toBe(['placeholder' => '', 'default' => '', 'autocomplete' => 'email'])
         ->and(documents()->normalize($document))->toBe($document);
 });
@@ -94,7 +94,9 @@ it('keeps forms within their limits', function() {
         ->and(documents()->check([...$document, 'name' => '']))->toHaveKey('name')
         ->and(documents()->check([...$document, 'pages' => []]))->toHaveKey('pages')
         ->and(documents()->check([...$document, 'schema' => 2]))->toHaveKey('schema')
-        ->and(documents()->check([...$document, 'rules' => [['when' => 'x']]]))->toHaveKey('rules')
+        ->and(documents()->check([...$document, 'rules' => [['when' => 'x']]]))->toHaveKey('rules.0.target')
+        ->and(documents()->check([...$document, 'rules' => ['x' => []]]))->toHaveKey('rules')
+        ->and(documents()->check([...$document, 'notifications' => [['to' => 'x']]]))->toHaveKey('notifications')
         ->and(documents()->check('{"handle":"x"}'))->toHaveKey('')
         ->and(documents()->check([1, 2]))->toHaveKey('');
 });

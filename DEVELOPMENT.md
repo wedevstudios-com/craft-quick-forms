@@ -34,12 +34,22 @@ Notes for working on the plugin. Not shipped (see `.gitattributes`).
 | Spam checks in a real browser: a person passes, planted bots are caught | `node tests/browser/spam-check.mjs http://localhost:8080` |
 | The captcha module in a browser, with the captchas' scripts faked (no server needed) | `node tests/browser/captcha-check.mjs` |
 | The builder by keyboard alone, drag and drop, the history, limited users, and axe on each of its states | `QF_DEV_PASSWORD=… node tests/browser/builder-check.mjs http://localhost:8080 qf-admin qf-editor [--dark]` |
+| The builder's conditions, form rules, formulas, fields inside a repeater and test answers, with axe | `QF_DEV_PASSWORD=… node tests/browser/builder-logic-check.mjs http://localhost:8080 qf-admin` |
+| A form of three pages in a browser: rules, a calculation, a repeater, save and resume, the review, the funnel | `FUNNEL_DB=craft_dev node tests/browser/pages-check.mjs http://localhost:8080` |
+| The same on a page Blitz serves from its cache (the lab site) | `FUNNEL_DB=qf_lab node tests/browser/pages-check.mjs http://localhost:8087 http://localhost:8087/qf-order` |
+| The same on a saved HTML copy of the page, as a CDN would serve it | `SAVED_COPY=copy.html node tests/browser/pages-check.mjs http://localhost:8081 http://localhost:8081/qf-saved-order` |
 
 The form pages of the test site (`tests/_craft/templates/qf`) are linked into both development sites by
 `php tests/dev-site update craft5|craft6`: `/qf/form?form=fixtureContact&theme=bootstrap` shows a form in a theme.
 The same command imports two forms made from the contact fixture: `fixtureContact`, which takes posts without
 JavaScript, for `front-axe.mjs`, and `fixtureSpam`, with the default spam checks and a message for what they catch,
-for `spam-check.mjs`.
+for `spam-check.mjs`; and `fixtureOrder` (`tests/fixtures/forms/order.json`), a form of three pages for
+`pages-check.mjs`. It keeps the plugin's rows when it makes the tables again, decoding JSON columns first: their
+text, inserted as it is, would be stored as a JSON string.
+
+The lab site (`~/craft/qf-lab`, port 8087) has Blitz, with every page cached (`config/blitz.php`), the plugin linked
+from this folder, and `templates/qf-order/index.twig`, a page with `fixtureOrder` and no query string, which Blitz
+serves as the same HTML to everyone. `php craft quick-forms/forms/import …/order.json` puts the form there.
 
 `QF_TEST_DB` is `pgsql`, `mysql` or `mariadb`. A run installs Craft, Commerce (Craft 5) and the plugin into the test
 database, then the seed project, in about a second. `QF_TEST_FRESH=0` reuses the last install while iterating.
@@ -217,16 +227,71 @@ Tested in `tests/Integration/RateLimitTest.php` on the same six combinations.
   arrow keys and Page Up and Page Down move it, Enter puts it down, Escape puts it back), Alt and an arrow key moves
   it one step, Delete deletes it, Ctrl or Cmd+D copies it; its menu has the same actions and moves to other pages.
   Ctrl or Cmd+Z and Shift+Z undo and redo outside text boxes; Ctrl or Cmd+S saves. Focus moves in a layout effect,
-  before the next key press, because a card moved to another row is drawn again.
-- **Size budget:** `builder.js` at most 80 KB (25 KB gzipped), `builder.css` at most 20 KB, checked by
-  `tests/js/builder.test.mjs`. At phase 4 they're about 55 KB (19 KB gzipped) and 10 KB.
+  before the next key press, because a card moved to another row is drawn again. The shortcuts' listener is set in
+  a layout effect too: set in a plain effect, a key pressed just after a dialog closed still went to the listener
+  that thought it open.
+- **Size budget:** `builder.js` at most 110 KB (32 KB gzipped), `builder.css` at most 20 KB, checked by
+  `tests/js/builder.test.mjs`. At phase 4 they were about 55 KB (19 KB gzipped) and 10 KB; phase 5 added conditions
+  and the form's own evaluator, which checks formulas as they're typed: about 83 KB (27 KB gzipped) and 12 KB.
 - **Preview:** the server renders the unsaved document in the plain theme as a whole page, shown in a frame with
-  `sandbox=""` (no scripts, no posts) at three widths. Testing conditions in the preview comes with conditions, in
-  phase 5.
+  `sandbox=""` (no scripts, no posts) at three widths. For a form with rules or calculations, "Try answers" posts
+  test answers with the document: the server works out what shows and what the calculations come to, as it would
+  for a post, and renders every page at once.
 - **Colours:** Craft 6's control panel variables (`--c-text-default`, `--c-surface-raised`, …) first, then Craft 5's,
   then fixed values, so the builder follows Craft 6's dark theme.
 - Decided with the mockups: field settings in a panel on the right; a submission opens both in a slide-out and on its
   own page (phase 8); the only dashboard widget is a small "Needs attention" one (phase 13).
+
+## Pages, conditions and calculations (phase 5)
+
+- **One evaluator in each language, one fixture.** `src/logic` (PHP) and `src/web/assets/front/dist/logic.js` read
+  the same rules and formulas; `tests/fixtures/logic.json` holds the cases both must agree on, run by
+  `tests/Unit/LogicTest.php` and `tests/js/logic.test.mjs`. A change to either evaluator adds its case to the fixture
+  first. The builder imports `logic.js` itself to check formulas as they're typed, so the three can't drift.
+- **Rules** live in the document's `rules`: `{uid, target, of, action, when, url, status}`, with targets `field`,
+  `page`, `submit`, `redirect` and `status`. `when` is `{match: all|any, conditions}`, and a condition is a field, an
+  operator and a value, or another group: three levels at most, 50 conditions a rule, 200 rules a form. The
+  operators a field offers come from its type's value kind (`FieldType::valueKind()`, `Resolver::OPERATORS`).
+  Redirect and status rules are advanced settings. A field or page has one show-or-hide rule at most.
+- **The server decides.** `Logic::resolve()` works out what shows and every calculation from the posted answers. A
+  hidden field's answer is dropped and not checked; a calculation is worked out again whatever the page sent; a post
+  while a rule hides the send button is refused. The front end only mirrors this for the visitor.
+- **Calculations:** numbers, `+ - * / % ^`, brackets, comparisons, `and`, `or`, `not`, and a short list of functions
+  (`Expression::FUNCTIONS`). No variables of their own, no loops, no strings beyond comparing answers: a formula can't
+  run away. They're stored as written and parsed at each use; a formula that depends on itself, directly or not, is
+  refused on save.
+- **Group, repeater and table** (`fields\Composite`) hold their fields in `settings.fields`. Inner answers post as
+  `handle[sub]` or `handle[i][sub]`, and are stored by the inner fields' UIDs. Their wrappers have `data-qf-sub`, not
+  `data-qf-field`, so the core and the error summary find them by path. A repeater's template for new items is a
+  `<template>` with `__qfi__` for the index and `__qfn__` for the number.
+- **Front-end modules** (`dist/fields/pages.js`, `rules.js`, `items.js`, `prefill.js`, and `captcha.js`) load only
+  for forms that use them. The core passes each `init(form, api)` its helpers (`request`, `showFormErrors`,
+  `clearErrors`, `announce`, `json`, `config`) instead of the module importing the core, because the core's URL has a
+  version query and a second import would be a second copy. They talk by events on the form: `qf:submit`
+  (cancelable), `qf:errors`, `qf:context`, `qf:rules`, `qf:items`, `qf:setitems`.
+- **Weights,** gzipped: the core about 6 KB (at most 7 KB, `tests/js/front.test.mjs`), `logic.js` 7 KB, `pages.js`
+  4.6 KB, `rules.js` 2.5 KB, `captcha.js` 2.2 KB, `items.js` 1.7 KB, `prefill.js` 1.3 KB, the stylesheet 1.7 KB. A
+  form that uses everything loads under 30 KB.
+- **Pages:** all pages are in the HTML; the core hides all but the first at once, and shows them all again if the
+  pages module can't load. Next posts the page (`qf[do]=validate`) and the server checks that page only, with the
+  same rules as a full post. Focus goes to the new page's title, or to the error summary. Without JavaScript, every
+  page shows and the form posts as one.
+- **Save and resume:** `services\Drafts`. The token is random (32 bytes), sent in the link's fragment
+  (`#qf-resume=<first 8 characters of the form's UID>.<token>`) so it never reaches a server log or a cache, and
+  stored only as an HMAC with the site's secret. The answers are encrypted (`Compat::encrypt`). A link works until
+  the form is sent (the submission removes it) or the form's `resumeDays` pass; saving again on the same visit keeps
+  the link and updates its answers. Emailing the link comes with notifications, in phase 7.
+- **Partial entries** (off unless a form asks): the same table, kind `partial`, keyed by a random key the page
+  keeps in memory; removed when the form is sent, and by garbage collection after the form's `retentionDays`.
+  Listing them in the control panel comes in phase 8.
+- **The funnel:** one row per form, day and step (`view`, `start`, `page:<uid>`, `submit`) with a count, and nothing
+  about the visitor. View is a beacon when the core enhances the form; start is the form's context request, when
+  the visitor first moves into the form or opens a resume link; a page is counted once per visit; submit when the
+  submission is stored. `pages-check.mjs` with `FUNNEL_DB` checks that one scripted run adds exactly what it did.
+  The report screen comes in phase 8.
+- **URL parameters:** a field's `prefill` names the parameter that fills it in (read by `prefill.js`, never by the
+  server, so cached pages stay the same for everyone). `captureUtm` and `captureParameters` (an allow-list) keep
+  those parameters with the submission, in `meta.parameters`; the page sends them as `qf[params][…]`.
 
 ## Repository
 

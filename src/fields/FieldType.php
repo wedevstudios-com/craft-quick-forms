@@ -9,8 +9,8 @@ use Craft;
  * and checked, how it's rendered, and how it reads as text. Later phases add condition operators and the export
  * format here.
  *
- * Settings that every field has (`uid`, `handle`, `label`, `instructions`, `required`, `hideLabel`) are described
- * in {@see self::COMMON}; a type's own are in `settings()`.
+ * Settings that every field has (`uid`, `handle`, `label`, `instructions`, `required`, `hideLabel`, `prefill`) are
+ * described in {@see self::COMMON}; a type's own are in `settings()`.
  */
 abstract class FieldType
 {
@@ -20,7 +20,12 @@ abstract class FieldType
         'instructions' => ['type' => 'text', 'max' => 1000, 'default' => '', 'translatable' => true],
         'required' => ['type' => 'bool', 'default' => false],
         'hideLabel' => ['type' => 'bool', 'default' => false],
+        // The URL parameter that fills the field in, such as `utm_source` or `product`; none when empty.
+        'prefill' => ['type' => 'string', 'max' => 64, 'default' => ''],
     ];
+
+    /** What a URL parameter for {@see self::COMMON}'s `prefill` may be called. */
+    public const PARAMETER_PATTERN = '/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/';
 
     /**
      * @param array<string, mixed> $field The field as it is in the form document
@@ -45,6 +50,46 @@ abstract class FieldType
     public static function hasValue(): bool
     {
         return true;
+    }
+
+    /**
+     * The kind of answer, which says how conditions compare it ({@see \wedevstudios\quickforms\logic\Resolver::OPERATORS})
+     * and what calculations get: `text`, `number`, `date`, `choice`, `list`, `bool`, `calc`, `group` or `items`.
+     */
+    public static function valueKind(): string
+    {
+        return 'text';
+    }
+
+    /** Whether the form works the answer out (a calculation): it has no input and isn't required. */
+    public static function isComputed(): bool
+    {
+        return false;
+    }
+
+    /** Whether the field can be required. */
+    public static function canBeRequired(): bool
+    {
+        return static::hasValue() && !static::isComputed();
+    }
+
+    /**
+     * The types a field of this type can hold, for groups, repeaters and tables; none for others.
+     *
+     * @return string[]
+     */
+    public static function subFieldTypes(): array
+    {
+        return [];
+    }
+
+    /**
+     * An answer as conditions and calculations read it. The same, except where a stored answer is by field UID and
+     * they read it by handle.
+     */
+    public function logicValue(mixed $value): mixed
+    {
+        return $value;
     }
 
     /**
@@ -142,7 +187,7 @@ abstract class FieldType
             return [];
         }
         if ($this->isEmpty($value)) {
-            return $this->field['required'] ? [$this->requiredMessage()] : [];
+            return $this->field['required'] && static::canBeRequired() ? [$this->requiredMessage()] : [];
         }
 
         return $this->checkValue($value);

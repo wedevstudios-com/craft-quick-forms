@@ -38,6 +38,10 @@ class FieldTypes extends Component
                 fields\Checkboxes::class,
                 fields\Consent::class,
                 fields\Hidden::class,
+                fields\Calculation::class,
+                fields\Group::class,
+                fields\Repeater::class,
+                fields\Table::class,
                 fields\Heading::class,
                 fields\Paragraph::class,
             ]]);

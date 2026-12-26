@@ -37,24 +37,67 @@ class Translations extends Component
         foreach ($document['pages'] as $page) {
             $keys["{$page['uid']}.label"] = (string)$page['label'];
         }
-        $types = Plugin::getInstance()->getFieldTypes();
-        foreach (Plugin::getInstance()->getDocuments()->fieldsOf($document) as $uid => $field) {
-            foreach (Schema::translatable(FieldType::COMMON) as $name) {
-                $keys["$uid.$name"] = (string)$field[$name];
-            }
-            $type = $types->classOf($field['type']);
-            if ($type === null) {
-                continue;
-            }
-            foreach (Schema::translatable($type::settings()) as $name) {
-                $keys["$uid.settings.$name"] = (string)$field['settings'][$name];
-            }
-            foreach ($field['settings']['options'] ?? [] as $option) {
-                $keys["$uid.options.{$option['value']}"] = (string)$option['label'];
+        foreach (Plugin::getInstance()->getDocuments()->fieldsOf($document) as $field) {
+            $keys += $this->fieldKeys($field);
+            foreach ($field['settings']['fields'] ?? [] as $sub) {
+                $keys += $this->fieldKeys($sub);
             }
         }
 
         return array_filter($keys, static fn(string $text): bool => $text !== '');
+    }
+
+    /**
+     * @param array<string, mixed> $field
+     * @return array<string, string>
+     */
+    private function fieldKeys(array $field): array
+    {
+        $uid = $field['uid'];
+        $keys = [];
+        foreach (Schema::translatable(FieldType::COMMON) as $name) {
+            $keys["$uid.$name"] = (string)$field[$name];
+        }
+        $type = Plugin::getInstance()->getFieldTypes()->classOf($field['type']);
+        if ($type === null) {
+            return $keys;
+        }
+        foreach (Schema::translatable($type::settings()) as $name) {
+            $keys["$uid.settings.$name"] = (string)$field['settings'][$name];
+        }
+        foreach ($field['settings']['options'] ?? [] as $option) {
+            $keys["$uid.options.{$option['value']}"] = (string)$option['label'];
+        }
+
+        return $keys;
+    }
+
+    /**
+     * A field with its texts in a site's language.
+     *
+     * @param array<string, mixed> $field
+     * @param array<string, string> $texts
+     * @return array<string, mixed>
+     */
+    private function applyToField(array $field, array $texts): array
+    {
+        $uid = $field['uid'];
+        foreach (array_keys(FieldType::COMMON) as $name) {
+            $field[$name] = $texts["$uid.$name"] ?? $field[$name];
+        }
+        foreach ($field['settings'] as $name => $value) {
+            if (is_string($value)) {
+                $field['settings'][$name] = $texts["$uid.settings.$name"] ?? $value;
+            }
+        }
+        foreach ($field['settings']['options'] ?? [] as $i => $option) {
+            $field['settings']['options'][$i]['label'] = $texts["$uid.options.{$option['value']}"] ?? $option['label'];
+        }
+        foreach ($field['settings']['fields'] ?? [] as $i => $sub) {
+            $field['settings']['fields'][$i] = $this->applyToField($sub, $texts);
+        }
+
+        return $field;
     }
 
     /**
@@ -219,18 +262,7 @@ class Translations extends Component
             $page['label'] = $texts["{$page['uid']}.label"] ?? $page['label'];
             foreach ($page['rows'] as &$row) {
                 foreach ($row['fields'] as &$field) {
-                    $uid = $field['uid'];
-                    foreach (array_keys(FieldType::COMMON) as $name) {
-                        $field[$name] = $texts["$uid.$name"] ?? $field[$name];
-                    }
-                    foreach ($field['settings'] as $name => $value) {
-                        if (is_string($value)) {
-                            $field['settings'][$name] = $texts["$uid.settings.$name"] ?? $value;
-                        }
-                    }
-                    foreach ($field['settings']['options'] ?? [] as $i => $option) {
-                        $field['settings']['options'][$i]['label'] = $texts["$uid.options.{$option['value']}"] ?? $option['label'];
-                    }
+                    $field = $this->applyToField($field, $texts);
                 }
                 unset($field);
             }

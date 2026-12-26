@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { moduleNames, paragraphs, sha256, solve } from '../../src/web/assets/front/dist/quick-forms.js';
 
@@ -24,10 +25,15 @@ test('loads only field modules with plain names', () => {
   assert.deepEqual(moduleNames(undefined), []);
 });
 
-test('the core has no dependencies and stays small', () => {
-  const source = readFileSync(path.join(root, 'src/web/assets/front/dist/quick-forms.js'), 'utf8');
+test('the core has no dependencies, and the scripts stay within their published weights', () => {
+  const dist = path.join(root, 'src/web/assets/front/dist');
+  const source = readFileSync(path.join(dist, 'quick-forms.js'), 'utf8');
   assert.doesNotMatch(source, /^\s*import\s+(?!\(|.*\.\/fields\/)/m);
-  assert.ok(Buffer.byteLength(source) < 16 * 1024, 'quick-forms.js is under 16 KB');
+  const gzipped = (file) => gzipSync(readFileSync(path.join(dist, file)), { level: 9 }).length;
+  // Gzipped, as DEVELOPMENT.md publishes them: the core on every page with a form, the rest only when a form needs it.
+  assert.ok(gzipped('quick-forms.js') < 7 * 1024, 'the core is under 7 KB');
+  const all = ['quick-forms.js', 'logic.js', 'fields/captcha.js', 'fields/items.js', 'fields/pages.js', 'fields/prefill.js', 'fields/rules.js'];
+  assert.ok(all.reduce((sum, file) => sum + gzipped(file), 0) < 30 * 1024, 'a form that uses everything loads under 30 KB');
 });
 
 test('hashes as SHA-256 does, for any length and any text', () => {

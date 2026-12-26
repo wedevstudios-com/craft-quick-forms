@@ -63,9 +63,13 @@ async function run(provider, consent = false) {
     const request = route.request();
     const url = new URL(request.url());
     if (url.origin === origin) {
-      // The form posts to its own page.
+      // The form posts to its own page. The funnel's counts post there too, and aren't the form being sent.
       if (request.method() === 'POST') {
-        posted = request.postData() ?? '';
+        const body = request.postData() ?? '';
+        if (/qf(\[|%5B)step(\]|%5D)/.test(body)) {
+          return route.fulfill({ contentType: 'application/json', body: '{}' });
+        }
+        posted = body;
         return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, message: 'Thanks.' }) });
       }
       if (url.pathname === '/form') {

@@ -38,3 +38,22 @@
 - Form settings screens in sections (general, after sending, spam protection, data and privacy).
 - Limited users: without the "change advanced form settings" permission, people don't see hidden fields, spam,
   privacy and redirect settings or the handles of saved fields, and the server refuses those changes.
+- Forms of several pages, with a progress line, Back and Next (each page checked on the server), and an optional
+  review step that lists the answers with a way back to each.
+- Conditions: show or hide a field or a page, hide the send button, send visitors to another address, or set the
+  submission's status, when all or any of a set of conditions hold, in groups up to three deep. Comparisons fit each
+  kind of answer (text, number, date, choice, list, checked). The server works the conditions out again and ignores
+  answers to hidden fields.
+- Calculation fields: arithmetic, comparisons, rounding, dates and a few functions on other fields' answers, shown as
+  a number, an amount of money or a percentage, worked out as the visitor types and again on the server.
+- Group, repeater and table fields, with fields inside them; repeaters and tables add and remove items, with a least
+  and a most.
+- Save and continue later: a private link, valid for a number of days the form sets, fills the answers in again on
+  any device. Optional partial entries keep what visitors typed before they leave.
+- A funnel per form: how many visitors saw the form, started it, reached each page and sent it, counted per day
+  without anything about the visitor.
+- Fields filled in from the page's address (`?topic=billing`), and UTM and other chosen parameters kept with each
+  submission.
+- In the builder: a Logic tab with each field's conditions, conditions on pages, a "Form rules" dialog, a formula
+  box that says at once what's wrong, the fields inside a group, repeater or table, and "Try answers" in the
+  preview.

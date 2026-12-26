@@ -7,6 +7,7 @@ use craft\base\Component;
 use craft\helpers\Html;
 use craft\helpers\Json;
 use Twig\Markup;
+use wedevstudios\quickforms\fields\Composite;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\models\Form;
 use wedevstudios\quickforms\models\SubmitResult;
@@ -104,14 +105,34 @@ final class Renderer extends Component
             ]);
         }
 
+        // What shows, and what calculations come to, for the answers so far: the defaults, or what was posted.
+        $types = $plugin->getFieldTypes();
+        $values = [];
+        foreach ($plugin->getDocuments()->fieldsOf($document) as $uid => $field) {
+            $type = $types->of($field);
+            if ($type::hasValue()) {
+                $values[$uid] = match (true) {
+                    $result !== null => $result->values[$uid] ?? null,
+                    // The builder's preview, with test answers.
+                    is_array($options['values'] ?? null) && array_key_exists($uid, $options['values']) => $options['values'][$uid],
+                    default => $type->defaultValue(),
+                };
+            }
+        }
+        $logic = $plugin->getLogic();
+        $state = $logic->resolve($document, $values);
+        $multiPage = count($document['pages']) > 1;
+
         $pages = [];
         $summary = [];
-        foreach ($document['pages'] as $page) {
+        foreach ($document['pages'] as $p => $page) {
             $rows = [];
             foreach ($page['rows'] as $row) {
                 $fields = [];
                 foreach ($row['fields'] as $field) {
-                    $view = $this->field($field, $id, $classes, $result, $template);
+                    $uid = $field['uid'];
+                    $value = $types->of($field)::isComputed() ? ($state['values'][$uid] ?? null) : ($values[$uid] ?? null);
+                    $view = $this->field($field, $id, $classes, $value, $result->errors[$uid] ?? [], $template, shown: $state['fields'][$uid] ?? true);
                     foreach ($view['errors'] as $message) {
                         $summary[] = ['href' => '#' . $view['focusId'], 'message' => $message];
                     }
@@ -119,11 +140,28 @@ final class Renderer extends Component
                 }
                 $rows[] = ['fields' => $fields];
             }
-            $pages[] = ['uid' => $page['uid'], 'label' => $page['label'], 'rows' => $rows];
+            $pages[] = [
+                'uid' => $page['uid'],
+                'label' => $multiPage ? (trim((string)$page['label']) !== '' ? (string)$page['label'] : Craft::t('quick-forms', 'Page {number}', ['number' => $p + 1])) : (string)$page['label'],
+                'titleId' => "$id-page-" . ($p + 1),
+                'rows' => $rows,
+                'attributes' => Html::renderTagAttributes([
+                    'class' => $classes['page'] ?: null,
+                    'data-qf-page' => $page['uid'],
+                    'aria-labelledby' => $multiPage ? "$id-page-" . ($p + 1) : null,
+                    'hidden' => !($state['pages'][$page['uid']] ?? true),
+                    // Skipped by a rule, for the script, which hides the other pages too.
+                    'data-qf-off' => !($state['pages'][$page['uid']] ?? true),
+                ]),
+            ];
         }
+        $formSettings = $document['settings'];
+        $capture = array_values(array_unique(array_filter([
+            ...($formSettings['captureUtm'] ? Documents::UTM_PARAMETERS : []),
+            ...(preg_split('/[\s,]+/', trim((string)$formSettings['captureParameters'])) ?: []),
+        ])));
 
         $formError = $result?->formError;
-        $formSettings = $document['settings'];
         $providers = $plugin->getSpam()->providers();
         $captcha = $formSettings['captcha'] !== '' && $providers->hasCaptcha($formSettings['captcha']) ? [
             'provider' => $formSettings['captcha'],
@@ -144,6 +182,13 @@ final class Renderer extends Component
                 'errors' => $summary,
             ],
             'submitLabel' => (string)$document['settings']['submitLabel'],
+            'multiPage' => $multiPage,
+            'nextLabel' => (string)$formSettings['nextLabel'],
+            'backLabel' => (string)$formSettings['backLabel'],
+            'saveLabel' => $formSettings['allowResume'] ? (string)$formSettings['saveLabel'] : null,
+            'progress' => $multiPage && $formSettings['showProgress'] ? ['id' => "$id-progress"] : null,
+            'review' => $multiPage && $formSettings['showSummary'] ? ['id' => "$id-review", 'title' => Craft::t('quick-forms', 'Check your answers')] : null,
+            'submitHidden' => !$state['submit'],
             // A field only bots fill in. People don't see it, and screen readers and the tab key skip it.
             'honeypot' => $formSettings['honeypot'] ? [
                 'id' => "$id-url",
@@ -159,12 +204,32 @@ final class Renderer extends Component
                 'data-qf-context' => Compat::contextUrl($form->uid),
                 'data-qf-classes' => Json::encode(array_intersect_key($classes, array_flip([
                     'fieldInvalid', 'error', 'inputInvalid', 'summary', 'summaryLink', 'success', 'visuallyHidden',
+                    'reviewList', 'reviewTerm', 'reviewAnswer', 'secondaryButton', 'savedLink',
                 ]))),
                 'data-qf-text' => Json::encode([
                     'sending' => Craft::t('quick-forms', 'Sending your answers…'),
                     'failed' => Craft::t('quick-forms', 'We couldn’t send your answers. Check your connection and try again.'),
                     'error' => Craft::t('quick-forms', 'Error:'),
-                ]),
+                ] + ($multiPage ? [
+                    'progress' => Craft::t('quick-forms', 'Page {page} of {pages}'),
+                    'change' => Craft::t('quick-forms', 'Change'),
+                    'notAnswered' => Craft::t('quick-forms', 'Not answered'),
+                    'checking' => Craft::t('quick-forms', 'Checking your answers…'),
+                ] : []) + ($formSettings['allowResume'] ? [
+                    'saving' => Craft::t('quick-forms', 'Saving your answers…'),
+                    'saved' => Craft::t('quick-forms', 'Your answers are saved until {date}. To carry on, open this link on this or another device. Anyone with the link can see your answers, so keep it to yourself.'),
+                    'copy' => Craft::t('quick-forms', 'Copy the link'),
+                    'copied' => Craft::t('quick-forms', 'The link is copied.'),
+                    'resumed' => Craft::t('quick-forms', 'Welcome back. Your saved answers are filled in.'),
+                    'resumeFailed' => Craft::t('quick-forms', 'This link to your saved answers has expired or was already used.'),
+                ] : [])),
+                'data-qf-logic' => $logic->hasLogic($document) ? Json::encode($logic->spec($document) + ['language' => $site->language]) : null,
+                'data-qf-paged' => $multiPage ? Json::encode([
+                    'resume' => $formSettings['allowResume'],
+                    'partials' => $formSettings['savePartials'],
+                ]) : null,
+                'data-qf-resume' => !$multiPage && $formSettings['allowResume'] ? true : null,
+                'data-qf-capture' => $capture !== [] ? implode(',', $capture) : null,
             ]),
             'hiddenInputs' => Compat::submitInputs($form->uid),
         ]);
@@ -192,28 +257,35 @@ final class Renderer extends Component
      *
      * @param array<string, mixed> $field In the site's language
      * @param array<string, string> $classes
+     * @param string[] $errors
      * @param callable(string): string $template
+     * @param string|null $name The input's name: the handle, or `parent[handle]` inside a group
+     * @param string|null $id The input's ID
+     * @param string|null $ariaLabel A label for the input itself, for a table's cells
      * @return array<string, mixed>
      */
-    private function field(array $field, string $formId, array $classes, ?SubmitResult $result, callable $template): array
+    private function field(array $field, string $formId, array $classes, mixed $value, array $errors, callable $template, ?string $name = null, ?string $id = null, ?string $ariaLabel = null, bool $shown = true): array
     {
         $type = Plugin::getInstance()->getFieldTypes()->of($field);
-        $id = "$formId-{$field['handle']}";
-        $value = $result !== null ? ($result->values[$field['uid']] ?? null) : $type->defaultValue();
-        $errors = $result->errors[$field['uid']] ?? [];
+        // A field inside a group, repeater or table: its handle is only unique there.
+        $isSub = $name !== null;
+        $name ??= $field['handle'];
+        $id ??= "$formId-{$field['handle']}";
         $instructions = trim((string)$field['instructions']);
         $describedBy = implode(' ', array_filter([
             $instructions !== '' ? "$id-help" : null,
             $errors !== [] ? "$id-error" : null,
         ])) ?: null;
         $invalid = $errors !== [] ? 'true' : null;
-        $required = $type::hasValue() && $field['required'];
+        $required = $type::canBeRequired() && $field['required'];
         $control = [
             'aria-invalid' => $invalid,
+            'aria-label' => $ariaLabel,
             'data-qf-control' => true,
         ];
 
         $options = [];
+        $parts = [];
         $attributes = null;
         $focusId = $id;
         $input = $type::inputTemplate();
@@ -229,7 +301,7 @@ final class Renderer extends Component
                     'attributes' => Html::renderTagAttributes([
                         'type' => $many ? 'checkbox' : 'radio',
                         'id' => $optionId,
-                        'name' => $field['handle'] . ($many ? '[]' : ''),
+                        'name' => $name . ($many ? '[]' : ''),
                         'value' => (string)$option['value'],
                         'class' => trim($classes['choiceInput'] . ($errors !== [] ? " {$classes['inputInvalid']}" : '')) ?: null,
                         'checked' => in_array((string)$option['value'], $chosen, true),
@@ -241,7 +313,7 @@ final class Renderer extends Component
             $attributes = Html::renderTagAttributes([
                 'type' => 'checkbox',
                 'id' => $id,
-                'name' => $field['handle'],
+                'name' => $name,
                 'value' => '1',
                 'class' => trim($classes['choiceInput'] . ($errors !== [] ? " {$classes['inputInvalid']}" : '')) ?: null,
                 'checked' => $value === true,
@@ -251,7 +323,7 @@ final class Renderer extends Component
             $chosen = is_scalar($value) ? (string)$value : '';
             $attributes = Html::renderTagAttributes([
                 'id' => $id,
-                'name' => $field['handle'],
+                'name' => $name,
                 'class' => trim($classes['select'] . ($errors !== [] ? " {$classes['inputInvalid']}" : '')) ?: null,
                 'required' => $required,
                 'aria-describedby' => $describedBy,
@@ -262,11 +334,20 @@ final class Renderer extends Component
             foreach ($field['settings']['options'] as $option) {
                 $options[] = ['label' => (string)$option['label'], 'value' => (string)$option['value'], 'selected' => (string)$option['value'] === $chosen];
             }
+        } elseif ($type instanceof Composite) {
+            $parts = $this->parts($type, $formId, $classes, $value, $template, $name, $id);
+        } elseif ($type::isComputed()) {
+            $attributes = Html::renderTagAttributes([
+                'id' => $id,
+                'class' => $classes['output'] ?: null,
+                'data-qf-calc' => $field['handle'],
+                'aria-describedby' => $describedBy,
+            ]);
         } elseif ($type::hasValue()) {
             $classPart = $input === 'textarea' ? 'textarea' : 'input';
             $attributes = Html::renderTagAttributes([
                 'id' => $id,
-                'name' => $field['handle'],
+                'name' => $name,
                 ...($input === 'textarea' ? [] : ['value' => is_scalar($value) ? (string)$value : null]),
                 ...$type->inputAttributes(),
                 'class' => $input === 'hidden' ? null : (trim($classes[$classPart] . ($errors !== [] ? " {$classes['inputInvalid']}" : '')) ?: null),
@@ -275,12 +356,12 @@ final class Renderer extends Component
             ] + $control);
         }
 
-        return [
+        return $parts + [
             'uid' => $field['uid'],
             'type' => $field['type'],
             'handle' => $field['handle'],
             'id' => $id,
-            'focusId' => $focusId,
+            'focusId' => $type instanceof Composite ? ($parts['focusId'] ?? $id) : $focusId,
             'label' => (string)$field['label'],
             'hideLabel' => (bool)$field['hideLabel'],
             'instructions' => $instructions,
@@ -289,6 +370,7 @@ final class Renderer extends Component
             'isGroup' => $type::isGroup(),
             'hasValue' => $type::hasValue(),
             'value' => is_scalar($value) ? (string)$value : '',
+            'display' => $type::isComputed() ? $type->valueAsText($value) : '',
             'settings' => $field['settings'],
             'paragraphs' => $field['type'] === 'paragraph' ? self::paragraphs((string)($field['settings']['text'] ?? '')) : [],
             'inputTemplate' => $template('inputs/' . $input),
@@ -297,9 +379,80 @@ final class Renderer extends Component
             'describedBy' => $describedBy,
             'wrapperAttributes' => Html::renderTagAttributes([
                 'class' => trim($classes['field'] . ($errors !== [] ? " {$classes['fieldInvalid']}" : '')) ?: null,
-                'data-qf-field' => $field['handle'],
-                'data-qf-focus' => $type::hasValue() ? $focusId : null,
+                'data-qf-field' => $isSub ? null : $field['handle'],
+                'data-qf-sub' => $isSub ? $field['handle'] : null,
+                'data-qf-focus' => !$isSub && $type::hasValue() && !$type::isComputed() ? ($type instanceof Composite ? ($parts['focusId'] ?? $id) : $focusId) : null,
+                'data-qf-prefill' => !$isSub && $field['prefill'] !== '' ? $field['prefill'] : null,
+                'hidden' => !$shown,
             ]),
+        ];
+    }
+
+    /**
+     * The inner fields of a group, repeater or table: a group's once, a repeater's or table's for each item, and
+     * once more with `__qfi__` for the index, for the script to copy when a visitor adds an item.
+     *
+     * @param array<string, string> $classes
+     * @param callable(string): string $template
+     * @return array<string, mixed>
+     */
+    private function parts(Composite $type, string $formId, array $classes, mixed $value, callable $template, string $name, string $id): array
+    {
+        $subs = $type->field['settings']['fields'];
+        $isTable = $type::inputTemplate() === 'table';
+        $item = function(array $answers, int|string $index) use ($type, $subs, $formId, $classes, $template, $name, $id, $isTable): array {
+            $views = [];
+            $number = is_int($index) ? $index + 1 : '__qfn__';
+            foreach ($subs as $sub) {
+                $subType = Plugin::getInstance()->getFieldTypes()->of($sub);
+                $prefix = $type::hasItems() ? "{$name}[$index]" : $name;
+                $idPrefix = $type::hasItems() ? "$id-$index" : $id;
+                $views[] = $this->field(
+                    $sub,
+                    $formId,
+                    $classes,
+                    array_key_exists($sub['uid'], $answers) ? $answers[$sub['uid']] : ($answers === [] ? $subType->defaultValue() : null),
+                    [],
+                    $template,
+                    "{$prefix}[{$sub['handle']}]",
+                    "$idPrefix-{$sub['handle']}",
+                    $isTable ? Craft::t('quick-forms', '{column}, row {number}', ['column' => $subType->label(), 'number' => $number]) : null,
+                );
+            }
+
+            return [
+                'title' => Craft::t('quick-forms', '{item} {number}', ['item' => $type->itemLabel(), 'number' => $number]),
+                'fields' => $views,
+            ];
+        };
+
+        if (!$type::hasItems()) {
+            $group = $item(is_array($value) ? $value : [], 0);
+
+            return ['subfields' => $group['fields'], 'focusId' => $group['fields'][0]['focusId'] ?? $id];
+        }
+        $answers = is_array($value) ? array_values($value) : [];
+        $count = max(count($answers), (int)$type->field['settings']['min'], 1);
+        $items = [];
+        for ($i = 0; $i < $count; $i++) {
+            $items[] = $item(is_array($answers[$i] ?? null) ? $answers[$i] : [], $i);
+        }
+        $columns = [];
+        foreach ($subs as $sub) {
+            $subType = Plugin::getInstance()->getFieldTypes()->of($sub);
+            $columns[] = ['label' => $subType->label(), 'required' => $sub['required'], 'instructions' => trim((string)$sub['instructions'])];
+        }
+        $addLabel = trim((string)$type->field['settings']['addLabel']);
+
+        return [
+            'items' => $items,
+            'itemTemplate' => $item([], '__qfi__'),
+            'columns' => $columns,
+            'min' => (int)$type->field['settings']['min'],
+            'max' => (int)$type->field['settings']['max'],
+            'addLabel' => $addLabel !== '' ? $addLabel : Craft::t('quick-forms', 'Add another {item}', ['item' => mb_strtolower($type->itemLabel())]),
+            'removeLabel' => Craft::t('quick-forms', 'Remove'),
+            'focusId' => $items[0]['fields'][0]['focusId'] ?? $id,
         ];
     }
 

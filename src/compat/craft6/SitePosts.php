@@ -57,7 +57,14 @@ final class SitePosts
             ?? throw new NotFoundHttpException(Craft::t('quick-forms', 'This form isn’t available.'));
         $connection = DB::connection();
         $wroteBefore = $connection->hasModifiedRecords();
-        $result = $submit->submit($form, $request->request->all(), Craft::$app->getSites()->getCurrentSite());
+        $do = $qf['do'] ?? null;
+        $result = null;
+        $answer = null;
+        if (is_string($do) && $do !== '') {
+            $answer = $submit->act($form, $do, $request->request->all(), Craft::$app->getSites()->getCurrentSite());
+        } else {
+            $result = $submit->submit($form, $request->request->all(), Craft::$app->getSites()->getCurrentSite());
+        }
         // Craft keeps the time of a request's database writes in the session, so the visitor's next request reads
         // from the primary database. Nothing a visitor sees next reads back what they sent, so a visitor without a
         // session isn't given one for it. Writes made while the page renders still count.
@@ -65,7 +72,11 @@ final class SitePosts
             $connection->forgetRecordModificationState();
         }
 
-        if ($request->wantsJson()) {
+        if ($answer !== null) {
+            $response = new JsonResponse($answer[1], $answer[0]);
+        } elseif ($result === null) {
+            throw new BadRequestHttpException();
+        } elseif ($request->wantsJson()) {
             $response = new JsonResponse($submit->json($form, $result), $result->success ? 200 : 422);
         } elseif ($result->success && $result->redirect !== null) {
             $response = new RedirectResponse($result->redirect);

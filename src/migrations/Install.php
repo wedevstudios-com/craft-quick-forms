@@ -122,6 +122,44 @@ class Install extends Migration
         $this->addForeignKey(null, Table::SPAM, ['formId'], Table::FORMS, ['id'], 'CASCADE');
         $this->addForeignKey(null, Table::SPAM, ['fromSiteId'], CraftTable::SITES, ['id'], 'SET NULL');
 
+        // Answers kept before a form is sent: for a resume link, or as a partial entry. Never in a session.
+        $this->createTable(Table::DRAFTS, [
+            'id' => $this->primaryKey(),
+            'formId' => $this->integer()->notNull(),
+            // `resume` (the visitor asked to carry on later) or `partial` (the form keeps unfinished answers).
+            'kind' => $this->string(10)->notNull(),
+            // A keyed hash of the resume link's token or of the visitor's partial-entry key; never the token.
+            'tokenHash' => $this->char(64)->notNull(),
+            'siteId' => $this->integer(),
+            // The page the visitor was on.
+            'pageUid' => $this->uid()->null(),
+            // The answers by field UID, as JSON, encrypted with the site's key.
+            'answers' => $this->text()->notNull(),
+            'dateExpires' => $this->dateTime()->notNull(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createIndex(null, Table::DRAFTS, ['tokenHash'], true);
+        $this->createIndex(null, Table::DRAFTS, ['formId', 'kind']);
+        $this->createIndex(null, Table::DRAFTS, ['dateExpires']);
+        $this->addForeignKey(null, Table::DRAFTS, ['formId'], Table::FORMS, ['id'], 'CASCADE');
+        $this->addForeignKey(null, Table::DRAFTS, ['siteId'], CraftTable::SITES, ['id'], 'SET NULL');
+
+        // How far visitors get, counted per form and day without cookies: `view`, `start`, `page:<uid>`, `submit`.
+        $this->createTable(Table::FUNNEL, [
+            'id' => $this->primaryKey(),
+            'formId' => $this->integer()->notNull(),
+            'day' => $this->date()->notNull(),
+            'step' => $this->string(50)->notNull(),
+            'hits' => $this->integer()->notNull()->defaultValue(0),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createIndex(null, Table::FUNNEL, ['formId', 'day', 'step'], true);
+        $this->addForeignKey(null, Table::FUNNEL, ['formId'], Table::FORMS, ['id'], 'CASCADE');
+
         Plugin::getInstance()->getStatuses()->installDefaults();
 
         return true;

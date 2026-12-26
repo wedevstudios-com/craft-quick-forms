@@ -14,6 +14,11 @@ class Number extends FieldType
         return 'number';
     }
 
+    public static function valueKind(): string
+    {
+        return 'number';
+    }
+
     public static function displayName(): string
     {
         return Craft::t('quick-forms', 'Number');

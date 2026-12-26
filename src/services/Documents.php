@@ -39,8 +39,11 @@ class Documents extends Component
     public const ADVANCED_SETTINGS = [
         'afterSubmit', 'redirectEntry', 'redirectUrl', 'retentionDays', 'storeData', 'storeIp',
         'honeypot', 'minSeconds', 'proofOfWork', 'rateLimit', 'contentRules', 'acceptWithoutScript', 'spamResponse',
-        'captcha', 'spamService',
+        'captcha', 'spamService', 'savePartials', 'captureUtm', 'captureParameters',
     ];
+
+    /** The URL parameters `captureUtm` keeps. */
+    public const UTM_PARAMETERS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
 
     /**
      * Field types that only people with "Change advanced form settings" may add, change or remove: a hidden field
@@ -105,6 +108,20 @@ class Documents extends Component
             'spamMessage' => ['type' => 'text', 'max' => 500, 'default' => Craft::t('quick-forms', 'We couldn’t accept your answers. Please try again later, or contact us another way.'), 'translatable' => true],
             'captcha' => ['type' => 'enum', 'values' => ['', ...Providers::CAPTCHAS], 'default' => ''],
             'spamService' => ['type' => 'enum', 'values' => ['', ...Providers::SERVICES], 'default' => ''],
+            // Forms with more than one page.
+            'nextLabel' => ['type' => 'string', 'max' => 100, 'default' => Craft::t('quick-forms', 'Next'), 'translatable' => true],
+            'backLabel' => ['type' => 'string', 'max' => 100, 'default' => Craft::t('quick-forms', 'Back'), 'translatable' => true],
+            'showProgress' => ['type' => 'bool', 'default' => true],
+            'showSummary' => ['type' => 'bool', 'default' => false],
+            // Save and continue later, by a link only the visitor gets.
+            'allowResume' => ['type' => 'bool', 'default' => false],
+            'resumeDays' => ['type' => 'int', 'min' => 1, 'max' => 365, 'default' => 30],
+            'saveLabel' => ['type' => 'string', 'max' => 100, 'default' => Craft::t('quick-forms', 'Save and continue later'), 'translatable' => true],
+            // Answers kept as visitors go from page to page, before they send the form.
+            'savePartials' => ['type' => 'bool', 'default' => false],
+            // URL parameters kept with each submission: the five utm_ ones, and any listed.
+            'captureUtm' => ['type' => 'bool', 'default' => false],
+            'captureParameters' => ['type' => 'string', 'max' => 500, 'default' => ''],
         ];
     }
 
@@ -147,7 +164,7 @@ class Documents extends Component
                     'fields' => array_map($this->normalizeField(...), array_values($row['fields'] ?? [])),
                 ], array_values($page['rows'] ?? [])),
             ], array_values($document['pages'] ?? [])),
-            'rules' => $document['rules'] ?? [],
+            'rules' => Plugin::getInstance()->getLogic()->normalizeRules(is_array($document['rules'] ?? null) ? $document['rules'] : []),
             'notifications' => $document['notifications'] ?? [],
             'integrations' => $document['integrations'] ?? [],
         ];
@@ -184,12 +201,15 @@ class Documents extends Component
                         $errors["$path.handle"] = Craft::t('quick-forms', 'Another field has the handle “{handle}”.', ['handle' => $field['handle']]);
                     }
                     $handles[$key] = true;
-                    $type = Plugin::getInstance()->getFieldTypes()->classOf($field['type']);
-                    foreach ($type::validateSettings($field['settings']) as $name => $message) {
-                        $errors["$path.settings.$name"] = $message;
-                    }
-                    if (!$type::hasValue() && $field['required']) {
-                        $errors["$path.required"] = Craft::t('quick-forms', 'A field without an answer can’t be required.');
+                    $errors += $this->checkFieldRules($field, $path);
+                    $inner = [];
+                    foreach ($field['settings']['fields'] ?? [] as $i => $sub) {
+                        $subPath = "$path.settings.fields.$i";
+                        $errors += $this->unique($uids, $sub['uid'], "$subPath.uid") + $this->checkFieldRules($sub, $subPath);
+                        if (isset($inner[strtolower($sub['handle'])])) {
+                            $errors["$subPath.handle"] = Craft::t('quick-forms', 'Another field has the handle “{handle}”.', ['handle' => $sub['handle']]);
+                        }
+                        $inner[strtolower($sub['handle'])] = true;
                     }
                 }
             }
@@ -205,6 +225,13 @@ class Documents extends Component
         if ($settings['afterSubmit'] === 'url' && !$this->isRedirectUrl($settings['redirectUrl'])) {
             $errors['settings.redirectUrl'] = Craft::t('quick-forms', 'Give an address that starts with https://, http:// or /.');
         }
+        foreach (preg_split('/[\s,]+/', trim($settings['captureParameters'])) ?: [] as $name) {
+            if ($name !== '' && preg_match(FieldType::PARAMETER_PATTERN, $name) !== 1) {
+                $errors['settings.captureParameters'] = Craft::t('quick-forms', '“{name}” isn’t a URL parameter name. Use letters, digits, dots, dashes and underscores, separated by commas.', ['name' => $name]);
+                break;
+            }
+        }
+        $errors += Plugin::getInstance()->getLogic()->check($normalized, is_array($document['rules'] ?? null) ? $document['rules'] : []);
         $unknown = Plugin::getInstance()->getPlaceholders()->unknown($settings['redirectUrl'] . ' ' . $settings['successMessage'], $normalized);
         if ($unknown !== []) {
             $errors['settings.successMessage'] ??= Craft::t('quick-forms', 'These placeholders don’t exist: {names}', ['names' => implode(', ', $unknown)]);
@@ -224,7 +251,8 @@ class Documents extends Component
      *
      * @param array<string, mixed> $old
      * @param array<string, mixed> $new
-     * @return string[] What changed: `handle`, `settings.<name>`, `fields.<uid>` or `fields.<uid>.handle`
+     * @return string[] What changed: `handle`, `settings.<name>`, `rules.<uid>` (redirect and status rules),
+     *     `fields.<uid>` or `fields.<uid>.handle`
      */
     public function advancedChanges(array $old, array $new): array
     {
@@ -234,6 +262,17 @@ class Documents extends Component
         foreach (self::ADVANCED_SETTINGS as $name) {
             if ($old['settings'][$name] !== $new['settings'][$name]) {
                 $changes[] = "settings.$name";
+            }
+        }
+        $rules = static fn(array $document): array => array_column(array_filter(
+            $document['rules'],
+            static fn(array $rule): bool => in_array($rule['target'], Logic::ADVANCED_TARGETS, true),
+        ), null, 'uid');
+        $oldRules = $rules($old);
+        $newRules = $rules($new);
+        foreach ($oldRules + $newRules as $uid => $rule) {
+            if (!isset($oldRules[$uid], $newRules[$uid]) || $this->encode($oldRules[$uid]) !== $this->encode($newRules[$uid])) {
+                $changes[] = "rules.$uid";
             }
         }
         $before = $this->fieldsOf($old);
@@ -374,12 +413,17 @@ class Documents extends Component
     {
         $type = Plugin::getInstance()->getFieldTypes()->classOf((string)($field['type'] ?? ''));
 
+        $settings = $type !== null ? Schema::normalize($type::settings(), $field['settings'] ?? []) : ($field['settings'] ?? []);
+        if ($type !== null && $type::subFieldTypes() !== [] && is_array($settings['fields'] ?? null)) {
+            $settings['fields'] = array_map($this->normalizeField(...), array_values(array_filter($settings['fields'], 'is_array')));
+        }
+
         return [
             'uid' => strtolower($field['uid'] ?? StringHelper::UUID()),
             'type' => $field['type'] ?? '',
             'handle' => $field['handle'] ?? '',
             ...Schema::normalize(FieldType::COMMON, $field),
-            'settings' => $type !== null ? Schema::normalize($type::settings(), $field['settings'] ?? []) : ($field['settings'] ?? []),
+            'settings' => $settings,
         ];
     }
 
@@ -410,7 +454,10 @@ class Documents extends Component
                 ? Schema::validate(self::settingsSchema(), $document['settings'], 'settings')
                 : ['settings' => Craft::t('quick-forms', 'This must be an object.')];
         }
-        foreach (['rules', 'notifications', 'integrations'] as $later) {
+        if (isset($document['rules']) && (!is_array($document['rules']) || ($document['rules'] !== [] && !array_is_list($document['rules'])))) {
+            $errors['rules'] = Craft::t('quick-forms', 'This must be a list.');
+        }
+        foreach (['notifications', 'integrations'] as $later) {
             if (isset($document[$later]) && $document[$later] !== []) {
                 $errors[$later] = Craft::t('quick-forms', 'This version of Quick Forms doesn’t have {name} yet.', ['name' => $later]);
             }
@@ -469,16 +516,20 @@ class Documents extends Component
     /**
      * @return array<string, string>
      */
-    private function checkField(mixed $field, string $path): array
+    /**
+     * @param string[]|null $allowed The types a field inside a group, repeater or table may have; null for a field
+     *     of the form itself
+     */
+    private function checkField(mixed $field, string $path, ?array $allowed = null): array
     {
         if (!is_array($field) || array_is_list($field)) {
             return [$path => Craft::t('quick-forms', 'This must be an object.')];
         }
         $errors = $this->keys($field, ['uid', 'type', 'handle', ...array_keys(FieldType::COMMON), 'settings'], $path)
             + $this->uid($field['uid'] ?? null, "$path.uid")
-            + $this->handle($field['handle'] ?? null, "$path.handle", true);
+            + $this->handle($field['handle'] ?? null, "$path.handle", $allowed === null);
         $type = is_string($field['type'] ?? null) ? Plugin::getInstance()->getFieldTypes()->classOf($field['type']) : null;
-        if ($type === null) {
+        if ($type === null || ($allowed !== null && !in_array($field['type'], $allowed, true))) {
             return $errors + ["$path.type" => Craft::t('quick-forms', 'There’s no field type “{type}”.', ['type' => is_string($field['type'] ?? null) ? $field['type'] : ''])];
         }
         if (!is_string($field['label'] ?? null) || trim($field['label']) === '') {
@@ -491,7 +542,40 @@ class Documents extends Component
             return $errors + ["$path.settings" => Craft::t('quick-forms', 'This must be an object.')];
         }
 
-        return $errors + Schema::validate($type::settings(), $settings, "$path.settings");
+        $errors += Schema::validate($type::settings(), $settings, "$path.settings");
+        if ($type::subFieldTypes() !== [] && is_array($settings['fields'] ?? null) && array_is_list($settings['fields']) && !isset($errors["$path.settings.fields"])) {
+            foreach ($settings['fields'] as $i => $sub) {
+                $errors += $this->checkField($sub, "$path.settings.fields.$i", $type::subFieldTypes());
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * The checks on one normalised field that look at more than one of its settings.
+     *
+     * @param array<string, mixed> $field
+     * @return array<string, string>
+     */
+    private function checkFieldRules(array $field, string $path): array
+    {
+        $type = Plugin::getInstance()->getFieldTypes()->classOf($field['type']);
+        if ($type === null) {
+            return [];
+        }
+        $errors = [];
+        foreach ($type::validateSettings($field['settings']) as $name => $message) {
+            $errors["$path.settings.$name"] = $message;
+        }
+        if (!$type::canBeRequired() && $field['required']) {
+            $errors["$path.required"] = Craft::t('quick-forms', 'This field can’t be required.');
+        }
+        if ($field['prefill'] !== '' && (!$type::hasValue() || $type::isComputed() || $type::subFieldTypes() !== [] || preg_match(FieldType::PARAMETER_PATTERN, $field['prefill']) !== 1)) {
+            $errors["$path.prefill"] = Craft::t('quick-forms', 'Give the name of a URL parameter: letters, digits, dots, dashes and underscores.');
+        }
+
+        return $errors;
     }
 
     /**

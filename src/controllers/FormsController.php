@@ -317,8 +317,9 @@ final class FormsController extends BaseController
         return [
             'general' => ['label' => $t('General'), 'advanced' => false, 'settings' => ['description']],
             'after' => ['label' => $t('After sending'), 'advanced' => false, 'settings' => ['submitLabel', 'successMessage', 'errorMessage', 'afterSubmit', 'redirectEntry', 'redirectUrl']],
+            'pages' => ['label' => $t('Pages and saving'), 'advanced' => false, 'settings' => ['nextLabel', 'backLabel', 'showProgress', 'showSummary', 'allowResume', 'resumeDays', 'saveLabel']],
             'spam' => ['label' => $t('Spam protection'), 'advanced' => true, 'settings' => ['honeypot', 'minSeconds', 'proofOfWork', 'rateLimit', 'contentRules', 'acceptWithoutScript', 'spamResponse', 'spamMessage', 'captcha', 'spamService']],
-            'privacy' => ['label' => $t('Data and privacy'), 'advanced' => true, 'settings' => ['retentionDays', 'storeData', 'storeIp']],
+            'privacy' => ['label' => $t('Data and privacy'), 'advanced' => true, 'settings' => ['retentionDays', 'storeData', 'storeIp', 'savePartials', 'captureUtm', 'captureParameters']],
         ];
     }
 

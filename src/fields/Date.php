@@ -14,6 +14,11 @@ class Date extends FieldType
         return 'date';
     }
 
+    public static function valueKind(): string
+    {
+        return 'date';
+    }
+
     public static function displayName(): string
     {
         return Craft::t('quick-forms', 'Date');

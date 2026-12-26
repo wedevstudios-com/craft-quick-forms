@@ -93,7 +93,8 @@ if ($action === 'remove') {
 /**
  * Imports the forms the browser checks use, made from the contact fixture: `fixtureContact`, which takes posts
  * without JavaScript (the accessibility checks post without the front-end core), and `fixtureSpam`, with the
- * default spam checks and a message for what they catch, so a check can tell a caught post from a good one.
+ * default spam checks and a message for what they catch, so a check can tell a caught post from a good one; and
+ * `fixtureOrder`, a form of three pages (tests/fixtures/forms/order.json).
  * Their UIDs come from their handles (or stay as they are), so running this again updates them.
  */
 function importFixtures(string $pluginRoot): void
@@ -123,6 +124,8 @@ function importFixtures(string $pluginRoot): void
         $file['form']['uid'] = $plugin->getForms()->getByHandle($handle)?->uid ?? $file['form']['uid'];
         $plugin->getFormFiles()->import(json_encode($file, JSON_THROW_ON_ERROR));
     }
+    // Three pages, with rules, a calculation, a repeater, a review step and resume links, for pages-check.mjs.
+    \wedevstudios\quickforms\Plugin::getInstance()->getFormFiles()->import((string)file_get_contents("$pluginRoot/tests/fixtures/forms/order.json"));
 }
 
 function setPermissions(User $editor): void
@@ -155,7 +158,18 @@ if ($action === 'update') {
         $schema = Craft::$app->getDb()->getTableSchema($table, true);
         $columns = $schema->columns;
         foreach ($rows as $row) {
-            Craft::$app->getDb()->createCommand()->insert($table, array_intersect_key($row, $columns))->execute();
+            $row = array_intersect_key($row, $columns);
+            // A JSON column reads as text, which inserting would encode again as a JSON string: insert what it holds.
+            // Rows that went through this before it decoded them are strings of strings; they're decoded down too.
+            foreach ($row as $name => $value) {
+                if (is_string($value) && in_array($columns[$name]->dbType, ['json', 'jsonb'], true)) {
+                    do {
+                        $value = json_decode($value, true, flags: JSON_THROW_ON_ERROR);
+                    } while (is_string($value) && in_array($value[0] ?? '', ['{', '[', '"'], true));
+                    $row[$name] = $value;
+                }
+            }
+            Craft::$app->getDb()->createCommand()->insert($table, $row)->execute();
         }
         // Submissions take their IDs from elements, so their table has no sequence.
         if ($rows !== [] && $schema->sequenceName !== null) {

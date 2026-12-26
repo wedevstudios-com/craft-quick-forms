@@ -247,6 +247,71 @@
           errors: errors['settings.spamService'] ?? null,
         }) }}
 
+      {% elseif section == 'pages' %}
+        <p class="light">{{ 'Forms with more than one page show one page at a time, with Back and Next buttons. Without JavaScript, all pages show at once.'|t('quick-forms') }}</p>
+        {{ forms.textField({
+          label: 'Next button'|t('quick-forms'),
+          id: 'nextLabel',
+          name: 'settings[nextLabel]',
+          value: settings.nextLabel,
+          maxlength: 100,
+          required: true,
+          errors: errors['settings.nextLabel'] ?? null,
+        }) }}
+        {{ forms.textField({
+          label: 'Back button'|t('quick-forms'),
+          id: 'backLabel',
+          name: 'settings[backLabel]',
+          value: settings.backLabel,
+          maxlength: 100,
+          required: true,
+          errors: errors['settings.backLabel'] ?? null,
+        }) }}
+        {{ forms.lightswitchField({
+          label: 'Show the progress'|t('quick-forms'),
+          instructions: 'Such as “Page 2 of 4”, with a bar.'|t('quick-forms'),
+          id: 'showProgress',
+          name: 'settings[showProgress]',
+          on: settings.showProgress,
+        }) }}
+        {{ forms.lightswitchField({
+          label: 'Let people check their answers'|t('quick-forms'),
+          instructions: 'A last step lists every answer, each with a button to change it, before the form is sent.'|t('quick-forms'),
+          id: 'showSummary',
+          name: 'settings[showSummary]',
+          on: settings.showSummary,
+        }) }}
+        {{ forms.lightswitchField({
+          label: 'Let people save and continue later'|t('quick-forms'),
+          instructions: 'They get a private link that fills their answers in again, on any device. The answers are kept encrypted until the link expires or the form is sent.'|t('quick-forms'),
+          id: 'allowResume',
+          name: 'settings[allowResume]',
+          on: settings.allowResume,
+          toggle: 'qf-resume-settings',
+        }) }}
+        <div id="qf-resume-settings"{% if not settings.allowResume %} class="hidden"{% endif %}>
+          {{ forms.textField({
+            label: 'Save button'|t('quick-forms'),
+            id: 'saveLabel',
+            name: 'settings[saveLabel]',
+            value: settings.saveLabel,
+            maxlength: 100,
+            errors: errors['settings.saveLabel'] ?? null,
+          }) }}
+          {{ forms.textField({
+            label: 'Links work for'|t('quick-forms'),
+            instructions: 'Days.'|t('quick-forms'),
+            id: 'resumeDays',
+            name: 'settings[resumeDays]',
+            type: 'number',
+            min: 1,
+            max: 365,
+            size: 6,
+            value: settings.resumeDays,
+            errors: errors['settings.resumeDays'] ?? null,
+          }) }}
+        </div>
+
       {% elseif section == 'privacy' %}
         {{ forms.textField({
           label: 'Keep answers for'|t('quick-forms'),
@@ -273,6 +338,30 @@
           id: 'storeIp',
           name: 'settings[storeIp]',
           on: settings.storeIp,
+        }) }}
+        {{ forms.lightswitchField({
+          label: 'Keep unfinished answers'|t('quick-forms'),
+          instructions: 'Forms with more than one page keep what people answered each time they go to the next page, as a partial entry, until they send the form or the answers are as old as the form keeps answers.'|t('quick-forms'),
+          id: 'savePartials',
+          name: 'settings[savePartials]',
+          on: settings.savePartials,
+        }) }}
+        {{ forms.lightswitchField({
+          label: 'Keep campaign parameters'|t('quick-forms'),
+          instructions: 'The utm_source, utm_medium, utm_campaign, utm_term and utm_content of the page’s address, with each submission.'|t('quick-forms'),
+          id: 'captureUtm',
+          name: 'settings[captureUtm]',
+          on: settings.captureUtm,
+        }) }}
+        {{ forms.textField({
+          label: 'Keep other parameters'|t('quick-forms'),
+          instructions: 'Names of other URL parameters to keep with each submission, separated by commas, such as ref, gclid.'|t('quick-forms'),
+          id: 'captureParameters',
+          name: 'settings[captureParameters]',
+          class: 'code',
+          value: settings.captureParameters,
+          maxlength: 500,
+          errors: errors['settings.captureParameters'] ?? null,
         }) }}
       {% endif %}
     </div>

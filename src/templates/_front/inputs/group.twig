@@ -1,0 +1,6 @@
+{#- A group's fields, each with its own label. -#}
+<div class="{{ classes.group }}">
+  {%- for sub in field.subfields %}
+  {% include templates.field with {field: sub} %}
+  {%- endfor %}
+</div>

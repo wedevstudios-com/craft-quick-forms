@@ -1,19 +1,23 @@
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n.js';
+import { fieldsOf } from '../model.js';
+import { formulaProblem, putRule, ruleFor } from '../rules.js';
+import { VisibilityRule } from './Conditions.jsx';
 
-const TABS = ['general', 'checks', 'look'];
+const TABS = ['general', 'checks', 'look', 'logic'];
 
 /**
  * The settings of what's selected: a field (its label, handle and the settings of its type, on three tabs), a page,
  * or nothing yet. Settings come from the server's description of each type, with their labels.
  */
-export function Panel({ config, doc, field, pageIndex, errors, savedUids, onChange, onPage, onDelete }) {
+export function Panel({ config, doc, field, pageIndex, errors, savedUids, onChange, onInner, onRules, onPage, onDelete }) {
   return (
     <section class="qfb-panel" aria-labelledby="qfb-panel-title">
       {field ? (
-        <FieldSettings key={field.uid} config={config} doc={doc} field={field} errors={errors} savedUids={savedUids} onChange={onChange} onDelete={onDelete} />
+        <FieldSettings key={field.uid} config={config} doc={doc} field={field} errors={errors} savedUids={savedUids} onChange={onChange}
+          onInner={onInner} onRules={onRules} onDelete={onDelete} />
       ) : pageIndex >= 0 ? (
-        <PageSettings config={config} doc={doc} index={pageIndex} errors={errors} onPage={onPage} />
+        <PageSettings config={config} doc={doc} index={pageIndex} errors={errors} onPage={onPage} onRules={onRules} />
       ) : (
         <>
           <h2 id="qfb-panel-title" class="qfb-heading">{t('Settings')}</h2>
@@ -24,9 +28,15 @@ export function Panel({ config, doc, field, pageIndex, errors, savedUids, onChan
   );
 }
 
-function PageSettings({ doc, index, errors, onPage }) {
+/** Where a rule is in the document, for the server's errors about it (`rules.3.when…`). */
+function rulePath(doc, rule) {
+  return rule ? `rules.${(doc.rules ?? []).findIndex((item) => item.uid === rule.uid)}` : 'rules.-1';
+}
+
+function PageSettings({ config, doc, index, errors, onPage, onRules }) {
   const page = doc.pages[index];
   const error = errors[`page:${page.uid}.label`];
+  const rule = ruleFor(doc, 'page', page.uid);
   return (
     <>
       <h2 id="qfb-panel-title" class="qfb-heading">{t('Page {num}', { num: index + 1 })}</h2>
@@ -37,6 +47,10 @@ function PageSettings({ doc, index, errors, onPage }) {
           aria-invalid={error ? 'true' : undefined} onInput={(event) => onPage.rename(index, event.currentTarget.value)} />
         {error && <p class="qfb-error">{error}</p>}
       </div>
+      {index > 0 && (
+        <VisibilityRule config={config} doc={doc} rule={rule} target="page" of={page.uid} selfUid={null} name={t('When this page shows')}
+          errors={errors} errorPrefix={rulePath(doc, rule)} onChange={(next) => onRules(putRule(doc, rule?.uid ?? next?.uid, next), `page-rule.${page.uid}`)} />
+      )}
       <div class="qfb-actions">
         <button type="button" class="btn small" disabled={index === 0} onClick={() => onPage.move(index, -1)}>{t('Move back')}</button>
         <button type="button" class="btn small" disabled={index === doc.pages.length - 1} onClick={() => onPage.move(index, 1)}>{t('Move on')}</button>
@@ -46,21 +60,46 @@ function PageSettings({ doc, index, errors, onPage }) {
   );
 }
 
-function FieldSettings({ config, doc, field, errors, savedUids, onChange, onDelete }) {
+function FieldSettings({ config, doc, field, parent = null, errors, savedUids, onChange, onInner, onRules, onDelete, onBack }) {
   const [tab, setTab] = useState('general');
+  const [editing, setEditing] = useState(null);
+  // Focus goes into a field inside when it opens, and back to its Change button (or the Add controls) after.
+  const edited = useRef(null);
+  useLayoutEffect(() => {
+    if (editing) {
+      edited.current = editing;
+      document.querySelector('.qfb-panel [data-autofocus]')?.focus();
+    } else if (edited.current) {
+      (document.querySelector(`.qfb-panel [data-inner="${edited.current}"]`) ?? document.querySelector('.qfb-panel .qfb-inner__add select'))?.focus();
+      edited.current = null;
+    }
+  }, [editing]);
   const type = config.types[field.type];
   const locked = !config.advanced && config.advancedTypes.includes(field.type);
   // Templates and integrations use a saved field's handle, so changing it is an advanced change.
   const handleLocked = !config.advanced && savedUids.has(field.uid);
   const rules = { ...config.common, ...type.common, ...type.settings };
   const names = [...Object.keys(config.common), ...Object.keys(type.settings)]
-    .filter((name) => name !== 'required' || type.hasValue)
+    .filter((name) => name !== 'required' || type.canBeRequired)
     .filter((name) => name !== 'hideLabel' || (type.hasValue && field.type !== 'hidden'))
-    .filter((name) => name !== 'instructions' || type.hasValue);
+    .filter((name) => name !== 'instructions' || type.hasValue)
+    .filter((name) => name !== 'prefill' || (!parent && type.hasValue && !type.computed && type.subFieldTypes.length === 0));
   const onTab = (name) => names.filter((setting) => (rules[setting].tab ?? 'general') === name);
-  const tabNames = { general: t('General'), checks: t('Checks'), look: t('Look') };
-  const tabs = TABS.filter((name) => name === 'general' || onTab(name).length > 0);
-  const id = (name) => `qfb-setting-${name}`;
+  const tabNames = { general: t('General'), checks: t('Checks'), look: t('Look'), logic: t('Logic') };
+  // Fields inside a group, repeater or table show with it: their conditions are the group's.
+  const tabs = TABS.filter((name) => name === 'general' || onTab(name).length > 0 || (name === 'logic' && !parent));
+  const id = (name) => `qfb-setting-${parent ? 'inner-' : ''}${name}`;
+  const rule = parent ? null : ruleFor(doc, 'field', field.uid);
+
+  const inner = editing ? (field.settings.fields ?? []).find((item) => item.uid === editing) : null;
+  if (inner) {
+    return (
+      <FieldSettings key={inner.uid} config={config} doc={doc} field={inner} parent={field} errors={errors} savedUids={savedUids}
+        onChange={(uid, patch, key) => onInner(field.uid, uid, patch, key)} onInner={onInner} onRules={onRules}
+        onDelete={(uid) => { onInner(field.uid, uid, null, 'remove'); setEditing(null); }}
+        onBack={() => setEditing(null)} />
+    );
+  }
 
   const tabKeys = (event) => {
     const at = tabs.indexOf(tab);
@@ -75,8 +114,13 @@ function FieldSettings({ config, doc, field, errors, savedUids, onChange, onDele
 
   return (
     <>
+      {parent && (
+        <p class="qfb-back">
+          <button type="button" class="qfb-link" onClick={onBack}>← {t('Back to “{label}”', { label: parent.label || parent.handle })}</button>
+        </p>
+      )}
       <h2 id="qfb-panel-title" class="qfb-heading">{field.label || field.handle}</h2>
-      <p class="qfb-hint">{type.name}</p>
+      <p class="qfb-hint">{parent ? t('{type} inside “{label}”', { type: type.name, label: parent.label || parent.handle }) : type.name}</p>
       {locked && <p class="qfb-locked">{t('Only people who may change advanced form settings can change hidden fields.')}</p>}
       <div class="qfb-tabs" role="tablist" aria-label={t('Settings')}>
         {tabs.map((name) => (
@@ -88,7 +132,17 @@ function FieldSettings({ config, doc, field, errors, savedUids, onChange, onDele
       </div>
       <div class="qfb-tabpanel" id="qfb-tabpanel" role="tabpanel" aria-labelledby={`qfb-tab-${tab}`}>
       <fieldset class="qfb-tabpanel__set" disabled={locked}>
-        {onTab(tab).map((name, i) => (
+        {tab === 'logic' && !parent && (
+          <VisibilityRule config={config} doc={doc} rule={rule} target="field" of={field.uid} selfUid={field.uid} name={t('When this field shows')}
+            errors={errors} errorPrefix={rulePath(doc, rule)} onChange={(next) => onRules(putRule(doc, rule?.uid ?? next?.uid, next), `field-rule.${field.uid}`)} />
+        )}
+        {onTab(tab).map((name, i) => name === 'formula' ? (
+          <FormulaSetting key={name} id={id(name)} rules={rules[name]} doc={doc} field={field} first={i === 0}
+            error={errors[`${field.uid}.settings.formula`]} onChange={(value) => onChange(field.uid, { settings: { formula: value } }, 'settings.formula')} />
+        ) : name === 'fields' ? (
+          <InnerFields key={name} id={id(name)} rules={rules[name]} config={config} field={field} errors={errors}
+            onEdit={setEditing} onInner={onInner} />
+        ) : (
           <Setting
             key={name}
             id={id(name)}
@@ -122,6 +176,79 @@ function FieldSettings({ config, doc, field, errors, savedUids, onChange, onDele
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * A calculation's formula, checked as it's typed with the evaluator the form uses, with the fields it can use as
+ * buttons that put their handle in.
+ */
+function FormulaSetting({ id, rules, doc, field, first, error, onChange }) {
+  const value = field.settings.formula ?? '';
+  const problem = value.trim() === '' ? null : formulaProblem(value, doc, field.handle);
+  const message = error ?? problem?.message ?? null;
+  const usable = fieldsOf(doc).map((item) => item.field).filter((item) => item.uid !== field.uid && item.handle && item.type !== 'heading' && item.type !== 'paragraph');
+  const insert = (handle) => onChange(`${value}${value === '' || value.endsWith(' ') ? '' : ' '}{${handle}}`);
+  return (
+    <div class="qfb-field">
+      <label for={id}>{rules.label}</label>
+      <p class="qfb-instructions" id={`${id}-text`}>{rules.instructions}</p>
+      <textarea id={id} class="text fullwidth code" rows={3} maxLength={rules.max} value={value} data-autofocus={first ? '' : undefined}
+        aria-describedby={`${id}-text${message ? ` ${id}-error` : ''}`} aria-invalid={message ? 'true' : undefined}
+        onInput={(event) => onChange(event.currentTarget.value)} />
+      {message && <p class="qfb-error" id={`${id}-error`}>{message}</p>}
+      {usable.length > 0 && (
+        <div class="qfb-chips" role="group" aria-label={t('Add a field to the calculation')}>
+          {usable.map((item) => (
+            <button key={item.uid} type="button" class="btn small" onClick={() => insert(item.handle)}>
+              <span class="qfb-visually-hidden">{t('Add')} </span>{`{${item.handle}}`}
+            </button>
+          ))}
+        </div>
+      )}
+      <details class="qfb-details">
+        <summary>{t('What a calculation can use')}</summary>
+        <p class="qfb-hint">{t('Numbers, + - * / % ^, brackets, comparisons such as > and ==, and the functions abs, round, floor, ceil, min, max, sum, avg, count, if, length, contains, number, today, year, month, day, weekday, days, addDays and age. For a group’s or repeater’s field, write {example}.').replace('{example}', '{people.age}')}</p>
+      </details>
+    </div>
+  );
+}
+
+/** The fields inside a group, repeater or table: each with buttons to change, move and remove it, and a way to add one. */
+function InnerFields({ id, rules, config, field, errors, onEdit, onInner }) {
+  const inner = field.settings.fields ?? [];
+  const allowed = config.types[field.type].subFieldTypes;
+  const [type, setType] = useState(allowed[0]);
+  const error = errors[`${field.uid}.settings.fields`];
+  return (
+    <div class="qfb-field">
+      <span class="qfb-label" id={`${id}-label`}>{rules.label}</span>
+      {error && <p class="qfb-error">{error}</p>}
+      <ul class="qfb-inner" aria-labelledby={`${id}-label`}>
+        {inner.map((item, i) => {
+          const problems = Object.keys(errors).some((key) => key.startsWith(`${item.uid}.`));
+          return (
+            <li key={item.uid} class={problems ? 'has-error' : ''}>
+              <span class="qfb-inner__name">{item.label || item.handle}{item.required ? ' *' : ''}</span>
+              <span class="qfb-light">{config.types[item.type]?.name}</span>
+              <button type="button" class="btn small" data-inner={item.uid} onClick={() => onEdit(item.uid)}>{t('Change')}<span class="qfb-visually-hidden"> {item.label || item.handle}</span></button>
+              <button type="button" class="btn small" disabled={i === 0} aria-label={t('Move “{label}” up', { label: item.label || item.handle })} onClick={() => onInner(field.uid, item.uid, { move: -1 }, 'move')}>↑</button>
+              <button type="button" class="btn small" disabled={i === inner.length - 1} aria-label={t('Move “{label}” down', { label: item.label || item.handle })} onClick={() => onInner(field.uid, item.uid, { move: 1 }, 'move')}>↓</button>
+              <button type="button" class="btn small" disabled={inner.length < 2} aria-label={t('Remove “{label}”', { label: item.label || item.handle })} onClick={() => onInner(field.uid, item.uid, null, 'remove')}>×</button>
+            </li>
+          );
+        })}
+      </ul>
+      <div class="qfb-inner__add">
+        <label class="qfb-visually-hidden" for={`${id}-type`}>{t('Type of the new field')}</label>
+        <div class="select">
+          <select id={`${id}-type`} value={type} onChange={(event) => setType(event.currentTarget.value)}>
+            {allowed.map((name) => <option key={name} value={name}>{config.types[name].name}</option>)}
+          </select>
+        </div>
+        <button type="button" class="btn small" disabled={inner.length >= 20} onClick={() => onEdit(onInner(field.uid, null, { add: type }, 'add'))}>+ {t('Add a field inside')}</button>
+      </div>
+    </div>
   );
 }
 

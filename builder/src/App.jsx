@@ -3,15 +3,18 @@ import { post } from './api.js';
 import { check } from './check.js';
 import { t, setMessages } from './i18n.js';
 import {
-  addField, addPage, canPlace, copyOf, errorKeys, fieldByUid, fieldCount, handlesOf, locate, makeHandle, moveField,
-  movePage, newField, placeAfter, removeField, removePage, renamePage, stepTarget, updateField,
+  addField, addInner, addPage, canPlace, copyOf, errorKeys, fieldByUid, fieldCount, handlesOf, innerByUid, locate, makeHandle,
+  moveField, moveInner, movePage, newField, newInner, placeAfter, removeField, removeInner, removePage, renamePage, stepTarget,
+  updateField, updateInner,
 } from './model.js';
+import { pruneRules } from './rules.js';
 import { init, isDirty, reducer } from './state.js';
 import { Canvas } from './components/Canvas.jsx';
 import { CheckPanel } from './components/CheckPanel.jsx';
 import { HistoryDialog, PreviewDialog } from './components/Dialogs.jsx';
 import { Palette } from './components/Palette.jsx';
 import { Panel } from './components/Panel.jsx';
+import { RulesDialog } from './components/RulesDialog.jsx';
 
 /** How a keyboard move is said, for the live region. */
 function whereText(doc, fieldUid) {
@@ -169,7 +172,8 @@ export function App({ config }) {
       return;
     }
     const where = locate(doc, uid);
-    const next = removeField(doc, uid);
+    // Rules for the field, and conditions on its answer, go with it.
+    const next = pruneRules(removeField(doc, uid));
     const neighbours = next.pages[where.page].rows.flatMap((row) => row.fields);
     const after = locate(doc, uid);
     const focus = neighbours[Math.min(fieldIndexOnPage(doc, after), neighbours.length - 1)];
@@ -214,6 +218,43 @@ export function App({ config }) {
     }
   };
 
+  /**
+   * Changes a field inside a group, repeater or table: `patch` null removes it, `{ move }` moves it, `{ add }` adds
+   * one of that type, and anything else is merged into it.
+   */
+  /** Changes a field inside a group, repeater or table; returns the new field's UID when it adds one. */
+  const changeInner = (parentUid, innerUid, patch, key) => {
+    let next;
+    let added = null;
+    if (patch === null) {
+      next = removeInner(doc, parentUid, innerUid);
+    } else if ('move' in patch) {
+      next = moveInner(doc, parentUid, innerUid, patch.move);
+    } else if ('add' in patch) {
+      const field = newInner(doc, parentUid, patch.add, config.types);
+      next = addInner(doc, parentUid, field);
+      added = field.uid;
+      setFreshHandles((set) => new Set(set).add(field.uid));
+      announce(t('Added “{label}”.', { label: field.label }));
+    } else {
+      next = updateInner(doc, parentUid, innerUid, patch);
+      // A new field's handle follows its label until someone changes the handle.
+      if ('label' in patch && freshHandles.has(innerUid)) {
+        const siblings = fieldByUid(next, parentUid).settings.fields.filter((field) => field.uid !== innerUid).map((field) => field.handle);
+        next = updateInner(next, parentUid, innerUid, { handle: makeHandle(patch.label, siblings, [], innerByUid(next, parentUid, innerUid).type) });
+      }
+      if ('handle' in patch) {
+        setFreshHandles((set) => {
+          const copy = new Set(set);
+          copy.delete(innerUid);
+          return copy;
+        });
+      }
+    }
+    edit(next, { key: `${innerUid ?? parentUid}.${key}` });
+    return added;
+  };
+
   const pageActions = {
     add: () => {
       if (doc.pages.length >= config.limits.pages) {
@@ -235,7 +276,7 @@ export function App({ config }) {
       }
     },
     remove: (index) => {
-      const next = removePage(doc, index);
+      const next = pruneRules(removePage(doc, index));
       if (next !== doc) {
         edit(next, { page: Math.max(0, index - 1), selected: null });
         setFocusRequest({ selector: '.qfb-pages [aria-current="true"]' });
@@ -278,8 +319,8 @@ export function App({ config }) {
   };
 
   // Shortcuts: save anywhere on the page; undo and redo inside the builder, outside text boxes (which have their
-  // own undo).
-  useEffect(() => {
+  // own undo). A layout effect, so the listener knows a dialog has closed before the next key comes in.
+  useLayoutEffect(() => {
     const onKey = (event) => {
       const mod = event.metaKey || event.ctrlKey;
       if (!mod || dialog || event.altKey) {
@@ -317,6 +358,7 @@ export function App({ config }) {
         <button type="button" class="btn" onClick={() => { dispatch({ type: 'undo' }); announce(t('Undone.')); }} disabled={state.past.length === 0 || !!moving} aria-keyshortcuts="Control+Z Meta+Z">{t('Undo')}</button>
         <button type="button" class="btn" onClick={() => { dispatch({ type: 'redo' }); announce(t('Redone.')); }} disabled={state.future.length === 0 || !!moving} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z">{t('Redo')}</button>
         <span class="qfb-toolbar__gap" />
+        <button type="button" class="btn" onClick={() => setDialog('rules')}>{t('Form rules')}{(doc.rules ?? []).some((rule) => ['submit', 'redirect', 'status'].includes(rule.target)) ? <span class="qfb-count">{(doc.rules ?? []).filter((rule) => ['submit', 'redirect', 'status'].includes(rule.target)).length}</span> : null}</button>
         <button type="button" class="btn" onClick={() => setDialog('preview')}>{t('Preview')}</button>
         <button type="button" class="btn" onClick={() => setDialog('history')}>{t('History')}</button>
         <button type="button" class={`btn${findings.length > 0 ? ' qfb-has-findings' : ''}`} aria-expanded={checkOpen ? 'true' : 'false'} aria-controls="qfb-check" onClick={() => setCheckOpen(!checkOpen)}>
@@ -340,10 +382,14 @@ export function App({ config }) {
               {Object.entries(notice.errors).map(([key, message]) => {
                 const uid = key.split('.')[0];
                 const field = fieldByUid(doc, uid);
+                const rule = key.startsWith('rules.') ? (doc.rules ?? [])[Number(key.split('.')[1])] : null;
+                const ruleField = rule && ['field', 'page'].includes(rule.target) ? rule.of : null;
                 return (
                   <li key={key}>
                     {field ? <button type="button" class="qfb-link" onClick={() => selectField(uid, { focusPanel: true })}>{field.label || field.handle}</button> : null}
-                    {field ? ': ' : ''}{message}
+                    {rule && !ruleField ? <button type="button" class="qfb-link" onClick={() => setDialog('rules')}>{t('Form rules')}</button> : null}
+                    {rule && ruleField && fieldByUid(doc, ruleField) ? <button type="button" class="qfb-link" onClick={() => selectField(ruleField, { focusPanel: true })}>{fieldByUid(doc, ruleField).label}</button> : null}
+                    {field || rule ? ': ' : ''}{message}
                   </li>
                 );
               })}
@@ -403,6 +449,8 @@ export function App({ config }) {
           errors={state.errors}
           savedUids={savedUids}
           onChange={changeField}
+          onInner={changeInner}
+          onRules={(next, key) => edit(next, { key })}
           onPage={pageActions}
           onDelete={removeFieldByUid}
         />
@@ -411,6 +459,7 @@ export function App({ config }) {
       <div class="qfb-visually-hidden" role="status" aria-live="polite">{live}</div>
 
       {dialog === 'preview' && <PreviewDialog config={config} doc={doc} onClose={() => setDialog(null)} />}
+      {dialog === 'rules' && <RulesDialog config={config} doc={doc} errors={state.errors} onChange={(next, key) => edit(next, { key })} onClose={() => setDialog(null)} />}
       {dialog === 'history' && (
         <HistoryDialog
           config={config}

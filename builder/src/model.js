@@ -169,6 +169,64 @@ export function updateField(doc, fieldUid, patch) {
   return next;
 }
 
+/** A field inside a group, repeater or table, by its parent's UID and its own, or null. */
+export function innerByUid(doc, parentUid, innerUid) {
+  return fieldByUid(doc, parentUid)?.settings?.fields?.find((field) => field.uid === innerUid) ?? null;
+}
+
+/** Changes the fields inside a group, repeater or table: `change` gets their list and returns the new one. */
+function changeInners(doc, parentUid, change) {
+  const next = clone(doc);
+  const where = locate(next, parentUid);
+  if (!where) {
+    return doc;
+  }
+  const parent = next.pages[where.page].rows[where.row].fields[where.index];
+  parent.settings.fields = change([...(parent.settings.fields ?? [])]);
+  return next;
+}
+
+/** A new field inside a group, repeater or table, with a handle free among the fields beside it. */
+export function newInner(doc, parentUid, type, types) {
+  const siblings = (fieldByUid(doc, parentUid)?.settings?.fields ?? []).map((field) => field.handle);
+  return { ...newField({ pages: [] }, type, types, []), handle: makeHandle(types[type].name, siblings, [], type) };
+}
+
+/** Adds a field inside a group, repeater or table, at the end. */
+export function addInner(doc, parentUid, field) {
+  return changeInners(doc, parentUid, (fields) => [...fields, field]);
+}
+
+/** Changes a field inside a group, repeater or table, as {@see updateField} does. */
+export function updateInner(doc, parentUid, innerUid, patch) {
+  return changeInners(doc, parentUid, (fields) => fields.map((field) => {
+    if (field.uid !== innerUid) {
+      return field;
+    }
+    const { settings, ...rest } = patch;
+    return { ...field, ...rest, settings: settings ? { ...field.settings, ...settings } : field.settings };
+  }));
+}
+
+/** Takes a field out of a group, repeater or table. */
+export function removeInner(doc, parentUid, innerUid) {
+  return changeInners(doc, parentUid, (fields) => fields.filter((field) => field.uid !== innerUid));
+}
+
+/** Moves a field inside a group, repeater or table one place up (-1) or down (+1). */
+export function moveInner(doc, parentUid, innerUid, by) {
+  return changeInners(doc, parentUid, (fields) => {
+    const at = fields.findIndex((field) => field.uid === innerUid);
+    const to = at + by;
+    if (at < 0 || to < 0 || to >= fields.length) {
+      return fields;
+    }
+    const [field] = fields.splice(at, 1);
+    fields.splice(to, 0, field);
+    return fields;
+  });
+}
+
 /** Adds a page after another, or at the end. */
 export function addPage(doc, label, after = doc.pages.length - 1) {
   const next = clone(doc);
@@ -288,6 +346,13 @@ export function fieldCount(doc) {
 export function errorKeys(doc, errors) {
   const keyed = {};
   for (const [path, message] of Object.entries(errors ?? {})) {
+    // A field inside a group, repeater or table is keyed by its own UID.
+    const inner = path.match(/^pages\.(\d+)\.rows\.(\d+)\.fields\.(\d+)\.settings\.fields\.(\d+)(?:\.(.+))?$/);
+    const innerField = inner ? doc.pages[+inner[1]]?.rows[+inner[2]]?.fields[+inner[3]]?.settings?.fields?.[+inner[4]] : null;
+    if (innerField) {
+      keyed[`${innerField.uid}.${inner[5] ?? ''}`] = message;
+      continue;
+    }
     const field = path.match(/^pages\.(\d+)\.rows\.(\d+)\.fields\.(\d+)(?:\.(.+))?$/);
     const page = path.match(/^pages\.(\d+)(?:\.(label|uid|rows))?$/);
     if (field) {

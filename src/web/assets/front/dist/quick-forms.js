@@ -2,12 +2,16 @@
  * Quick Forms: the front-end core. No dependencies.
  *
  * Enhances every form that Quick Forms rendered (`form[data-qf]`): it asks for the form's context when the
- * visitor starts it, solves the form's proof of work while the visitor fills it in, sends the form without a page load, shows errors next to fields and in a summary, moves
- * focus to what changed, and loads a field type's own module only when the form has that type. Without it,
- * forms still work: they post to their page, which shows the result.
+ * visitor starts it, solves the form's proof of work while the visitor fills it in, sends the form without a page
+ * load, shows errors next to fields and in a summary, moves focus to what changed, and loads a module only when the
+ * form needs it: pages, rules and calculations, repeaters, pre-filling, a captcha. Without it, forms still work:
+ * they post to their page, which shows the result.
  */
 
 const enhanced = new WeakSet();
+
+/** Each form's settings and its context request, for the modules. */
+const forms = new WeakMap();
 
 /** Whether the site said visitors agreed to third-party scripts, for captchas that wait for it. */
 let consented = false;
@@ -161,11 +165,117 @@ export async function solve(proof) {
 }
 
 /**
+ * The modules a form needs, from what it has.
+ *
+ * @param {HTMLFormElement} form
+ * @returns {string[]}
+ */
+export function modulesOf(form) {
+  const names = moduleNames(form.dataset.qfModules);
+  const has = (selector) => form.matches(selector) || form.querySelector(selector) !== null;
+  for (const [name, selector] of [
+    ['captcha', '[data-qf-captcha]'],
+    ['prefill', '[data-qf-prefill], [data-qf-capture]'],
+    ['items', '[data-qf-items]'],
+    ['rules', '[data-qf-logic]'],
+    ['pages', '[data-qf-paged], [data-qf-resume]'],
+  ]) {
+    if (has(selector) && !names.includes(name)) {
+      names.push(name);
+    }
+  }
+  return names;
+}
+
+/**
+ * Sends one of the script's other requests for a form (`qf[do]`: validate, save, resume, partial, count), with
+ * the form's answers or without, and returns the JSON answer, or null. With `beacon`, it's sent as the page goes
+ * on and nothing comes back.
+ *
+ * @param {HTMLFormElement} form
+ * @param {string} action
+ * @param {Record<string, string>} [extra]
+ * @param {{answers?: boolean, beacon?: boolean}} [options]
+ * @returns {Promise<object|null>}
+ */
+export async function request(form, action, extra = {}, { answers = false, beacon = false } = {}) {
+  const data = answers ? new FormData(form) : new FormData();
+  if (!answers) {
+    for (const input of form.querySelectorAll('input[name="action"], input[name="qf[form]"]')) {
+      data.set(input.name, input.value);
+    }
+  }
+  data.set('qf[do]', action);
+  for (const [name, value] of Object.entries(extra)) {
+    data.set(name, value);
+  }
+  const csrf = forms.get(form)?.csrf;
+  if (csrf?.name) {
+    data.set(csrf.name, csrf.value);
+  }
+  const url = form.getAttribute('action') || window.location.href;
+  if (beacon && navigator.sendBeacon?.(url, data)) {
+    return null;
+  }
+  try {
+    const response = await fetch(url, { method: 'POST', body: data, headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    const result = await response.json();
+    return result && typeof result === 'object' ? result : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Shows errors on a form, as after sending it: next to fields (by handle) and in the summary, which gets focus.
+ *
+ * @param {HTMLFormElement} form
+ * @param {string} title
+ * @param {Record<string, string[]>} errors
+ */
+export function showFormErrors(form, title, errors) {
+  const config = forms.get(form);
+  if (config) {
+    showErrors(form, config, title, errors);
+  }
+}
+
+/**
+ * Takes the errors off a form, and hides the summary.
+ *
+ * @param {HTMLFormElement} form
+ */
+export function clearErrors(form) {
+  const config = forms.get(form);
+  if (!config) {
+    return;
+  }
+  showErrors(form, config, '', {}, false);
+  const summary = form.querySelector('[data-qf-summary]');
+  if (summary instanceof HTMLElement) {
+    summary.hidden = true;
+  }
+}
+
+/**
+ * Says something to screen readers, in the form's status region.
+ *
+ * @param {HTMLFormElement} form
+ * @param {string} message
+ */
+export function announce(form, message) {
+  const status = form.querySelector('[data-qf-status]');
+  if (status) {
+    status.textContent = message;
+  }
+}
+
+/**
  * Reads JSON from a data attribute, or an empty object.
  *
  * @param {string|undefined} value
  */
-function json(value) {
+export function json(value) {
   try {
     const parsed = JSON.parse(value ?? '{}');
     return parsed && typeof parsed === 'object' ? parsed : {};
@@ -182,7 +292,9 @@ function enhance(form) {
     context: form.dataset.qfContext ?? '',
     classes: json(form.dataset.qfClasses),
     text: json(form.dataset.qfText),
+    csrf: null,
   };
+  forms.set(form, config);
   /** @type {Promise<object|null>|null} */
   let context = null;
   const start = () => {
@@ -199,6 +311,8 @@ function enhance(form) {
         result.ready = Date.now() + Number(result.wait ?? 0) * 1000;
         // The proof of work runs while the visitor fills in the form.
         result.solution = result.proof ? solve(result.proof) : Promise.resolve(null);
+        config.csrf = result.csrf ?? null;
+        form.dispatchEvent(new CustomEvent('qf:context', { detail: result }));
         return result;
       });
     return context;
@@ -208,17 +322,28 @@ function enhance(form) {
   form.addEventListener('focusin', start, { once: true });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    send(form, config, start);
+    // A module can take the post over: the pages of a form go on to the next one instead.
+    if (form.dispatchEvent(new CustomEvent('qf:submit', { cancelable: true }))) {
+      send(form, config, start);
+    }
   });
+  // Counted without cookies, for the form's funnel.
+  request(form, 'count', { 'qf[step]': 'view' }, { beacon: true });
 
-  const names = moduleNames(form.dataset.qfModules);
-  if (form.querySelector('[data-qf-captcha]')) {
-    names.push('captcha');
-  }
-  for (const name of names) {
+  // Modules get the core's helpers with the form, not by importing this file: a query string on its URL would
+  // make that a second copy.
+  const api = { request, showFormErrors, clearErrors, announce, json, config };
+  // A form with pages shows its first page only, at once; if the pages module can't load, all of them again.
+  const pages = form.hasAttribute('data-qf-paged') ? [...form.querySelectorAll('[data-qf-page]:not([data-qf-off])')] : [];
+  pages.forEach((page, i) => {
+    page.hidden = i > 0;
+  });
+  for (const name of modulesOf(form)) {
     import(new URL(`./fields/${name}.js`, import.meta.url).href)
-      .then((module) => module.init?.(form))
-      .catch(() => {});
+      .then((module) => module.init?.(form, api))
+      .catch(() => name === 'pages' && pages.forEach((page) => {
+        page.hidden = false;
+      }));
   }
 
   // After a post without JavaScript, the page shows the errors: start there.
@@ -300,16 +425,6 @@ async function send(form, config, start) {
   }
 }
 
-/**
- * @param {HTMLFormElement} form
- * @param {string} message
- */
-function announce(form, message) {
-  const status = form.querySelector('[data-qf-status]');
-  if (status) {
-    status.textContent = message;
-  }
-}
 
 /**
  * @param {Element} element
@@ -346,8 +461,9 @@ function describedBy(element, id, on) {
  * @param {{classes: Record<string, string>, text: Record<string, string>}} config
  * @param {string} title
  * @param {Record<string, string[]>} errors Messages by field handle
+ * @param {boolean} [focus] Whether to show the summary and move focus to it
  */
-function showErrors(form, config, title, errors) {
+function showErrors(form, config, title, errors, focus = true) {
   const { classes, text } = config;
   const links = [];
   for (const field of form.querySelectorAll('[data-qf-field]')) {
@@ -411,6 +527,11 @@ function showErrors(form, config, title, errors) {
       }),
     );
   }
+  if (!focus) {
+    return;
+  }
+  // Modules show the page with the first error before the summary takes focus.
+  form.dispatchEvent(new CustomEvent('qf:errors', { detail: { errors } }));
   summary.hidden = false;
   summary.focus();
 }

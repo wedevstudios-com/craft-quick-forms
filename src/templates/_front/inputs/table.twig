@@ -1,0 +1,34 @@
+{#-
+  A table: a row for each item, a column for each of its fields. Each cell's input is labelled with its column and
+  row. The script adds and removes rows as for a repeater.
+-#}
+{%- set parent = field -%}
+<table class="{{ classes.table }}" data-qf-items data-qf-min="{{ parent.min }}" data-qf-max="{{ parent.max }}">
+  <thead>
+    <tr>
+      {%- for column in parent.columns %}
+      <th scope="col">{{ column.label }}{% if column.required %} <span class="{{ classes.required }}" aria-hidden="true">*</span>{% endif %}</th>
+      {%- endfor %}
+      <td></td>
+    </tr>
+  </thead>
+  <tbody data-qf-item-list>
+    {%- for item in parent.items %}
+    <tr data-qf-item>
+      {%- for sub in item.fields %}
+      <td>{% include sub.inputTemplate with {field: sub} %}</td>
+      {%- endfor %}
+      <td><button type="button" class="{{ classes.secondaryButton }}" data-qf-remove hidden>{{ parent.removeLabel }}<span class="{{ classes.visuallyHidden }}" data-qf-item-name> {{ item.title }}</span></button></td>
+    </tr>
+    {%- endfor %}
+  </tbody>
+</table>
+<template data-qf-item-template>
+  <tr data-qf-item>
+    {%- for sub in parent.itemTemplate.fields %}
+    <td>{% include sub.inputTemplate with {field: sub} %}</td>
+    {%- endfor %}
+    <td><button type="button" class="{{ classes.secondaryButton }}" data-qf-remove>{{ parent.removeLabel }}<span class="{{ classes.visuallyHidden }}" data-qf-item-name> {{ parent.itemTemplate.title }}</span></button></td>
+  </tr>
+</template>
+<button type="button" class="{{ classes.secondaryButton }}" data-qf-add hidden>{{ parent.addLabel }}</button>

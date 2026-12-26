@@ -307,7 +307,7 @@ try {
 
   // Save with the keyboard shortcut.
   await page.keyboard.press('ControlOrMeta+S');
-  await page.waitForSelector('.qfb-notice--success');
+  await page.waitForSelector('.qfb-notice--success, .qfb-notice--error');
   report('Ctrl+S saves', await page.locator('.qfb-dirty').textContent() === 'All changes saved', await page.locator('.qfb-notice').textContent());
 
   // History lists the versions.

@@ -71,6 +71,11 @@ abstract class ChoiceField extends FieldType
         return $selected[0] ?? null;
     }
 
+    public static function valueKind(): string
+    {
+        return static::allowsMany() ? 'list' : 'choice';
+    }
+
     public function normalizeValue(mixed $raw): mixed
     {
         if (static::allowsMany()) {

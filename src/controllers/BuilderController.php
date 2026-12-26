@@ -97,7 +97,9 @@ final class BuilderController extends BaseController
             return $document;
         }
 
-        return $this->asJson(['html' => Plugin::getInstance()->getBuilder()->preview($form, Plugin::getInstance()->getDocuments()->normalize($document))]);
+        $answers = json_decode((string)$this->request->getBodyParam('answers', '{}'), true);
+
+        return $this->asJson(['html' => Plugin::getInstance()->getBuilder()->preview($form, Plugin::getInstance()->getDocuments()->normalize($document), is_array($answers) ? $answers : [])]);
     }
 
     /**

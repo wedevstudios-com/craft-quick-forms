@@ -663,3 +663,180 @@
     transition: box-shadow 0.12s, border-color 0.12s, height 0.12s;
   }
 }
+
+/* Conditions: the Logic tab, page settings and the form rules dialog. */
+.qfb-radios {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 8px;
+}
+.qfb-radio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* Rows far enough apart for a 24px target round each radio (WCAG 2.5.8). */
+  min-block-size: 24px;
+}
+.qfb-group {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--qfb-line);
+  border-radius: 6px;
+  min-inline-size: 0;
+}
+.qfb-group--2,
+.qfb-group--3 {
+  background: var(--qfb-sunk);
+}
+.qfb-group__match {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.qfb-conditions {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.qfb-condition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.qfb-condition > .select,
+.qfb-condition > .text {
+  max-inline-size: 100%;
+}
+.qfb-condition > .text {
+  flex: 1 1 8em;
+  min-inline-size: 6em;
+}
+.qfb-condition.has-error > .select select,
+.qfb-condition.has-error > .text {
+  border-color: var(--qfb-error);
+}
+.qfb-condition > .qfb-error {
+  flex-basis: 100%;
+}
+.qfb-condition__choices {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  flex-basis: 100%;
+}
+.qfb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.qfb-chips .btn {
+  font-family: var(--code-font, ui-monospace, monospace);
+}
+.qfb-details {
+  margin-top: 8px;
+}
+.qfb-details > summary {
+  cursor: pointer;
+  color: var(--qfb-accent);
+}
+.qfb-back {
+  margin: 0 0 8px;
+}
+.qfb-inner {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.qfb-inner > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--qfb-hair);
+  border-radius: 6px;
+}
+.qfb-inner > li.has-error {
+  border-color: var(--qfb-error);
+  background: var(--qfb-error-bg);
+}
+.qfb-inner__name {
+  flex: 1 1 8em;
+  font-weight: 600;
+}
+.qfb-inner__add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.qfb-subheading {
+  margin: 0 0 4px;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+.qfb-rules__section {
+  margin: 16px 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--qfb-hair);
+}
+.qfb-rules__set {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.qfb-rules__list {
+  display: grid;
+  gap: 12px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.qfb-rule {
+  padding: 10px 12px;
+  border: 1px solid var(--qfb-line);
+  border-radius: 6px;
+}
+.qfb-rule__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.qfb-rule__num {
+  flex: 1;
+  font-weight: 600;
+}
+.qfb-tag--logic {
+  background: var(--qfb-accent-bg);
+}
+.qfb-sample--code {
+  font-family: var(--code-font, ui-monospace, monospace);
+  color: var(--qfb-light);
+}
+.qfb-test {
+  margin: 8px 0 12px;
+}
+.qfb-test__form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14em, 1fr));
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+.qfb-test__form > .qfb-actions {
+  grid-column: 1 / -1;
+}
+.qfb-test__form fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

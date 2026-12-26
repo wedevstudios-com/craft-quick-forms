@@ -14,6 +14,11 @@ class Consent extends FieldType
         return 'consent';
     }
 
+    public static function valueKind(): string
+    {
+        return 'bool';
+    }
+
     public static function displayName(): string
     {
         return Craft::t('quick-forms', 'Consent');

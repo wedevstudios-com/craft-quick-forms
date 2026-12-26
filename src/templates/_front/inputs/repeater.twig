@@ -1,0 +1,27 @@
+{#-
+  A repeater: its fields once for each item. The script adds and removes items, copying the template, whose names
+  and IDs have `__qfi__` for the item's index and `__qfn__` for its number. Without the script, the form shows as
+  many items as it needs at least.
+-#}
+{%- set parent = field -%}
+<div class="{{ classes.items }}" data-qf-items data-qf-min="{{ parent.min }}" data-qf-max="{{ parent.max }}">
+  {%- for item in parent.items %}
+  <fieldset class="{{ classes.item }}" data-qf-item>
+    <legend class="{{ classes.itemTitle }}" data-qf-item-title>{{ item.title }}</legend>
+    {%- for sub in item.fields %}
+    {% include templates.field with {field: sub} %}
+    {%- endfor %}
+    <button type="button" class="{{ classes.secondaryButton }}" data-qf-remove hidden>{{ parent.removeLabel }}<span class="{{ classes.visuallyHidden }}" data-qf-item-name> {{ item.title }}</span></button>
+  </fieldset>
+  {%- endfor %}
+</div>
+<template data-qf-item-template>
+  <fieldset class="{{ classes.item }}" data-qf-item>
+    <legend class="{{ classes.itemTitle }}" data-qf-item-title>{{ parent.itemTemplate.title }}</legend>
+    {%- for sub in parent.itemTemplate.fields %}
+    {% include templates.field with {field: sub} %}
+    {%- endfor %}
+    <button type="button" class="{{ classes.secondaryButton }}" data-qf-remove>{{ parent.removeLabel }}<span class="{{ classes.visuallyHidden }}" data-qf-item-name> {{ parent.itemTemplate.title }}</span></button>
+  </fieldset>
+</template>
+<button type="button" class="{{ classes.secondaryButton }}" data-qf-add hidden>{{ parent.addLabel }}</button>
