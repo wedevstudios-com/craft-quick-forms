@@ -1,0 +1,18 @@
+{#- A rating or scale: radio buttons for each number, with words for the two ends. The end words are also in the
+    first and last buttons' names, so screen readers hear them with the number. -#}
+<div class="{{ classes.scale }}{% if field.scale.stars and classes.scaleStars %} {{ classes.scaleStars }}{% endif %}">
+  {%- if field.scale.low %}<span class="{{ classes.scaleEnd }}" aria-hidden="true">{{ field.scale.low }}</span>{% endif %}
+  <span class="{{ classes.scalePoints }}">
+    {%- for option in field.options %}
+    <span class="{{ classes.scalePoint }}">
+      <input{{ option.attributes|raw }}>
+      <label for="{{ option.id }}" class="{{ classes.scaleLabel }}">
+        {%- if field.scale.stars %}<span aria-hidden="true">★</span><span class="{{ classes.visuallyHidden }}">{{ option.label }}</span>
+        {%- else %}{{ option.label }}{% endif -%}
+        {%- if option.hint %}<span class="{{ classes.visuallyHidden }}"> ({{ option.hint }})</span>{% endif -%}
+      </label>
+    </span>
+    {%- endfor %}
+  </span>
+  {%- if field.scale.high %}<span class="{{ classes.scaleEnd }}" aria-hidden="true">{{ field.scale.high }}</span>{% endif %}
+</div>

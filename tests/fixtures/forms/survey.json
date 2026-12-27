@@ -1,0 +1,277 @@
+{
+  "quickForms": 1,
+  "status": "enabled",
+  "group": "Website",
+  "form": {
+    "schema": 1,
+    "uid": "a6f6e0da-90b2-464d-a233-8c992036ff63",
+    "handle": "fixtureSurvey",
+    "name": "Visitor survey (fixture)",
+    "settings": {
+      "submitLabel": "Send my answers",
+      "display": "conversational",
+      "scoring": true,
+      "showResults": true,
+      "resultsMinimum": 1,
+      "successMessage": "Thank you. You scored {submission.score} of {submission.maxScore}.",
+      "acceptWithoutScript": true,
+      "rateLimit": 1000,
+      "minSeconds": 0,
+      "proofOfWork": false
+    },
+    "pages": [
+      {
+        "uid": "ab5677aa-4cc6-42bb-a325-6ab07d08915d",
+        "label": "About your visit",
+        "rows": [
+          {
+            "uid": "a05d1840-abe8-4c5f-ab6e-95e577547183",
+            "fields": [
+              {
+                "uid": "ceb4778a-8005-4b8f-a3e4-a7cfefdfa89e",
+                "type": "heading",
+                "handle": "welcome",
+                "label": "A few questions",
+                "instructions": "",
+                "required": false,
+                "hideLabel": false,
+                "settings": {
+                  "level": 2
+                }
+              }
+            ]
+          },
+          {
+            "uid": "b2724429-c297-403e-a0d6-6770697390bb",
+            "fields": [
+              {
+                "uid": "1439192e-381d-4af2-a953-6fbc3c266299",
+                "type": "paragraph",
+                "handle": "introText",
+                "label": "About the survey",
+                "instructions": "",
+                "required": false,
+                "hideLabel": false,
+                "settings": {
+                  "text": "It takes a minute. Questions with * need an answer."
+                }
+              }
+            ]
+          },
+          {
+            "uid": "3b572de1-e4a3-4129-ad62-3c86437c89cc",
+            "fields": [
+              {
+                "uid": "8aca1454-1dc2-447a-a029-be64b09aef50",
+                "type": "text",
+                "handle": "firstName",
+                "label": "Your first name",
+                "instructions": "",
+                "required": true,
+                "hideLabel": false,
+                "settings": {
+                  "autocomplete": "given-name"
+                }
+              }
+            ]
+          },
+          {
+            "uid": "90d085f6-21f2-4ac7-a0d4-4d942071239f",
+            "fields": [
+              {
+                "uid": "a2ffb854-4ba2-46d2-a85d-7e5b8dce13c0",
+                "type": "scale",
+                "handle": "rating",
+                "label": "How was your visit?",
+                "instructions": "",
+                "required": true,
+                "hideLabel": false,
+                "settings": {
+                  "from": 1,
+                  "to": 5,
+                  "style": "stars",
+                  "lowLabel": "Poor",
+                  "highLabel": "Excellent"
+                }
+              }
+            ]
+          },
+          {
+            "uid": "f48f54b9-dcca-485d-a111-69f802fbef4b",
+            "fields": [
+              {
+                "uid": "970f21b0-19f8-492b-a1b2-597689ff00fe",
+                "type": "scale",
+                "handle": "recommend",
+                "label": "How likely are you to recommend us?",
+                "instructions": "",
+                "required": false,
+                "hideLabel": false,
+                "settings": {
+                  "from": 0,
+                  "to": 10,
+                  "lowLabel": "Not at all likely",
+                  "highLabel": "Extremely likely"
+                }
+              }
+            ]
+          },
+          {
+            "uid": "91a974ea-1967-499c-af12-ffb24848eab3",
+            "fields": [
+              {
+                "uid": "ba1af2a6-0c17-45ba-a76f-89f158fbbc55",
+                "type": "radios",
+                "handle": "again",
+                "label": "Will you come again?",
+                "instructions": "",
+                "required": true,
+                "hideLabel": false,
+                "settings": {
+                  "options": [
+                    {
+                      "label": "Yes",
+                      "value": "yes",
+                      "selected": false
+                    },
+                    {
+                      "label": "Maybe",
+                      "value": "maybe",
+                      "selected": false
+                    },
+                    {
+                      "label": "No",
+                      "value": "no",
+                      "selected": false
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "uid": "a9b204b6-5b8f-4153-a946-ff6fe78a7fa7",
+            "fields": [
+              {
+                "uid": "8b63fcfb-be93-45f3-a034-046a24d5c9c8",
+                "type": "textarea",
+                "handle": "why",
+                "label": "What would bring you back?",
+                "instructions": "",
+                "required": false,
+                "hideLabel": false,
+                "settings": {
+                  "rows": 3
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "uid": "c66ba9e7-d2dd-409f-ab32-97a8812502e7",
+        "label": "Quiz",
+        "rows": [
+          {
+            "uid": "452899fa-b220-4c0e-aeb7-4df3d5e678f3",
+            "fields": [
+              {
+                "uid": "7b12378c-841d-47e9-a757-19f86b179fb9",
+                "type": "radios",
+                "handle": "capital",
+                "label": "What is the capital of Nepal?",
+                "instructions": "",
+                "required": true,
+                "hideLabel": false,
+                "settings": {
+                  "options": [
+                    {
+                      "label": "Kathmandu",
+                      "value": "kathmandu",
+                      "selected": false,
+                      "score": 1
+                    },
+                    {
+                      "label": "Pokhara",
+                      "value": "pokhara",
+                      "selected": false,
+                      "score": 0
+                    },
+                    {
+                      "label": "Lalitpur",
+                      "value": "lalitpur",
+                      "selected": false,
+                      "score": 0
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "uid": "8eef4735-a90c-468c-a8c1-c06c91a81688",
+            "fields": [
+              {
+                "uid": "bab14cc9-c141-4f6a-aa57-2f935bd22a62",
+                "type": "checkboxes",
+                "handle": "rivers",
+                "label": "Which of these are rivers?",
+                "instructions": "",
+                "required": false,
+                "hideLabel": false,
+                "settings": {
+                  "options": [
+                    {
+                      "label": "Koshi",
+                      "value": "koshi",
+                      "selected": false,
+                      "score": 1
+                    },
+                    {
+                      "label": "Gandaki",
+                      "value": "gandaki",
+                      "selected": false,
+                      "score": 1
+                    },
+                    {
+                      "label": "Everest",
+                      "value": "everest",
+                      "selected": false,
+                      "score": -1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "rules": [
+      {
+        "uid": "6d414d3a-24cf-4048-a834-7d431ee1d000",
+        "target": "field",
+        "of": "8b63fcfb-be93-45f3-a034-046a24d5c9c8",
+        "action": "show",
+        "when": {
+          "match": "all",
+          "conditions": [
+            {
+              "field": "ba1af2a6-0c17-45ba-a76f-89f158fbbc55",
+              "operator": "isOneOf",
+              "value": [
+                "maybe",
+                "no"
+              ]
+            }
+          ]
+        },
+        "url": null,
+        "status": null
+      }
+    ],
+    "notifications": [],
+    "integrations": []
+  },
+  "translations": []
+}

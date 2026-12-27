@@ -36,6 +36,7 @@ class FieldTypes extends Component
                 fields\Dropdown::class,
                 fields\Radios::class,
                 fields\Checkboxes::class,
+                fields\Scale::class,
                 fields\Consent::class,
                 fields\Hidden::class,
                 fields\Calculation::class,

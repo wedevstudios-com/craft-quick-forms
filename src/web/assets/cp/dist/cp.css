@@ -423,3 +423,68 @@
 html.qf-panel-open {
   overflow: hidden;
 }
+
+/* A form's results: counts with a bar that only repeats the number beside it. */
+.qf-results {
+  margin-bottom: 24px;
+}
+.qf-results th[scope="row"] {
+  font-weight: normal;
+}
+.qf-results__count {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.qf-results__count > span {
+  min-width: 3.5em;
+}
+.qf-results__bar {
+  flex: 1;
+  max-width: 320px;
+  height: 10px;
+  accent-color: var(--c-text-default, #3f4d5a);
+}
+
+/* A form's translations: the form's own text beside each box. */
+.qf-translations__target {
+  margin-bottom: 20px;
+}
+.qf-translations__target .field {
+  margin: 0 0 10px;
+  max-width: 640px;
+}
+.qf-translations__files {
+  margin-bottom: 24px;
+  padding: 14px 16px;
+  border: 1px solid var(--hairline-color, rgb(51 64 77 / 0.15));
+  border-radius: 6px;
+}
+.qf-translations__files h2 {
+  margin-top: 0;
+}
+.qf-translations__import label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: bold;
+}
+.qf-translations__import input[type="file"] {
+  max-width: 100%;
+  margin-right: 10px;
+}
+.qf-translations {
+  margin-bottom: 24px;
+}
+.qf-translations th[scope="row"] {
+  width: 18%;
+  font-weight: normal;
+  vertical-align: top;
+}
+.qf-translations td {
+  width: 41%;
+  vertical-align: top;
+}
+.qf-translations__source {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

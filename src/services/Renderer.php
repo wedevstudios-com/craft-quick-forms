@@ -10,6 +10,7 @@ use Twig\Markup;
 use wedevstudios\quickforms\fields\Composite;
 use wedevstudios\quickforms\fields\FileUpload;
 use wedevstudios\quickforms\fields\Payment;
+use wedevstudios\quickforms\fields\Scale;
 use wedevstudios\quickforms\fields\Signature;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\models\Form;
@@ -56,7 +57,8 @@ final class Renderer extends Component
     /**
      * A form, by handle, ready to print. Empty for a form that doesn't exist, is off or is in the trash.
      *
-     * @param array<array-key, mixed> $options `theme`, `classes`, `templates`, `includeCss`, `includeJs`
+     * @param array<array-key, mixed> $options `theme`, `classes`, `templates`, `includeCss`, `includeJs`, and
+     *   `display` (`standard` or `conversational`) to show it other than its setting says
      */
     public function render(Form|string|null $form, array $options = []): Markup
     {
@@ -103,13 +105,14 @@ final class Renderer extends Component
             'id' => $id,
             'form' => ['uid' => $form->uid, 'handle' => $form->handle, 'name' => $document['name']],
             'classes' => $classes,
-            'templates' => ['field' => $template('field')],
+            'templates' => ['field' => $template('field'), 'results' => $template('results')],
         ];
 
         if ($result !== null && $result->success) {
             return Compat::renderSiteTemplate($template('success'), $common + [
                 'paragraphs' => self::paragraphs((string)$result->message),
                 'link' => null,
+                'results' => $result->results !== null ? $plugin->getResults()->forVisitors($result->results) : null,
             ]);
         }
         // Back from paying: how the payment went, from the signed link the visitor came back with.
@@ -118,6 +121,7 @@ final class Renderer extends Component
             return Compat::renderSiteTemplate($template('success'), $common + [
                 'paragraphs' => self::paragraphs($paid['message']),
                 'link' => $paid['link'],
+                'results' => null,
             ]);
         }
 
@@ -138,6 +142,10 @@ final class Renderer extends Component
         $logic = $plugin->getLogic();
         $state = $logic->resolve($document, $values);
         $multiPage = count($document['pages']) > 1;
+        // One question at a time: the form's setting, or what the template asks for.
+        $display = is_string($options['display'] ?? null) && in_array($options['display'], ['standard', 'conversational'], true)
+            ? $options['display'] : (string)($document['settings']['display'] ?? 'standard');
+        $conversational = $display === 'conversational';
 
         $pages = [];
         $summary = [];
@@ -203,6 +211,7 @@ final class Renderer extends Component
             // What the asterisk after a label means, said once (WCAG 3.3.2). Screen readers hear "required" from each field.
             'requiredNote' => $anyRequired ? Craft::t('quick-forms', 'Fields marked * are required.') : null,
             'multiPage' => $multiPage,
+            'conversational' => $conversational,
             'nextLabel' => (string)$formSettings['nextLabel'],
             'backLabel' => (string)$formSettings['backLabel'],
             'saveLabel' => $formSettings['allowResume'] ? (string)$formSettings['saveLabel'] : null,
@@ -227,6 +236,7 @@ final class Renderer extends Component
                 'data-qf-classes' => Json::encode(array_intersect_key($classes, array_flip([
                     'fieldInvalid', 'error', 'inputInvalid', 'summary', 'summaryLink', 'success', 'visuallyHidden',
                     'reviewList', 'reviewTerm', 'reviewAnswer', 'secondaryButton', 'savedLink',
+                    'results', 'resultsTitle', 'resultsField', 'resultsTable', 'resultsBar', 'questionCount',
                 ]))),
                 'data-qf-text' => Json::encode([
                     'sending' => Craft::t('quick-forms', 'Sending your answers…'),
@@ -236,7 +246,10 @@ final class Renderer extends Component
                     'progress' => Craft::t('quick-forms', 'Page {page} of {pages}'),
                     'change' => Craft::t('quick-forms', 'Change'),
                     'notAnswered' => Craft::t('quick-forms', 'Not answered'),
+                ] : []) + ($multiPage || $conversational ? [
                     'checking' => Craft::t('quick-forms', 'Checking your answers…'),
+                ] : []) + ($conversational ? [
+                    'question' => Craft::t('quick-forms', 'Question {number} of {total}'),
                 ] : []) + ($formSettings['allowResume'] ? [
                     'saving' => Craft::t('quick-forms', 'Saving your answers…'),
                     'saved' => Craft::t('quick-forms', 'Your answers are saved until {date}. To carry on, open this link on this or another device. Anyone with the link can see your answers, so keep it to yourself.'),
@@ -254,6 +267,7 @@ final class Renderer extends Component
                     'partials' => $formSettings['savePartials'],
                 ]) : null,
                 'data-qf-resume' => !$multiPage && $formSettings['allowResume'] ? true : null,
+                'data-qf-conversation' => $conversational ? true : null,
                 'data-qf-edit' => $formSettings['allowEditing'] && $formSettings['storeData'] ? true : null,
                 'data-qf-capture' => $capture !== [] ? implode(',', $capture) : null,
             ]),
@@ -336,6 +350,35 @@ final class Renderer extends Component
                     ] + $control),
                 ];
             }
+        } elseif ($type instanceof Scale) {
+            $chosen = is_scalar($value) ? (string)$value : '';
+            $points = $type->points();
+            $stars = ($field['settings']['style'] ?? '') === 'stars';
+            $low = trim((string)($field['settings']['lowLabel'] ?? ''));
+            $high = trim((string)($field['settings']['highLabel'] ?? ''));
+            foreach ($points as $i => $point) {
+                $optionId = "$id-" . ($i + 1);
+                $focusId = $i === 0 ? $optionId : $focusId;
+                $options[] = [
+                    'id' => $optionId,
+                    'label' => $stars ? Craft::t('quick-forms', '{num, plural, =1{# star} other{# stars}}', ['num' => $point]) : (string)$point,
+                    'hint' => match (true) {
+                        $i === 0 && $low !== '' => $low,
+                        $i === count($points) - 1 && $high !== '' => $high,
+                        default => null,
+                    },
+                    'attributes' => Html::renderTagAttributes([
+                        'type' => 'radio',
+                        'id' => $optionId,
+                        'name' => $name,
+                        'value' => (string)$point,
+                        'class' => trim($classes['scaleInput'] . ($errors !== [] ? " {$classes['inputInvalid']}" : '')) ?: null,
+                        'checked' => (string)$point === $chosen,
+                        'required' => $required,
+                    ] + $control),
+                ];
+            }
+            $extra['scale'] = ['stars' => $stars, 'low' => $low, 'high' => $high];
         } elseif ($input === 'consent') {
             $attributes = Html::renderTagAttributes([
                 'type' => 'checkbox',

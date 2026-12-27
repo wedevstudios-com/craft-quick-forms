@@ -538,8 +538,9 @@ class Payments extends Component
             return;
         }
         $documents = $plugin->getDocuments();
-        $document = $documents->normalize($plugin->getForms()->versionDocument($form, (int)$submission->formVersion) ?? $form->document);
         $site = ($submission->fromSiteId !== null ? Craft::$app->getSites()->getSiteById($submission->fromSiteId) : null) ?? Craft::$app->getSites()->getPrimarySite();
+        // The version that was sent, in the language of the site it was sent from.
+        $document = $plugin->getTranslations()->forDocument($form->id, $documents->normalize($plugin->getForms()->versionDocument($form, (int)$submission->formVersion) ?? $form->document), $site);
         foreach (['getNotifications', 'getIntegrations'] as $service) {
             try {
                 Compat::withLanguage($submission->language ?: $site->language, static function() use ($plugin, $service, $form, $document, $submission, $site): void {

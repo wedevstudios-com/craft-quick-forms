@@ -103,13 +103,11 @@ if ($action === 'remove') {
 }
 
 /**
- * What an editor with some of the plugin's permissions has: forms and submissions, not settings or privacy.
- */
-/**
  * Imports the forms the browser checks use, made from the contact fixture: `fixtureContact`, which takes posts
  * without JavaScript (the accessibility checks post without the front-end core), and `fixtureSpam`, with the
- * default spam checks and a message for what they catch, so a check can tell a caught post from a good one; and
- * `fixtureOrder`, a form of three pages (tests/fixtures/forms/order.json).
+ * default spam checks and a message for what they catch, so a check can tell a caught post from a good one;
+ * `fixtureHeadless`, which the public GraphQL schema may describe and send; and `fixtureOrder`, a form of three
+ * pages (tests/fixtures/forms/order.json).
  * Their UIDs come from their handles (or stay as they are), so running this again updates them.
  */
 function importFixtures(string $pluginRoot): void
@@ -119,6 +117,8 @@ function importFixtures(string $pluginRoot): void
         // Both take enough posts an hour for the checks to run again and again.
         'fixtureContact' => ['acceptWithoutScript' => true, 'rateLimit' => 1000],
         'fixtureSpam' => ['spamResponse' => 'message', 'spamMessage' => 'The spam checks caught this post.', 'rateLimit' => 1000],
+        // For headless-check.mjs, which draws and sends it from the public GraphQL schema alone.
+        'fixtureHeadless' => ['rateLimit' => 1000],
     ];
     foreach ($forms as $handle => $settings) {
         $uid = static function(string $value) use ($handle): string {
@@ -145,8 +145,43 @@ function importFixtures(string $pluginRoot): void
     \wedevstudios\quickforms\Plugin::getInstance()->getFormFiles()->import((string)file_get_contents("$pluginRoot/tests/fixtures/forms/claim.json"));
     // The field types the other fixtures don't have, for front-axe.mjs.
     \wedevstudios\quickforms\Plugin::getInstance()->getFormFiles()->import((string)file_get_contents("$pluginRoot/tests/fixtures/forms/fields.json"));
+    // One question at a time, with ratings, a quiz and a poll's results, for conversation-check.mjs and front-axe.mjs.
+    \wedevstudios\quickforms\Plugin::getInstance()->getFormFiles()->import((string)file_get_contents("$pluginRoot/tests/fixtures/forms/survey.json"));
 }
 
+/**
+ * Turns on GraphQL (Craft 6 has it off by default) and lets its public schema describe and send `fixtureHeadless`,
+ * and nothing else of the plugin's, on every site, for headless-check.mjs.
+ */
+function openPublicGraphql(string $version): void
+{
+    if ($version === 'craft6') {
+        Craft::$app->getProjectConfig()->set('graphql.enabled', true, 'Turn on GraphQL for headless-check.mjs.');
+    }
+    $gql = Craft::$app->getGql();
+    $token = $gql->getPublicToken() ?? throw new RuntimeException('There’s no public GraphQL schema, and admin changes are off.');
+    $schema = $token->getSchema();
+    $form = \wedevstudios\quickforms\Plugin::getInstance()->getForms()->getByHandle('fixtureHeadless') ?? throw new RuntimeException('fixtureHeadless isn’t there.');
+    $scope = array_filter($schema->scope ?? [], static fn(string $scope): bool => !str_starts_with($scope, 'quickForms.'));
+    // A schema answers only on the sites it may read.
+    foreach (Craft::$app->getSites()->getAllSites(true) as $site) {
+        $scope[] = "sites.$site->uid:read";
+    }
+    $schema->scope = array_values(array_unique([...$scope, "quickForms.$form->uid:read", "quickForms.$form->uid:submit"]));
+    if (!$gql->saveSchema($schema)) {
+        throw new RuntimeException('The public GraphQL schema couldn’t be saved.');
+    }
+    if (!$token->enabled) {
+        $token->enabled = true;
+        if (!$gql->saveToken($token)) {
+            throw new RuntimeException('The public GraphQL token couldn’t be saved.');
+        }
+    }
+}
+
+/**
+ * What an editor with some of the plugin's permissions has: forms and submissions, not settings or privacy.
+ */
 function setPermissions(User $editor): void
 {
     $permissions = [
@@ -199,6 +234,7 @@ if ($action === 'update') {
     linkTemplates($site, $version, true);
     uploadsVolume($webPath);
     importFixtures($pluginRoot);
+    openPublicGraphql($version);
     $editor = User::find()->username('qf-editor')->status(null)->one();
     if ($editor !== null) {
         setPermissions($editor);
@@ -221,6 +257,7 @@ if ($action === 'seed') {
     linkTemplates($site, $version, true);
     uploadsVolume($webPath);
     importFixtures($pluginRoot);
+    openPublicGraphql($version);
 }
 
 foreach (['qf-admin', 'qf-editor'] as $username) {

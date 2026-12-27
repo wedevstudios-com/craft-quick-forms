@@ -567,6 +567,26 @@
 .qfb-options__check {
   text-align: center;
 }
+.qfb-options__score {
+  width: 5.5em;
+}
+.qfb-sample--scale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.qfb-sample__point {
+  min-width: 1.75em;
+  padding: 0 4px;
+  border: 1px solid var(--qfb-light);
+  border-radius: 4px;
+  text-align: center;
+}
+.qfb-sample__end {
+  color: var(--qfb-light);
+  font-size: 0.85em;
+}
 .qfb-options__actions {
   white-space: nowrap;
 }

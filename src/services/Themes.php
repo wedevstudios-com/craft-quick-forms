@@ -29,6 +29,9 @@ final class Themes extends Component
         'itemTitle', 'table', 'review', 'reviewTitle', 'reviewList', 'reviewTerm', 'reviewAnswer', 'saved', 'savedLink',
         // Uploads and signatures.
         'fileInput', 'fileList', 'fileItem', 'fileName', 'signature', 'signaturePad',
+        // Ratings and scales, poll results and the one-question-at-a-time mode.
+        'scale', 'scaleStars', 'scalePoints', 'scalePoint', 'scaleInput', 'scaleLabel', 'scaleEnd',
+        'results', 'resultsTitle', 'resultsField', 'resultsTable', 'resultsBar', 'questionCount',
     ];
 
     /**
@@ -144,6 +147,19 @@ final class Themes extends Component
             'fileName' => 'break-all text-gray-900',
             'signature' => 'space-y-2',
             'signaturePad' => 'block h-40 w-full touch-none rounded-md border border-gray-500 bg-white',
+            'scale' => 'flex flex-wrap items-center gap-3',
+            'scaleStars' => '',
+            'scalePoints' => 'flex flex-wrap gap-4',
+            'scalePoint' => 'flex flex-col items-center gap-1',
+            'scaleInput' => 'h-4 w-4',
+            'scaleLabel' => 'text-gray-900',
+            'scaleEnd' => 'text-sm text-gray-700',
+            'results' => 'mt-6 space-y-6',
+            'resultsTitle' => 'text-lg font-semibold text-gray-900',
+            'resultsField' => 'space-y-2',
+            'resultsTable' => 'w-full text-left text-gray-900',
+            'resultsBar' => 'mt-1 block h-2 w-full accent-gray-900',
+            'questionCount' => 'text-sm text-gray-700',
         ];
     }
 
@@ -212,6 +228,19 @@ final class Themes extends Component
             'fileName' => 'text-break',
             'signature' => 'mb-2',
             'signaturePad' => 'd-block w-100 border rounded bg-white',
+            'scale' => 'd-flex flex-wrap align-items-center gap-3',
+            'scaleStars' => '',
+            'scalePoints' => 'd-flex flex-wrap gap-3',
+            'scalePoint' => 'form-check form-check-inline me-0',
+            'scaleInput' => 'form-check-input',
+            'scaleLabel' => 'form-check-label',
+            'scaleEnd' => 'form-text mt-0',
+            'results' => 'mt-4',
+            'resultsTitle' => 'h5',
+            'resultsField' => 'mb-3',
+            'resultsTable' => 'table table-sm',
+            'resultsBar' => 'd-block w-100',
+            'questionCount' => 'form-text',
         ];
     }
 }

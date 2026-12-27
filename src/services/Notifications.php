@@ -435,13 +435,13 @@ class Notifications extends Component
             'values' => $values,
             'site' => $site,
             'payment' => $payment,
-            'submission' => $submission !== null ? array_filter([
+            'submission' => ($submission !== null ? array_filter([
                 'id' => $submission->id,
                 'uid' => $submission->uid,
                 'date' => $submission->dateCreated,
                 'url' => $submission->id !== null ? UrlHelper::cpUrl("quick-forms/submissions/$submission->id") : null,
                 'editUrl' => $submission->id !== null ? Plugin::getInstance()->getInbox()->editUrl($submission) : null,
-            ]) : [],
+            ]) : []) + Plugin::getInstance()->getResults()->placeholders($document, $values),
             'allAnswers' => [
                 'text' => implode("\n", $lines),
                 'html' => $rows === '' ? '' : '<table role="presentation" style="border-collapse:collapse;width:100%;">' . $rows . '</table>',

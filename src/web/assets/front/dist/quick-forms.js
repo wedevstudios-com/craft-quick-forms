@@ -178,7 +178,7 @@ export function modulesOf(form) {
     ['prefill', '[data-qf-prefill], [data-qf-capture]'],
     ['items', '[data-qf-items]'],
     ['rules', '[data-qf-logic]'],
-    ['pages', '[data-qf-paged], [data-qf-resume], [data-qf-edit]'],
+    ['pages', '[data-qf-paged], [data-qf-resume], [data-qf-edit], [data-qf-conversation]'],
     ['uploads', '[data-qf-upload]'],
     ['signature', '[data-qf-signature]'],
   ]) {
@@ -416,7 +416,7 @@ async function send(form, config, start) {
         window.location.assign(result.redirect);
         return;
       }
-      showSuccess(form, config, result.message ?? '');
+      showSuccess(form, config, result.message ?? '', result.results ?? null);
       return;
     }
     showErrors(form, config, result.message ?? config.text.failed ?? '', result.errors ?? {});
@@ -541,13 +541,75 @@ function showErrors(form, config, title, errors, focus = true) {
 }
 
 /**
- * Replaces the form with its success message, and moves focus to it.
+ * A poll's results so far, as the server's `_quick-forms/results` template draws them: a table for each question.
+ *
+ * @param {string} id The form's ID, for the heading's
+ * @param {{classes: Record<string, string>}} config
+ * @param {{title: string, choice: string, share: string, fields: Array<{label: string, answered: string, rows: Array<{label: string, percent: number, share: string}>}>}} results
+ * @returns {HTMLElement}
+ */
+export function resultsSection(id, config, results) {
+  const { classes } = config;
+  const make = (tag, className, text) => {
+    const element = document.createElement(tag);
+    if (className) {
+      element.className = className;
+    }
+    if (text !== undefined) {
+      element.textContent = text;
+    }
+    return element;
+  };
+  const section = make('section', classes.results);
+  section.dataset.qfResults = '';
+  const title = make('h2', classes.resultsTitle, results.title);
+  title.id = `${id}-results`;
+  section.setAttribute('aria-labelledby', title.id);
+  section.append(title);
+  for (const field of results.fields ?? []) {
+    const wrapper = make('div', classes.resultsField);
+    const table = make('table', classes.resultsTable);
+    const caption = make('caption', '', `${field.label} `);
+    caption.append(make('span', classes.questionCount, `(${field.answered})`));
+    const head = make('thead');
+    const headRow = make('tr');
+    for (const text of [results.choice, results.share]) {
+      const cell = make('th', '', text);
+      cell.scope = 'col';
+      headRow.append(cell);
+    }
+    head.append(headRow);
+    const body = make('tbody');
+    for (const row of field.rows ?? []) {
+      const line = make('tr');
+      const label = make('th', '', row.label);
+      label.scope = 'row';
+      const share = make('td', '', row.share);
+      const bar = make('progress', classes.resultsBar);
+      bar.max = 100;
+      bar.value = Number(row.percent) || 0;
+      bar.setAttribute('aria-hidden', 'true');
+      share.append(bar);
+      line.append(label, share);
+      body.append(line);
+    }
+    table.append(caption, head, body);
+    wrapper.append(table);
+    section.append(wrapper);
+  }
+  return section;
+}
+
+/**
+ * Replaces the form with its success message, and a poll's results if it shows them, and moves focus to the
+ * message.
  *
  * @param {HTMLFormElement} form
  * @param {{classes: Record<string, string>}} config
  * @param {string} message
+ * @param {object|null} results
  */
-function showSuccess(form, config, message) {
+function showSuccess(form, config, message, results = null) {
   const success = document.createElement('div');
   success.className = config.classes.success ?? '';
   success.tabIndex = -1;
@@ -563,10 +625,11 @@ function showSuccess(form, config, message) {
     success.append(paragraph);
   }
   const root = form.closest('[data-qf-root]') ?? form.parentElement;
+  const shown = results ? [success, resultsSection(root?.id || form.id || 'qf', config, results)] : [success];
   if (root && root !== form) {
-    root.replaceChildren(success);
+    root.replaceChildren(...shown);
   } else {
-    form.replaceWith(success);
+    form.replaceWith(...shown);
   }
   success.focus();
 }

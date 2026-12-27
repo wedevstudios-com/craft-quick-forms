@@ -40,11 +40,12 @@ final class Schema
                 ] : $step, array_values($value));
             }
             if (($rules['type'] ?? '') === 'options' && is_array($value)) {
+                // A quiz's score is kept only where a choice has one, so other forms' documents stay as they were.
                 $value = array_map(static fn($option) => is_array($option) ? [
                     'label' => $option['label'] ?? '',
                     'value' => $option['value'] ?? '',
                     'selected' => $option['selected'] ?? false,
-                ] : $option, array_values($value));
+                ] + (isset($option['score']) && $option['score'] !== '' ? ['score' => is_numeric($option['score']) ? $option['score'] + 0 : $option['score']] : []) : $option, array_values($value));
             }
             $normalized[$name] = $value;
         }
@@ -197,9 +198,12 @@ final class Schema
         }
         $values = [];
         foreach ($options as $option) {
-            if (!is_array($option) || array_diff(array_keys($option), ['label', 'value', 'selected']) !== []
+            if (!is_array($option) || array_diff(array_keys($option), ['label', 'value', 'selected', 'score']) !== []
                 || !is_string($option['label'] ?? null) || !is_string($option['value'] ?? null) || !is_bool($option['selected'] ?? false)) {
                 return Craft::t('quick-forms', 'Each choice needs a label and a value.');
+            }
+            if (array_key_exists('score', $option) && (!is_int($option['score']) && !is_float($option['score']) || abs($option['score']) > 1000 || round($option['score'], 2) != $option['score'])) {
+                return Craft::t('quick-forms', 'A choice’s score is a number from -1000 to 1000, with two decimals at most.');
             }
             if (trim($option['label']) === '' || $option['value'] === '' || mb_strlen($option['label']) > 255 || mb_strlen($option['value']) > 255
                 || preg_match('/[\r\n]/', $option['label'] . $option['value']) === 1) {

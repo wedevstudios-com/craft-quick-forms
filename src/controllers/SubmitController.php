@@ -51,22 +51,17 @@ class SubmitController extends BaseController
     {
         $form = $this->form($this->request->getQueryParam('form'));
         Compat::setHeader('X-Robots-Tag', 'noindex');
-        $tokens = Plugin::getInstance()->getTokens();
-        $settings = $form->document['settings'];
-        $stamp = $tokens->issue($form->uid);
-        $nonce = explode('.', $stamp)[1];
-        // The script asks for this when a visitor first moves into the form.
-        Plugin::getInstance()->getFunnel()->count($form, 'start');
+        // The script asks for this when a visitor first moves into the form: a start stamp, the proof of work to
+        // solve before sending, how long to wait at least (the time trap), and `today()` for calculations.
+        $start = Plugin::getInstance()->getHeadless()->start($form);
 
         return $this->asJson(array_filter([
-            'form' => $form->uid,
-            'stamp' => $stamp,
-            // The proof of work to solve before sending, and how long to wait at least (the time trap).
-            'proof' => $settings['proofOfWork'] ? $tokens->challenge($nonce) : null,
-            'wait' => (int)$settings['minSeconds'],
+            'form' => $start['form'],
+            'stamp' => $start['token'],
+            'proof' => $start['proof'],
+            'wait' => $start['wait'],
             'csrf' => Compat::csrfTokenForOldBrowsers(),
-            // For `today()` in calculations, in the site's time zone.
-            'today' => Plugin::getInstance()->getLogic()->today(),
+            'today' => $start['today'],
         ], static fn($value) => $value !== null));
     }
 

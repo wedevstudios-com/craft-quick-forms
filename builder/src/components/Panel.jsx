@@ -159,6 +159,7 @@ function FieldSettings({ config, doc, field, parent = null, errors, savedUids, o
             first={i === 0}
             error={errors[`${field.uid}.${name in config.common ? name : `settings.${name}`}`]}
             readOnly={name === 'handle' ? handleLocked : false}
+            scoring={!!doc.settings?.scoring}
             onChange={(value) => onChange(field.uid, name in config.common ? { [name]: value } : { settings: { [name]: value } }, name in config.common ? name : `settings.${name}`)}
           />
         ))}
@@ -280,7 +281,7 @@ function InnerFields({ id, rules, config, field, errors, onEdit, onInner }) {
 }
 
 /** One setting, drawn from its rules: text, lines, a number, yes or no, a choice, a date, or a field's choices. */
-function Setting({ id, name, rules, value, error, first, readOnly, code, onChange }) {
+function Setting({ id, name, rules, value, error, first, readOnly, code, scoring, onChange }) {
   const describedBy = [rules.instructions ? `${id}-text` : null, error ? `${id}-error` : null].filter(Boolean).join(' ') || undefined;
   const common = {
     id,
@@ -306,7 +307,7 @@ function Setting({ id, name, rules, value, error, first, readOnly, code, onChang
       <div class="qfb-field">
         <span class="qfb-label" id={`${id}-label`}>{rules.label}</span>
         {instructions}
-        <Options id={id} value={value ?? []} onChange={onChange} error={error} />
+        <Options id={id} value={value ?? []} onChange={onChange} error={error} scoring={scoring} />
         {errorText}
       </div>
     );
@@ -369,8 +370,20 @@ export function valueOf(label) {
   return words.map((word, i) => (i === 0 ? word.toLowerCase() : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())).join('') || String(label).trim();
 }
 
-/** A field's choices: label, value and whether it's chosen at first, with buttons to add, move and remove them. */
-function Options({ id, value, onChange, error }) {
+/** A choice's score as typed: a number, nothing when it's empty, or the text for the server to refuse. */
+function toScore(text) {
+  if (text.trim() === '') {
+    return undefined;
+  }
+  const number = Number(text);
+  return Number.isFinite(number) ? number : text;
+}
+
+/**
+ * A field's choices: label, value and whether it's chosen at first, with buttons to add, move and remove them. A
+ * quiz also gives each choice a score.
+ */
+function Options({ id, value, onChange, error, scoring }) {
   const update = (index, patch) => onChange(value.map((option, i) => (i === index ? { ...option, ...patch } : option)));
   const move = (index, by) => {
     const next = [...value];
@@ -393,6 +406,7 @@ function Options({ id, value, onChange, error }) {
           <tr>
             <th scope="col">{t('Label')}</th>
             <th scope="col">{t('Value')}</th>
+            {scoring && <th scope="col">{t('Score')}</th>}
             <th scope="col"><span title={t('Chosen at first')}>{t('At first')}</span></th>
             <th scope="col"><span class="qfb-visually-hidden">{t('Actions')}</span></th>
           </tr>
@@ -413,6 +427,16 @@ function Options({ id, value, onChange, error }) {
                 <input class="text fullwidth code" aria-label={t('Value of choice {num}', { num: index + 1 })} value={option.value} maxLength={255}
                   onInput={(event) => update(index, { value: event.currentTarget.value })} />
               </td>
+              {scoring && (
+                <td class="qfb-options__score">
+                  <input class="text fullwidth" type="number" step="any" min={-1000} max={1000} aria-label={t('Score of choice {num}', { num: index + 1 })}
+                    value={option.score ?? ''} onInput={(event) => {
+                      const { score, ...rest } = option;
+                      const next = toScore(event.currentTarget.value);
+                      onChange(value.map((item, i) => (i === index ? (next === undefined ? rest : { ...rest, score: next }) : item)));
+                    }} />
+                </td>
+              )}
               <td class="qfb-options__check">
                 <input type="checkbox" class="checkbox" id={`${id}-selected-${index}`} checked={option.selected}
                   onChange={(event) => update(index, { selected: event.currentTarget.checked })} />

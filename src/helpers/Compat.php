@@ -62,6 +62,9 @@ final class Compat
     /** The site path of a form's context on Craft 6. */
     public const CONTEXT_PATH = '_quick-forms/context';
 
+    /** The site path of the JSON endpoints for headless sites, on both versions. */
+    public const HEADLESS_PATH = '_quick-forms/headless';
+
     /**
      * What answers the plugin's HTTP requests instead of the network: a Guzzle handler. Only for tests.
      *
@@ -794,12 +797,43 @@ final class Compat
     public static function registerSiteRoutes(): void
     {
         if (!self::isCraft6()) {
+            Event::on(UrlManager::class, UrlManager::EVENT_REGISTER_SITE_URL_RULES, static function(RegisterUrlRulesEvent $event): void {
+                $event->rules[self::HEADLESS_PATH . '/<action:schema|start|submit|upload>'] = 'quick-forms/headless/<action>';
+            });
+
             return;
         }
         Event::on(UrlManager::class, UrlManager::EVENT_REGISTER_SITE_URL_RULES, static function(RegisterUrlRulesEvent $event): void {
             $event->rules[self::CONTEXT_PATH] = 'quick-forms/submit/context';
         });
         SitePosts::register();
+        \wedevstudios\quickforms\compat\craft6\HeadlessRoutes::register();
+    }
+
+    /**
+     * Adds the plugin's queries, mutations and scopes to Craft's GraphQL API ({@see \wedevstudios\quickforms\gql\Schema}).
+     * Both versions take the scopes through Craft 5's event; Craft 6 takes queries and mutations in registries
+     * of its own.
+     */
+    public static function registerGql(): void
+    {
+        $gql = \wedevstudios\quickforms\gql\Schema::class;
+        Event::on(\craft\services\Gql::class, \craft\services\Gql::EVENT_REGISTER_GQL_SCHEMA_COMPONENTS, static function(\craft\events\RegisterGqlSchemaComponentsEvent $event) use ($gql): void {
+            $components = $gql::components();
+            $event->queries = array_merge($event->queries, $components['queries']);
+            $event->mutations = array_merge($event->mutations, $components['mutations']);
+        });
+        if (self::isCraft6()) {
+            \wedevstudios\quickforms\compat\craft6\GqlQuery::register();
+
+            return;
+        }
+        Event::on(\craft\services\Gql::class, \craft\services\Gql::EVENT_REGISTER_GQL_QUERIES, static function(\craft\events\RegisterGqlQueriesEvent $event) use ($gql): void {
+            $event->queries = array_merge($event->queries, $gql::queries());
+        });
+        Event::on(\craft\services\Gql::class, \craft\services\Gql::EVENT_REGISTER_GQL_MUTATIONS, static function(\craft\events\RegisterGqlMutationsEvent $event) use ($gql): void {
+            $event->mutations = array_merge($event->mutations, $gql::mutations());
+        });
     }
 
     public static function checksRequestForgery(): bool

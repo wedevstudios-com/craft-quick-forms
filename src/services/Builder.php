@@ -482,6 +482,15 @@ class Builder extends Component
                 $described[$name]['fieldOf'] = Payment::AMOUNT_TYPES;
             } elseif ($type === 'payment' && $name === 'emailField') {
                 $described[$name]['fieldOf'] = ['email'];
+            } elseif ("$type.$name" === 'scale.style') {
+                $described[$name]['choices'] = [
+                    'numbers' => Craft::t('quick-forms', 'Numbers'),
+                    'stars' => Craft::t('quick-forms', 'Stars'),
+                ];
+            } elseif ("$type.$name" === 'scale.from') {
+                $described[$name]['choices'] = [0 => '0', 1 => '1'];
+            } elseif ("$type.$name" === 'scale.to') {
+                $described[$name]['choices'] = array_combine(range(2, 10), array_map('strval', range(2, 10)));
             } elseif ("$type.$name" === 'heading.level') {
                 $described[$name]['choices'] = [
                     2 => Craft::t('quick-forms', 'Level 2 (largest)'),
@@ -566,6 +575,11 @@ class Builder extends Component
             'emailField' => [$t('Email of the payer'), $t('Optional. The provider’s page starts with this address, and sends its receipt there.'), self::TAB_GENERAL],
             'signature.allowDrawing' => [$t('Let people draw their signature'), $t('Off: people type their full name. Typing is always possible, for people who can’t draw.'), self::TAB_GENERAL],
             'signature.statement' => [$t('What people sign'), $t('Such as “I confirm these details are true.”'), self::TAB_GENERAL],
+            'scale.from' => [$t('From'), '', self::TAB_GENERAL],
+            'scale.to' => [$t('To'), $t('Such as 1 to 5 for a rating, or 0 to 10 for how likely people are to recommend you.'), self::TAB_GENERAL],
+            'scale.style' => [$t('Show as'), '', self::TAB_LOOK],
+            'scale.lowLabel' => [$t('Word for the lowest'), $t('Such as “Not at all likely”.'), self::TAB_GENERAL],
+            'scale.highLabel' => [$t('Word for the highest'), $t('Such as “Extremely likely”.'), self::TAB_GENERAL],
         ];
     }
 
@@ -866,6 +880,8 @@ class Builder extends Component
         $t('Save mine anyway');
         $t('Saved');
         $t('Saving…');
+        $t('Score');
+        $t('Score of choice {num}');
         $t('See what shows, and what calculations come to, for some answers. Every page shows at once here.');
         $t('Send a test to me');
         $t('Send to');

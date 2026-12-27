@@ -29,10 +29,13 @@ const url = pageUrl ?? `${root}/qf/form?form=fixtureOrder&utm_source=check&ref=p
 const savedCopy = process.env.SAVED_COPY ? readFileSync(process.env.SAVED_COPY) : null;
 const pageAddress = url.split('#')[0];
 
-/** Today's funnel counts of the form, by step, read straight from the site's database. */
+/**
+ * The form's funnel counts, by step, read straight from the site's database. All days together: the plugin counts
+ * by the day in the site's time zone, which needn't be the database's, and a run may cross midnight.
+ */
 const funnel = () => Object.fromEntries(execFileSync('psql', ['-d', process.env.FUNNEL_DB, '-At', '-F', ' ', '-c',
-  `select f.step, f.hits from quickforms_funnel f join quickforms_forms q on q.id = f."formId"
-   where q.handle = 'fixtureOrder' and f.day = current_date`], { encoding: 'utf8' })
+  `select f.step, sum(f.hits) from quickforms_funnel f join quickforms_forms q on q.id = f."formId"
+   where q.handle = 'fixtureOrder' group by f.step`], { encoding: 'utf8' })
   .trim().split('\n').filter(Boolean).map((line) => line.split(' ')).map(([step, hits]) => [step, Number(hits)]));
 const counted = process.env.FUNNEL_DB ? funnel() : null;
 

@@ -355,9 +355,14 @@ class Forms extends Component
         return $name !== '' ? $name : null;
     }
 
-    private function changed(int $formId): void
+    /**
+     * Forgets what's cached about a form: pages that show it and GraphQL's answers, which describe it. For a
+     * change to the form or its translations.
+     */
+    public function changed(int $formId): void
     {
         unset($this->byId[$formId]);
         Compat::invalidateTags([self::CACHE_TAG, self::CACHE_TAG . ':' . $formId]);
+        Craft::$app->getGql()->invalidateCaches();
     }
 }

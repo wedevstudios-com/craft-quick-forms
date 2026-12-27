@@ -248,6 +248,17 @@
         }) }}
 
       {% elseif section == 'pages' %}
+        {{ forms.selectField({
+          label: 'Show'|t('quick-forms'),
+          instructions: 'One question at a time suits short forms on phones and surveys. Each row is a question, with a heading or text before it shown with it. Without JavaScript, the whole form shows.'|t('quick-forms'),
+          id: 'display',
+          name: 'settings[display]',
+          options: [
+            {label: 'The whole form, or a page at a time'|t('quick-forms'), value: 'standard'},
+            {label: 'One question at a time'|t('quick-forms'), value: 'conversational'},
+          ],
+          value: settings.display,
+        }) }}
         <p class="light">{{ 'Forms with more than one page show one page at a time, with Back and Next buttons. Without JavaScript, all pages show at once.'|t('quick-forms') }}</p>
         {{ forms.textField({
           label: 'Next button'|t('quick-forms'),
@@ -471,6 +482,32 @@
           value: settings.publicFields,
           maxlength: 2000,
           errors: errors['settings.publicFields'] ?? null,
+        }) }}
+      {% elseif section == 'results' %}
+        {{ forms.lightswitchField({
+          label: 'Score the answers, as a quiz'|t('quick-forms'),
+          instructions: 'Give choices a score in the builder. Each submission’s score is the sum of its chosen choices’ scores, worked out on the server. Show it with {score} and {maxScore} in the success message and notifications.'|t('quick-forms', {score: '`{submission.score}`', maxScore: '`{submission.maxScore}`'}),
+          id: 'scoring',
+          name: 'settings[scoring]',
+          on: settings.scoring,
+        }) }}
+        {{ forms.lightswitchField({
+          label: 'Show the results after a post, as a poll'|t('quick-forms'),
+          instructions: 'After sending, people see how everyone answered the choice fields so far: counts and percentages only, never anyone’s answers.'|t('quick-forms'),
+          id: 'showResults',
+          name: 'settings[showResults]',
+          on: settings.showResults,
+        }) }}
+        {{ forms.textField({
+          label: 'Show them from'|t('quick-forms'),
+          instructions: 'The number of submissions before results show, so that no one’s answer can be told from them.'|t('quick-forms'),
+          id: 'resultsMinimum',
+          name: 'settings[resultsMinimum]',
+          type: 'number',
+          min: 1,
+          max: 1000,
+          value: settings.resultsMinimum,
+          errors: errors['settings.resultsMinimum'] ?? null,
         }) }}
       {% endif %}
     </div>

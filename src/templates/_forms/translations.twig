@@ -1,0 +1,102 @@
+{# A form's texts in another language: the form's own beside a box for each translation, for one site or for every
+   site in a language, with XLIFF and CSV files for translators. #}
+{% import '_includes/forms' as forms %}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% set screenUrl = cpUrl('quick-forms/forms/' ~ form.id ~ '/translations') %}
+<div class="qf qf-screen">
+  {% include 'quick-forms/_forms/_nav' with {current: 'translations'} %}
+
+  <form method="get" action="{{ screenUrl }}" class="qf-translations__target">
+    {{ forms.selectField({
+      label: 'Translate for'|t('quick-forms'),
+      instructions: 'A site’s own texts come first; then those of its language, such as de-CH; then of the language alone, such as de. Anything left empty shows as the form has it.'|t('quick-forms'),
+      id: 'target',
+      name: 'target',
+      options: [
+        {optgroup: 'Sites'|t('quick-forms')},
+        ...targets.sites|map((label, value) => {label: label, value: value}),
+        {optgroup: 'Languages'|t('quick-forms')},
+        ...targets.languages|map((label, value) => {label: label, value: value}),
+      ],
+      value: target,
+    }) }}
+    <button type="submit" class="btn">{{ 'Show'|t('quick-forms') }}</button>
+  </form>
+
+  {% if chosen %}
+    <div class="qf-translations__files">
+      <h2>{{ 'Files for translators'|t('quick-forms') }}</h2>
+      <p class="light">{{ 'Send a file out, and read the translated file back in. Texts it leaves empty stay as they are.'|t('quick-forms') }}</p>
+      <p>
+        <a class="btn" href="{{ actionUrl('quick-forms/translations/export', {formId: form.id, target: target, format: 'xliff'}) }}">{{ 'Download XLIFF'|t('quick-forms') }}</a>
+        <a class="btn" href="{{ actionUrl('quick-forms/translations/export', {formId: form.id, target: target, format: 'csv'}) }}">{{ 'Download CSV'|t('quick-forms') }}</a>
+      </p>
+      <form method="post" action="{{ screenUrl }}" enctype="multipart/form-data" accept-charset="UTF-8" class="qf-translations__import">
+        {{ actionInput('quick-forms/translations/import') }}
+        {{ csrfInput() }}
+        {{ hiddenInput('formId', form.id) }}
+        {{ hiddenInput('target', target) }}
+        <label for="qf-translations-file">{{ 'Translated file (XLIFF or CSV)'|t('quick-forms') }}</label>
+        <input type="file" id="qf-translations-file" name="file" accept=".xlf,.xliff,.csv,text/csv,application/x-xliff+xml" required>
+        <button type="submit" class="btn">{{ 'Import'|t('quick-forms') }}</button>
+      </form>
+    </div>
+
+    <form method="post" action="{{ screenUrl }}" accept-charset="UTF-8">
+      {{ actionInput('quick-forms/translations/save') }}
+      {{ csrfInput() }}
+      {{ hiddenInput('formId', form.id) }}
+      {{ hiddenInput('target', target) }}
+      {% if errors %}
+        <div class="error" role="alert">
+          <p>{{ 'Couldn’t save the translations.'|t('quick-forms') }}</p>
+          <ul>{% for message in errors %}<li>{{ message }}</li>{% endfor %}</ul>
+        </div>
+      {% endif %}
+      {% for group in groups %}
+        <h2>{{ group.title }}</h2>
+        <table class="data fullwidth qf-translations">
+          <caption class="visually-hidden">{{ group.title }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'Text'|t('quick-forms') }}</th>
+              <th scope="col">{{ 'Original ({language})'|t('quick-forms', {language: sourceLanguage}) }}</th>
+              <th scope="col">{{ 'Translation ({language})'|t('quick-forms', {language: chosen.code}) }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for text in group.texts %}
+              {% set id = 'qf-t-' ~ loop.parent.loop.index ~ '-' ~ loop.index %}
+              <tr>
+                <th scope="row"><label for="{{ id }}">{{ text.label }}</label></th>
+                <td lang="{{ sourceLanguage }}" id="{{ id }}-source" class="qf-translations__source">{{ text.source|nl2br }}</td>
+                <td lang="{{ chosen.code }}">
+                  {% set hint = fallback[text.key] ?? null %}
+                  {% set attributes = {
+                    id: id,
+                    name: 'texts[' ~ text.key ~ ']',
+                    class: 'text fullwidth',
+                    'aria-describedby': id ~ '-source' ~ (hint ? ' ' ~ id ~ '-hint' : '') ~ (errors['translations.' ~ text.key] is defined ? ' ' ~ id ~ '-error' : ''),
+                    'aria-invalid': errors['translations.' ~ text.key] is defined ? 'true' : null,
+                  } %}
+                  {% if text.long %}
+                    {{ tag('textarea', attributes|merge({rows: 4, text: texts[text.key] ?? ''})) }}
+                  {% else %}
+                    {{ tag('input', attributes|merge({type: 'text', value: texts[text.key] ?? ''})) }}
+                  {% endif %}
+                  {% if hint %}<p class="light" id="{{ id }}-hint">{{ 'Empty shows the language’s: {text}'|t('quick-forms', {text: hint}) }}</p>{% endif %}
+                  {% if errors['translations.' ~ text.key] is defined %}<p class="error" id="{{ id }}-error">{{ errors['translations.' ~ text.key] }}</p>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endfor %}
+      <div class="buttons">
+        <button type="submit" class="btn submit">{{ 'Save the translations'|t('quick-forms') }}</button>
+      </div>
+    </form>
+  {% else %}
+    <p class="light">{{ 'There’s nothing to translate for yet.'|t('quick-forms') }}</p>
+  {% endif %}
+</div>

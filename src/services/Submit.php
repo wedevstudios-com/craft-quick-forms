@@ -33,8 +33,11 @@ final class Submit extends Component
 {
     /**
      * @param array<string, mixed> $input The posted body: answers by field handle, and the plugin's own `qf` values
+     * @param bool $captchaForStamp Whether the form's captcha stands in for the start stamp, the time trap and the
+     * proof of work (a headless submit without a start token): the post needs no stamp, and the captcha must answer
+     * yes, so a captcha that can't be asked catches the post rather than letting it through
      */
-    public function submit(Form $form, array $input, Site $site): SubmitResult
+    public function submit(Form $form, array $input, Site $site, bool $captchaForStamp = false): SubmitResult
     {
         $plugin = Plugin::getInstance();
         $translations = $plugin->getTranslations();
@@ -42,7 +45,7 @@ final class Submit extends Component
         // Files sent with the post, without the script, join the tokens of those the script sent before.
         $input = $plugin->getUploads()->withFiles($document, $input);
 
-        return Compat::withLanguage($site->language, fn(): SubmitResult => $this->run($form, $document, $input, $site));
+        return Compat::withLanguage($site->language, fn(): SubmitResult => $this->run($form, $document, $input, $site, $captchaForStamp));
     }
 
     /**
@@ -196,7 +199,12 @@ final class Submit extends Component
     public function json(Form $form, SubmitResult $result): array
     {
         if ($result->success) {
-            return array_filter(['success' => true, 'message' => $result->message, 'redirect' => $result->redirect], static fn($value) => $value !== null);
+            return array_filter([
+                'success' => true,
+                'message' => $result->message,
+                'redirect' => $result->redirect,
+                'results' => $result->results !== null ? Plugin::getInstance()->getResults()->forVisitors($result->results) : null,
+            ], static fn($value) => $value !== null);
         }
 
         return ['success' => false, 'message' => $result->formError, 'errors' => $this->byHandle($form->document, $result->errors)];
@@ -264,7 +272,7 @@ final class Submit extends Component
      * @param array<string, mixed> $document In the site's language
      * @param array<string, mixed> $input
      */
-    private function run(Form $form, array $document, array $input, Site $site): SubmitResult
+    private function run(Form $form, array $document, array $input, Site $site, bool $captchaForStamp = false): SubmitResult
     {
         $plugin = Plugin::getInstance();
         $spam = $plugin->getSpam();
@@ -293,7 +301,7 @@ final class Submit extends Component
             return new SubmitResult(false, formError: Craft::t('quick-forms', 'This form has been sent from your connection many times in the last hour. Try again later.'));
         }
         $values = $this->answers($document, $input);
-        $reasons = $spam->early($settings, $qf, $stamp, $ip);
+        $reasons = $spam->early($captchaForStamp ? ['acceptWithoutScript' => true] + $settings : $settings, $qf, $stamp, $ip);
         if ($reasons !== []) {
             return $this->caught($form, $document, $values, $reasons, $site, $ip);
         }
@@ -337,7 +345,7 @@ final class Submit extends Component
 
         // The checks on valid answers, which may ask a service. A stamp is used up here, so a visitor can fix
         // errors and send the form again, but a post can't be sent twice.
-        $reasons = $spam->late($form, $document, $values, $input, $site, $ip);
+        $reasons = $spam->late($form, $document, $values, $input, $site, $ip, captchaRequired: $captchaForStamp);
         if (!$spam->claim($stamp['nonce'])) {
             $reasons[] = ['reason' => 'replay'];
         }
@@ -394,8 +402,10 @@ final class Submit extends Component
         }
 
         [$message, $redirect] = $this->destination($document, $values, $site, $submission, $logic['redirect']);
+        // A poll's results so far, with these answers counted.
+        $results = $redirect === null ? $plugin->getResults()->public($form, $document, $submission?->id, $values) : null;
 
-        return new SubmitResult(true, $values, message: $message, redirect: $redirect, submission: $submission);
+        return new SubmitResult(true, $values, message: $message, redirect: $redirect, submission: $submission, results: $results);
     }
 
     /**
@@ -440,6 +450,10 @@ final class Submit extends Component
         }
         if ($parameters !== []) {
             $meta['parameters'] = $parameters;
+        }
+        // A quiz's score, from the answers to the fields that showed, so lists and results needn't work it out.
+        if ($plugin->getResults()->scores($document)) {
+            $meta += $plugin->getResults()->score($document, $values, array_keys($values));
         }
         $statuses = $plugin->getStatuses()->all();
 
@@ -611,11 +625,11 @@ final class Submit extends Component
             'values' => $values,
             'site' => $site,
             'payment' => Plugin::getInstance()->getPayments()->placeholders($submission?->id),
-            'submission' => $submission !== null ? array_filter([
-                'id' => $submission->id,
-                'uid' => $submission->uid,
-                'date' => $submission->dateCreated,
-            ]) : [],
+            'submission' => array_filter([
+                'id' => $submission?->id,
+                'uid' => $submission?->uid,
+                'date' => $submission?->dateCreated,
+            ]) + Plugin::getInstance()->getResults()->placeholders($document, $values),
         ];
         // A redirect rule that holds comes first.
         if ($ruleUrl !== null) {

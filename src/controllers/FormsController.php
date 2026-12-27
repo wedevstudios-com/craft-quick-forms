@@ -371,10 +371,11 @@ final class FormsController extends BaseController
         return [
             'general' => ['label' => $t('General'), 'advanced' => false, 'settings' => ['description']],
             'after' => ['label' => $t('After sending'), 'advanced' => false, 'settings' => ['submitLabel', 'successMessage', 'errorMessage', 'afterSubmit', 'redirectEntry', 'redirectUrl']],
-            'pages' => ['label' => $t('Pages and saving'), 'advanced' => false, 'settings' => ['nextLabel', 'backLabel', 'showProgress', 'showSummary', 'allowResume', 'resumeDays', 'saveLabel']],
+            'pages' => ['label' => $t('Pages and saving'), 'advanced' => false, 'settings' => ['display', 'nextLabel', 'backLabel', 'showProgress', 'showSummary', 'allowResume', 'resumeDays', 'saveLabel']],
             'spam' => ['label' => $t('Spam protection'), 'advanced' => true, 'settings' => ['honeypot', 'minSeconds', 'proofOfWork', 'rateLimit', 'contentRules', 'acceptWithoutScript', 'spamResponse', 'spamMessage', 'captcha', 'spamService']],
             'privacy' => ['label' => $t('Data and privacy'), 'advanced' => true, 'settings' => ['retentionDays', 'retentionUntil', 'storeData', 'storeIp', 'savePartials', 'captureUtm', 'captureParameters', 'pdfTemplate']],
             'inbox' => ['label' => $t('Inbox'), 'advanced' => true, 'settings' => ['approvalSteps', 'approvedStatus', 'rejectedStatus', 'allowEditing', 'editDays', 'publicSubmissions', 'publicFields']],
+            'results' => ['label' => $t('Scores and results'), 'advanced' => true, 'settings' => ['scoring', 'showResults', 'resultsMinimum']],
         ];
     }
 

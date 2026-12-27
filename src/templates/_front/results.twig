@@ -1,0 +1,23 @@
+{#- Quick Forms: a poll's results so far, after a post. A table for each question, with each answer's share. The
+    bars only repeat the numbers, so screen readers skip them. -#}
+<section class="{{ classes.results }}" aria-labelledby="{{ id }}-results" data-qf-results>
+  <h2 class="{{ classes.resultsTitle }}" id="{{ id }}-results">{{ results.title }}</h2>
+  {%- for field in results.fields %}
+  <div class="{{ classes.resultsField }}">
+    <table class="{{ classes.resultsTable }}">
+      <caption>{{ field.label }} <span class="{{ classes.questionCount }}">({{ field.answered }})</span></caption>
+      <thead>
+        <tr><th scope="col">{{ results.choice }}</th><th scope="col">{{ results.share }}</th></tr>
+      </thead>
+      <tbody>
+        {%- for row in field.rows %}
+        <tr>
+          <th scope="row">{{ row.label }}</th>
+          <td>{{ row.share }}<progress class="{{ classes.resultsBar }}" max="100" value="{{ row.percent }}" aria-hidden="true"></progress></td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </div>
+  {%- endfor %}
+</section>

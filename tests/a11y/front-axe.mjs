@@ -15,7 +15,9 @@
  * loads, with a file listed and another refused, and with a file kept after a post with errors without JavaScript.
  * Then the form with the remaining field types (`fixtureFields`, tests/fixtures/forms/fields.json), as it loads and
  * with a second table row and the errors of an empty post; in the plain theme, each also at 320 pixels, where the
- * page mustn't scroll sideways.
+ * page mustn't scroll sideways. Last the survey shown one question at a time (`fixtureSurvey`,
+ * tests/fixtures/forms/survey.json): its first question, a star rating, a scale from 0 to 10, the poll's results
+ * after a post, and the whole form without JavaScript.
  * Set CHROME to use another browser than Playwright's own. Exits 1 if anything is serious or critical.
  */
 import { readFileSync } from 'node:fs';
@@ -201,6 +203,53 @@ for (const theme of themes) {
     await reflows(page, `${theme}: every field type with errors`);
   }
   await context.close();
+}
+
+// The survey, one question at a time: its first question as it loads, the star rating, the scale from 0 to 10 and
+// the poll's results after a post, and all its questions at once as a browser without JavaScript gets them.
+for (const theme of themes) {
+  const url = `${root}/qf/form?form=fixtureSurvey&theme=${theme}`;
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.waitForSelector('[data-qf-question-count]:not([hidden])');
+  await check(page, `${theme}: one question at a time, the first`, theme);
+  await page.fill('input[name="firstName"]', 'Asha');
+  await page.click('[data-qf-next]');
+  await page.waitForSelector('[data-qf-field="rating"]:not([hidden]) input');
+  await page.waitForFunction(() => !document.querySelector('[data-qf-field="rating"]').closest('[data-qf-row]').hidden);
+  await page.check('input[name="rating"][value="4"]', { force: true });
+  await check(page, `${theme}: one question at a time, a star rating`, theme);
+  if (theme === 'plain') {
+    await reflows(page, `${theme}: a star rating`);
+  }
+  await page.click('[data-qf-next]');
+  await page.waitForFunction(() => !document.querySelector('[data-qf-field="recommend"]').closest('[data-qf-row]').hidden);
+  await check(page, `${theme}: one question at a time, a scale from 0 to 10`, theme);
+  if (theme === 'plain') {
+    await reflows(page, `${theme}: a scale from 0 to 10`);
+  }
+  await page.click('[data-qf-next]');
+  await page.waitForFunction(() => !document.querySelector('[data-qf-field="again"]').closest('[data-qf-row]').hidden);
+  await page.check('input[name="again"][value="yes"]', { force: true });
+  await page.click('[data-qf-next]');
+  await page.waitForFunction(() => !document.querySelector('[data-qf-field="capital"]').closest('[data-qf-row]').hidden);
+  await page.check('input[name="capital"][value="kathmandu"]', { force: true });
+  await page.click('[data-qf-next]');
+  await page.waitForFunction(() => !document.querySelector('[data-qf-field="rivers"]').closest('[data-qf-row]').hidden);
+  await page.click('[data-qf-submit]');
+  await page.waitForSelector('[data-qf-results]');
+  await check(page, `${theme}: a poll's results after a post`, theme);
+  await context.close();
+
+  // As a browser without JavaScript gets it: the plugin's scripts don't load. (A context with JavaScript off
+  // couldn't run axe.)
+  const noScript = await browser.newContext();
+  await noScript.route(/\.m?js(\?|$)/, (route) => route.abort());
+  const plain = await noScript.newPage();
+  await plain.goto(url);
+  await check(plain, `${theme}: one question at a time without JavaScript: the whole form`, theme);
+  await noScript.close();
 }
 
 await browser.close();

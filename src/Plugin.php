@@ -37,6 +37,7 @@ use wedevstudios\quickforms\services\FieldTypes;
 use wedevstudios\quickforms\services\FormFiles;
 use wedevstudios\quickforms\services\Forms;
 use wedevstudios\quickforms\services\Funnel;
+use wedevstudios\quickforms\services\Headless;
 use wedevstudios\quickforms\services\Inbox;
 use wedevstudios\quickforms\services\Integrations;
 use wedevstudios\quickforms\services\Logic;
@@ -46,6 +47,7 @@ use wedevstudios\quickforms\services\Pdfs;
 use wedevstudios\quickforms\services\Placeholders;
 use wedevstudios\quickforms\services\Privacy;
 use wedevstudios\quickforms\services\Renderer;
+use wedevstudios\quickforms\services\Results;
 use wedevstudios\quickforms\services\Scanner;
 use wedevstudios\quickforms\services\SenderCheck;
 use wedevstudios\quickforms\services\Spam;
@@ -54,6 +56,7 @@ use wedevstudios\quickforms\services\Statuses;
 use wedevstudios\quickforms\services\Submit;
 use wedevstudios\quickforms\services\Themes;
 use wedevstudios\quickforms\services\Tokens;
+use wedevstudios\quickforms\services\TranslationFiles;
 use wedevstudios\quickforms\services\Translations;
 use wedevstudios\quickforms\services\Uploads;
 use wedevstudios\quickforms\web\twig\Extension;
@@ -108,6 +111,9 @@ class Plugin extends BasePlugin
                 'placeholders' => Placeholders::class,
                 'privacy' => Privacy::class,
                 'renderer' => Renderer::class,
+                'results' => Results::class,
+                'headless' => Headless::class,
+                'translationFiles' => TranslationFiles::class,
                 'scanner' => Scanner::class,
                 'senderCheck' => SenderCheck::class,
                 'spam' => Spam::class,
@@ -136,6 +142,7 @@ class Plugin extends BasePlugin
         $this->registerElementTypes();
         $this->registerCpRoutes();
         Compat::registerSiteRoutes();
+        Compat::registerGql();
         $this->registerTemplates();
         $this->registerProjectConfigHandlers();
         $this->registerGarbageCollection();
@@ -208,6 +215,21 @@ class Plugin extends BasePlugin
     public function getPrivacy(): Privacy
     {
         return $this->get('privacy');
+    }
+
+    public function getResults(): Results
+    {
+        return $this->get('results');
+    }
+
+    public function getHeadless(): Headless
+    {
+        return $this->get('headless');
+    }
+
+    public function getTranslationFiles(): TranslationFiles
+    {
+        return $this->get('translationFiles');
     }
 
     public function getBuilder(): Builder
@@ -437,6 +459,8 @@ class Plugin extends BasePlugin
                 $event->rules['quick-forms/forms/<formId:\\d+>/versions'] = 'quick-forms/forms/versions';
                 $event->rules['quick-forms/forms/<formId:\\d+>/notifications'] = 'quick-forms/builder/notifications';
                 $event->rules['quick-forms/forms/<formId:\\d+>/integrations'] = 'quick-forms/builder/integrations';
+                $event->rules['quick-forms/forms/<formId:\\d+>/results'] = 'quick-forms/results/index';
+                $event->rules['quick-forms/forms/<formId:\\d+>/translations'] = 'quick-forms/translations/index';
                 $event->rules['quick-forms/integrations'] = 'quick-forms/integrations/index';
                 $event->rules['quick-forms/integrations/calls/<deliveryId:\\d+>'] = 'quick-forms/integrations/call';
                 $event->rules['quick-forms/integrations/constant-contact'] = 'quick-forms/integrations/constant-contact';

@@ -1,0 +1,77 @@
+{# A form's results: each choice field and rating counted, as tables with bars, and a quiz's scores. #}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% set formatter = craft.app.formatter %}
+<div class="qf qf-screen">
+  {% if canEditForms %}{% include 'quick-forms/_forms/_nav' with {current: 'results'} %}{% endif %}
+  <p>
+    {{ '{num, plural, =0{No submissions yet.} =1{From # submission, not counting those in the trash.} other{From # submissions, not counting those in the trash.}}'|t('quick-forms', {num: results.total}) }}
+    <a href="{{ cpUrl('quick-forms/submissions', {source: 'form:' ~ form.uid}) }}">{{ 'See the submissions'|t('quick-forms') }}</a>
+  </p>
+
+  {% if results.score %}
+    <h2>{{ 'Scores'|t('quick-forms') }}</h2>
+    {% if results.score.count %}
+      <p>{{ 'Average score {average} of {max}, from {num, plural, =1{# scored submission} other{# scored submissions}}.'|t('quick-forms', {
+        average: formatter.asDecimal(results.score.average, 2),
+        max: results.score.maxScore,
+        num: results.score.count,
+      }) }}</p>
+      {% set most = max(results.score.scores|map(row => row.count)) %}
+      <table class="data qf-results">
+        <caption class="visually-hidden">{{ 'Submissions by score'|t('quick-forms') }}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ 'Score'|t('quick-forms') }}</th>
+            <th scope="col">{{ 'Submissions'|t('quick-forms') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in results.score.scores %}
+            <tr>
+              <th scope="row">{{ row.score }}</th>
+              <td class="qf-results__count">
+                <span>{{ row.count|number }}</span>
+                <progress class="qf-results__bar" max="{{ most }}" value="{{ row.count }}" aria-hidden="true"></progress>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="light">{{ 'No submissions have a score yet. Scores are worked out for submissions sent after scoring was turned on.'|t('quick-forms') }}</p>
+    {% endif %}
+  {% endif %}
+
+  {% if results.fields is empty %}
+    <p class="light">{{ 'This form has no choice fields or ratings to count. Answers to other fields are in the submissions.'|t('quick-forms') }}</p>
+  {% endif %}
+  {% for field in results.fields %}
+    <h2 id="qf-results-{{ field.handle }}">{{ field.label }}</h2>
+    <p class="light">
+      {{ '{num, plural, =1{# person answered} other{# people answered}}'|t('quick-forms', {num: field.answered}) }}
+      {%- if field.many %} · {{ 'People could pick more than one, so the shares add up to more than 100%.'|t('quick-forms') }}{% endif %}
+      {%- if field.average is not null %} · {{ 'Average {average}'|t('quick-forms', {average: formatter.asDecimal(field.average, 1)}) }}{% endif %}
+    </p>
+    <table class="data fullwidth qf-results" aria-labelledby="qf-results-{{ field.handle }}">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'Answer'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'People'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Share'|t('quick-forms') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in field.rows %}
+          <tr>
+            <th scope="row">{{ row.label }}</th>
+            <td>{{ row.count|number }}</td>
+            <td class="qf-results__count">
+              <span>{{ formatter.asPercent(row.percent / 100, 0) }}</span>
+              <progress class="qf-results__bar" max="100" value="{{ row.percent }}" aria-hidden="true"></progress>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endfor %}
+</div>

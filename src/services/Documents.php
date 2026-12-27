@@ -41,6 +41,7 @@ class Documents extends Component
         'honeypot', 'minSeconds', 'proofOfWork', 'rateLimit', 'contentRules', 'acceptWithoutScript', 'spamResponse',
         'captcha', 'spamService', 'savePartials', 'captureUtm', 'captureParameters', 'pdfTemplate',
         'approvalSteps', 'approvedStatus', 'rejectedStatus', 'allowEditing', 'editDays', 'publicSubmissions', 'publicFields',
+        'showResults', 'resultsMinimum',
     ];
 
     /** The URL parameters `captureUtm` keeps. */
@@ -136,6 +137,13 @@ class Documents extends Component
             // Submissions with a public status shown on the site, with only these fields (handles, by commas).
             'publicSubmissions' => ['type' => 'bool', 'default' => false],
             'publicFields' => ['type' => 'string', 'max' => 2000, 'default' => ''],
+            // One question at a time, in the same markup.
+            'display' => ['type' => 'enum', 'values' => ['standard', 'conversational'], 'default' => 'standard'],
+            // Quizzes: choices have scores, and each submission's score is worked out on the server.
+            'scoring' => ['type' => 'bool', 'default' => false],
+            // Polls: what everyone has answered so far, shown after a post once enough people have.
+            'showResults' => ['type' => 'bool', 'default' => false],
+            'resultsMinimum' => ['type' => 'int', 'min' => 1, 'max' => 1000, 'default' => 5],
         ];
     }
 

@@ -142,4 +142,23 @@
 - Accessibility: forms explain the asterisk of required fields once, and the builder's check also warns about
   wording that relies on the layout, links that say only "here", choices without words and answers asked for twice.
   A conformance report against WCAG 2.2 AA is in `docs/accessibility.md`.
+- A Translations screen for each form: every text of the form and its notifications beside a box for its
+  translation, for one site or for every site in a language. A site shows its own texts first, then its language's
+  (`de-CH`), then the language alone (`de`), then the form's. Translations go out and come back as XLIFF 1.2 or CSV
+  files for translators; a file only fills in texts the form has.
+- Notification subjects and messages can be translated, and every email goes out in the language of the site the
+  form was sent from, including those sent when a post is marked "not spam" and after a payment.
+- Headless forms: a GraphQL query (`quickForm`, `quickForms`) and two mutations (`quickFormsStart`,
+  `quickFormsSubmit`), each behind a scope per form, and JSON endpoints for a form's description, a start token, a
+  submit and an upload. A submit needs a start token or a captcha's answer, and passes every check a post from a
+  page does. A small JavaScript client with no dependencies is in `src/web/assets/client`; `docs/headless.md`
+  explains it all.
+- "One question at a time": a form can show each question on its own, with the heading or text before it, a count,
+  and Enter to go on, in the same accessible markup. Without JavaScript the whole form shows.
+- A "Rating or scale" field: numbers (such as 0 to 10) or stars, with words for the two ends.
+- Quizzes: choices can have a score, and each submission's score is worked out on the server, for
+  `{submission.score}` and `{submission.maxScore}` in messages and notifications.
+- A Results screen for each form: how people answered each choice field and rating so far, with averages and the
+  spread of quiz scores. Polls can show the results to visitors after they send the form, once a set number of
+  people have, as counts and percentages only.
 

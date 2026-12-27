@@ -22,6 +22,9 @@ class Translations extends Component
 {
     public const LANGUAGE_PATTERN = '/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/';
 
+    /** The texts of a notification that can be translated. Recipients and senders stay as they are. */
+    public const NOTIFICATION_TEXTS = ['subject', 'body'];
+
     /**
      * The texts of a document that can be translated, by key, with the form's own text.
      *
@@ -41,6 +44,12 @@ class Translations extends Component
             $keys += $this->fieldKeys($field);
             foreach ($field['settings']['fields'] ?? [] as $sub) {
                 $keys += $this->fieldKeys($sub);
+            }
+        }
+        // Each notification's subject and message, so an email goes out in the language of the site it came from.
+        foreach ($document['notifications'] ?? [] as $notification) {
+            foreach (self::NOTIFICATION_TEXTS as $name) {
+                $keys["{$notification['uid']}.$name"] = (string)($notification[$name] ?? '');
             }
         }
 
@@ -123,6 +132,23 @@ class Translations extends Component
     }
 
     /**
+     * A form's texts for one site, or for one language, by key: only those stored for it, not what it falls back to.
+     *
+     * @return array<string, string>
+     */
+    public function stored(int $formId, ?int $siteId, ?string $language): array
+    {
+        $texts = [];
+        foreach ($this->all($formId) as $row) {
+            if ($siteId !== null ? $row['siteId'] === $siteId : ($row['siteId'] === null && $row['language'] === $language)) {
+                $texts[$row['key']] = $row['text'];
+            }
+        }
+
+        return $texts;
+    }
+
+    /**
      * Replaces a form's texts for a language or a site. Empty texts are removed.
      *
      * @param array<string, string> $texts By key
@@ -153,6 +179,7 @@ class Translations extends Component
             $transaction->rollBack();
             throw $e;
         }
+        Plugin::getInstance()->getForms()->changed($formId);
     }
 
     /**
@@ -269,7 +296,23 @@ class Translations extends Component
             unset($row);
         }
         unset($page);
+        foreach ($document['notifications'] ?? [] as $i => $notification) {
+            foreach (self::NOTIFICATION_TEXTS as $name) {
+                $document['notifications'][$i][$name] = $texts["{$notification['uid']}.$name"] ?? $notification[$name] ?? '';
+            }
+        }
 
         return $document;
+    }
+
+    /**
+     * A document in a site's language, or as it is without a site.
+     *
+     * @param array<string, mixed> $document
+     * @return array<string, mixed>
+     */
+    public function forDocument(int $formId, array $document, ?Site $site): array
+    {
+        return $site !== null ? $this->apply($document, $this->forSite($formId, $site)) : $document;
     }
 }

@@ -143,9 +143,11 @@ final class Spam extends Component
      * @param array<string, mixed> $values Answers by field UID
      * @param array<string, mixed> $input The posted body
      * @param list<array{reason: string, detail?: string}> $reasons What the early checks found
+     * @param bool $captchaRequired Whether only a yes from the captcha lets the post through, even when the captcha
+     * can't be asked (it stands in for the start stamp)
      * @return list<array{reason: string, detail?: string}>
      */
-    public function late(Form $form, array $document, array $values, array $input, Site $site, ?string $ip, array $reasons = []): array
+    public function late(Form $form, array $document, array $values, array $input, Site $site, ?string $ip, array $reasons = [], bool $captchaRequired = false): array
     {
         $plugin = Plugin::getInstance();
         $settings = $document['settings'];
@@ -157,7 +159,8 @@ final class Spam extends Component
 
         $providers = $this->providers();
         if ($reasons === [] && $settings['captcha'] !== '' && $providers->hasCaptcha($settings['captcha'])) {
-            if ($providers->verifyCaptcha($settings['captcha'], $input, $ip) === false) {
+            $verdict = $providers->verifyCaptcha($settings['captcha'], $input, $ip);
+            if ($verdict === false || ($verdict === null && $captchaRequired)) {
                 $reasons[] = ['reason' => 'captcha', 'detail' => $settings['captcha']];
             }
         }
@@ -267,8 +270,9 @@ final class Spam extends Component
         $plugin = Plugin::getInstance();
         $row = $this->one($id) ?? throw new \InvalidArgumentException("No spam row $id.");
         $form = $plugin->getForms()->getById((int)$row['formId']) ?? throw new \InvalidArgumentException("The form of spam row $id is gone.");
-        $document = $form->document;
         $site = $row['fromSiteId'] !== null ? Craft::$app->getSites()->getSiteById((int)$row['fromSiteId']) : null;
+        // In the language of the site it was sent from, as the notifications would have been.
+        $document = $plugin->getTranslations()->forDocument($form->id, $form->document, $site);
 
         $values = [];
         foreach ($plugin->getDocuments()->fieldsOf($document) as $field) {

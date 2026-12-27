@@ -18,6 +18,7 @@ final class SubmitResult
      * @param string|null $redirect Where to send the visitor after a successful post
      * @param list<array{reason: string, detail?: string}> $spamReasons Why the spam checks caught it; a caught post
      *   may still look like a success to the visitor
+     * @param array<string, mixed>|null $results A poll's results so far, to show after a successful post
      */
     public function __construct(
         public readonly bool $success,
@@ -28,6 +29,7 @@ final class SubmitResult
         public readonly ?string $redirect = null,
         public readonly ?Submission $submission = null,
         public readonly array $spamReasons = [],
+        public readonly ?array $results = null,
     ) {
     }
 

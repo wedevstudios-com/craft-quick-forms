@@ -8,8 +8,9 @@
   `requiredNote` says what the asterisk after a required field's label means; keep it if you keep the asterisk.
 
   Forms with more than one page show every page without JavaScript; the script shows one at a time, with the
-  progress, the Back and Next buttons, and the review step. Keep the `data-qf-…` attributes: the script finds the
-  parts by them.
+  progress, the Back and Next buttons, and the review step. Forms shown one question at a time (`conversational`)
+  show each row as a question, with the headings and text before it; without JavaScript, the whole form shows.
+  Keep the `data-qf-…` attributes: the script finds the parts by them.
 -#}
 <div id="{{ id }}" class="{{ classes.root }}" data-qf-root>
   <form{{ formAttributes|raw }}>
@@ -32,13 +33,16 @@
       <progress class="{{ classes.progressBar }}" max="1" value="0" aria-labelledby="{{ progress.id }}" data-qf-progress-bar></progress>
     </div>
     {% endif %}
+    {% if conversational %}
+    <p class="{{ classes.questionCount }}" data-qf-question-count hidden></p>
+    {% endif %}
     {% for page in pages %}
     <div{{ page.attributes|raw }}>
       {% if multiPage %}
       <h2 class="{{ classes.pageTitle }}" id="{{ page.titleId }}" tabindex="-1" data-qf-page-title>{{ page.label }}</h2>
       {% endif %}
       {% for row in page.rows %}
-      <div class="{{ classes.row }}">
+      <div class="{{ classes.row }}" data-qf-row>
         {% for field in row.fields %}
         {% include templates.field %}
         {% endfor %}
@@ -63,7 +67,7 @@
     {% endif %}
     <div class="{{ classes.visuallyHidden }}" role="status" data-qf-status></div>
     <div class="{{ classes.actions }}">
-      {% if multiPage %}
+      {% if multiPage or conversational %}
       <button type="button" class="{{ classes.secondaryButton }}" data-qf-back hidden>{{ backLabel }}</button>
       <button type="button" class="{{ classes.button }}" data-qf-next hidden>{{ nextLabel }}</button>
       {% endif %}

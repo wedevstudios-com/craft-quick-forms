@@ -56,6 +56,8 @@ class Placeholders extends Component
             'submission.uid' => $define(Craft::t('quick-forms', 'Submission UID'), Craft::t('quick-forms', 'The submission’s unique ID')),
             'submission.date' => $define(Craft::t('quick-forms', 'Date sent'), Craft::t('quick-forms', 'When the form was sent')),
             'submission.url' => $define(Craft::t('quick-forms', 'Submission link'), Craft::t('quick-forms', 'The submission in the control panel')),
+            'submission.score' => $define(Craft::t('quick-forms', 'Score'), Craft::t('quick-forms', 'For quizzes: the score of the answers')),
+            'submission.maxScore' => $define(Craft::t('quick-forms', 'Highest score'), Craft::t('quick-forms', 'For quizzes: the most the questions shown could score')),
             'payment.amount' => $define(Craft::t('quick-forms', 'Payment amount'), Craft::t('quick-forms', 'For forms that take a payment: the amount, and how often it repeats')),
             'payment.status' => $define(Craft::t('quick-forms', 'Payment status'), Craft::t('quick-forms', 'Paid, or waiting, failed or cancelled')),
             'payment.provider' => $define(Craft::t('quick-forms', 'Payment provider'), Craft::t('quick-forms', 'Stripe, PayPal, Mollie or Square')),
@@ -145,6 +147,8 @@ class Placeholders extends Component
             'submission.date' => isset($submission['date']) ? Craft::$app->getFormatter()->asDatetime($submission['date'], 'short') : '',
             'submission.url' => $submission['url'] ?? '',
             'submission.editUrl' => $submission['editUrl'] ?? '',
+            'submission.score' => (string)($submission['score'] ?? ''),
+            'submission.maxScore' => (string)($submission['maxScore'] ?? ''),
             'payment.amount', 'payment.status', 'payment.provider', 'payment.reference' => (string)($context['payment'][substr($name, 8)] ?? ''),
             default => '',
         };

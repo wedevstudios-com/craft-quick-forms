@@ -1,6 +1,7 @@
 /*!
  * Quick Forms: pages, the review step, and saving answers for later. The core loads this only for a form that
- * has more than one page or lets visitors carry on later.
+ * has more than one page, lets visitors carry on later, or shows one question at a time (conversation.js, which
+ * this module drives inside each page).
  *
  * One page shows at a time. Next asks the server to check the page's answers first; Back doesn't. Pages a rule
  * skips are left out, and the progress counts only the pages left. Focus moves to each page's title. With a review
@@ -12,6 +13,7 @@
  * by it, so their fields are hidden.
  */
 import { setField } from './prefill.js';
+import { conversation } from './conversation.js';
 
 /** What a resume link's fragment looks like: the start of the form's UID, then the token. */
 const RESUME = /^#qf-resume=([0-9a-f]{8})\.([A-Za-z0-9_-]{22,64})$/;
@@ -169,6 +171,8 @@ export function init(form, api) {
   let current = pages.find((page) => !page.hasAttribute('data-qf-off')) ?? pages[0];
   let reviewing = false;
   let busy = false;
+  // One question at a time, inside each page.
+  const talk = conversation(form, api, paged, () => render());
 
   const hidden = (name, value) => {
     let input = form.querySelector(`input[type="hidden"][name="${name}"]`);
@@ -184,6 +188,7 @@ export function init(form, api) {
 
   const render = () => {
     if (!paged) {
+      talk?.render();
       return;
     }
     if (current.hasAttribute('data-qf-off')) {
@@ -210,12 +215,16 @@ export function init(form, api) {
         .replace('{page}', String(position + 1)).replace('{pages}', String(total));
       progress.querySelector('[data-qf-progress-bar]').value = (position + 1) / total;
     }
+    if (!reviewing) {
+      talk?.render();
+    }
   };
 
-  const show = (page, focus = true) => {
+  const show = (page, focus = true, atEnd = false) => {
     reviewing = page === 'review';
     if (!reviewing) {
       current = page;
+      talk?.enterPage(page, atEnd);
     }
     if (reviewing) {
       buildReview();
@@ -262,6 +271,7 @@ export function init(form, api) {
         change.append(text.change ?? '', name);
         change.addEventListener('click', () => {
           show(page, false);
+          talk?.showField(wrapper);
           const target = form.querySelector(`#${CSS.escape(wrapper.dataset.qfFocus ?? '')}`) ?? wrapper.querySelector('input, select, textarea');
           target?.focus();
         });
@@ -275,6 +285,15 @@ export function init(form, api) {
   const goNext = async () => {
     if (busy) {
       return;
+    }
+    // The next question on this page, if there is one.
+    if (talk && !reviewing) {
+      busy = true;
+      const moved = await talk.forward();
+      busy = false;
+      if (moved || !paged) {
+        return;
+      }
     }
     if (current && !reviewing) {
       busy = true;
@@ -302,12 +321,19 @@ export function init(form, api) {
     hidden('qf[partial]', partialKey);
   }
 
-  if (paged) {
+  if (paged || talk) {
     next.addEventListener('click', goNext);
     back.addEventListener('click', () => {
+      if (talk && !reviewing && talk.backward()) {
+        return;
+      }
+      if (!paged) {
+        return;
+      }
       api.clearErrors(form);
       const visible = steps();
-      show(reviewing ? visible.at(-1) : (visible[visible.indexOf(current) - 1] ?? visible[0]));
+      // Back to the page before: at its last question.
+      show(reviewing ? visible.at(-1) : (visible[visible.indexOf(current) - 1] ?? visible[0]), true, true);
     });
     form.addEventListener('qf:submit', (event) => {
       if (!next.hidden) {
@@ -321,22 +347,28 @@ export function init(form, api) {
       const errors = event.detail?.errors ?? {};
       const wrapper = [...form.querySelectorAll('[data-qf-field]')].find((field) => errors[field.dataset.qfField]);
       const page = wrapper?.closest('[data-qf-page]');
-      if (page && (page !== current || reviewing)) {
+      if (paged && page && (page !== current || reviewing)) {
         show(page, false);
       }
+      talk?.showField(wrapper);
     });
     form.querySelector('[data-qf-summary]')?.addEventListener('click', (event) => {
       const link = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null;
       const target = link ? form.querySelector(link.getAttribute('href')) : null;
       const page = target?.closest('[data-qf-page]');
-      if (page && page.hidden) {
+      if (paged && page && page.hidden) {
         show(page, false);
       }
+      talk?.showField(target?.closest('[data-qf-field]'));
     });
-    // After a post without JavaScript, start on the page with the first error.
+    // After a post without JavaScript, start on the page, and the question, with the first error.
     const error = form.querySelector('[data-qf-error]:not([hidden])');
     current = error?.closest('[data-qf-page]') ?? current;
+    if (paged) {
+      talk?.enterPage(current);
+    }
     render();
+    talk?.showField(error?.closest('[data-qf-field]'));
   }
 
   // Opening a link to change answers: fill them in, hide the fields it can't change, and send the token along.
@@ -437,6 +469,8 @@ export function init(form, api) {
     const page = pages.find((item) => item.dataset.qfPage === result.page && !item.hasAttribute('data-qf-off'));
     if (paged && page) {
       show(page, false);
+    } else {
+      talk?.render();
     }
     say(paragraph(text.resumed ?? ''));
   });

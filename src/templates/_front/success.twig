@@ -1,5 +1,5 @@
 {#- Quick Forms: what replaces a form once it's sent, when the form shows a message, and after paying. `link` is
-    null, or a way to pay that's still open: `url` and `label`. -#}
+    null, or a way to pay that's still open: `url` and `label`. `results` is null, or a poll's results so far. -#}
 <div id="{{ id }}" class="{{ classes.root }}" data-qf-root>
   <div class="{{ classes.success }}" tabindex="-1" data-qf-success>
     {%- for lines in paragraphs %}
@@ -9,4 +9,7 @@
     <p><a href="{{ link.url }}">{{ link.label }}</a></p>
     {%- endif %}
   </div>
+  {%- if results ?? null %}
+  {% include templates.results %}
+  {%- endif %}
 </div>

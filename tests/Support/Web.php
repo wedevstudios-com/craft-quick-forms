@@ -45,16 +45,18 @@ final class Web
      * Opens a control panel screen or sends a form or JSON to an action, as a user.
      *
      * @param array<string, mixed>|null $form
+     * @param list<array{name: string, contents: string, filename?: string}>|null $multipart A form with files, as Guzzle sends it
      * @param array<string, mixed>|null $json
      * @param array<string, string> $headers
      */
-    public static function cp(string $username, string $path, ?array $form = null, ?array $json = null, string $environment = 'production', array $headers = []): ResponseInterface
+    public static function cp(string $username, string $path, ?array $form = null, ?array $json = null, string $environment = 'production', array $headers = [], ?array $multipart = null): ResponseInterface
     {
         Craft::$app->getProjectConfig()->saveModifiedConfigData();
 
-        return self::request($form === null && $json === null ? 'GET' : 'POST', "/admin/$path", $environment, array_filter([
+        return self::request($form === null && $json === null && $multipart === null ? 'GET' : 'POST', "/admin/$path", $environment, array_filter([
             'form_params' => $form,
             'json' => $json,
+            'multipart' => $multipart,
         ], is_array(...)) + [
             'headers' => $headers + [
                 'Host' => 'test.example.test',

@@ -92,10 +92,10 @@ test('loads a module only when the form needs it', () => {
 });
 
 test('modules import nothing but each other and the evaluator, and load nothing from elsewhere', () => {
-  for (const file of ['items.js', 'pages.js', 'prefill.js', 'rules.js']) {
+  for (const file of ['conversation.js', 'items.js', 'pages.js', 'prefill.js', 'rules.js']) {
     const source = readFileSync(path.join(root, 'src/web/assets/front/dist/fields', file), 'utf8');
     for (const [, target] of source.matchAll(/^\s*import\s.*from\s+'([^']+)'/gm)) {
-      assert.ok(['./prefill.js', '../logic.js'].includes(target), `${file} imports ${target}`);
+      assert.ok(['./prefill.js', './conversation.js', '../logic.js'].includes(target), `${file} imports ${target}`);
     }
     assert.doesNotMatch(source, /https?:\/\//, `${file} loads nothing from elsewhere`);
   }

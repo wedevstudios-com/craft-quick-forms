@@ -5,7 +5,7 @@ import { drag } from '../drag.js';
 /** Letters that stand for each type, as a small picture beside its name. Decorative: screen readers skip them. */
 const ICONS = {
   text: 'T', textarea: '¶', email: '@', number: '#', phone: '☎', website: '⌁', date: '▦',
-  dropdown: '▾', radios: '◉', checkboxes: '☑', consent: '✓', hidden: '◌', heading: 'H', paragraph: '≡',
+  dropdown: '▾', radios: '◉', checkboxes: '☑', scale: '★', consent: '✓', hidden: '◌', heading: 'H', paragraph: '≡',
   calculation: '=', group: '▤', repeater: '⧉', table: '⊞', payment: '¤',
 };
 

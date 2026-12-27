@@ -1,9 +1,13 @@
-{# The parts of one form: its fields in the builder, its notifications, where its answers go, and its settings. #}
+{# The parts of one form: its fields in the builder, its notifications, where its answers go, its settings, its translations, and its results. #}
 <nav class="qf-formnav" aria-label="{{ 'Parts of this form'|t('quick-forms') }}">
   <ul>
     <li><a href="{{ cpUrl('quick-forms/forms/' ~ form.id) }}"{% if current == 'fields' %} aria-current="page"{% endif %}>{{ 'Fields'|t('quick-forms') }}</a></li>
     <li><a href="{{ cpUrl('quick-forms/forms/' ~ form.id ~ '/notifications') }}"{% if current == 'notifications' %} aria-current="page"{% endif %}>{{ 'Notifications'|t('quick-forms') }}</a></li>
     <li><a href="{{ cpUrl('quick-forms/forms/' ~ form.id ~ '/integrations') }}"{% if current == 'integrations' %} aria-current="page"{% endif %}>{{ 'Integrations'|t('quick-forms') }}</a></li>
     <li><a href="{{ cpUrl('quick-forms/forms/' ~ form.id ~ '/settings') }}"{% if current == 'settings' %} aria-current="page"{% endif %}>{{ 'Settings'|t('quick-forms') }}</a></li>
+    <li><a href="{{ cpUrl('quick-forms/forms/' ~ form.id ~ '/translations') }}"{% if current == 'translations' %} aria-current="page"{% endif %}>{{ 'Translations'|t('quick-forms') }}</a></li>
+    {%- if currentUser ?? false and currentUser.can('quick-forms:viewsubmissions') %}
+    <li><a href="{{ cpUrl('quick-forms/forms/' ~ form.id ~ '/results') }}"{% if current == 'results' %} aria-current="page"{% endif %}>{{ 'Results'|t('quick-forms') }}</a></li>
+    {%- endif %}
   </ul>
 </nav>

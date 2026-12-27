@@ -154,6 +154,18 @@ function Sample({ field }) {
         </span>
       );
     }
+    case 'scale': {
+      const from = Number(settings.from ?? 1);
+      const to = Number(settings.to ?? 5);
+      const points = Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
+      return (
+        <span class="qfb-sample qfb-sample--scale">
+          {settings.lowLabel && <span class="qfb-sample__end">{settings.lowLabel}</span>}
+          {settings.style === 'stars' ? <span aria-hidden="true">{'☆'.repeat(points.length)}</span> : points.map((point) => <span key={point} class="qfb-sample__point">{point}</span>)}
+          {settings.highLabel && <span class="qfb-sample__end">{settings.highLabel}</span>}
+        </span>
+      );
+    }
     case 'consent':
       return <span class="qfb-sample qfb-sample--choices"><span>☐ {settings.text}</span></span>;
     case 'heading':

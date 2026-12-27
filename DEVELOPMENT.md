@@ -30,7 +30,7 @@ Notes for working on the plugin. Not shipped (see `.gitattributes`).
 | Static analysis | `composer phpstan` and `composer phpstan:craft6` |
 | JavaScript | `npm test` |
 | Accessibility of the control panel | `QF_DEV_PASSWORD=… node tests/a11y/cp-axe.mjs http://localhost:8080 qf-editor` |
-| Accessibility of forms on site pages, each theme, with and without the script | `node tests/a11y/front-axe.mjs http://localhost:8080` |
+| Accessibility of forms on site pages, each theme, with and without the script, and the survey one question at a time | `node tests/a11y/front-axe.mjs http://localhost:8080` |
 | Spam checks in a real browser: a person passes, planted bots are caught | `node tests/browser/spam-check.mjs http://localhost:8080` |
 | The captcha module in a browser, with the captchas' scripts faked (no server needed) | `node tests/browser/captcha-check.mjs` |
 | The builder by keyboard alone, drag and drop, the history, limited users, and axe on each of its states | `QF_DEV_PASSWORD=… node tests/browser/builder-check.mjs http://localhost:8080 qf-admin qf-editor [--dark]` |
@@ -45,6 +45,8 @@ Notes for working on the plugin. Not shipped (see `.gitattributes`).
 | A form's integrations in a browser: HubSpot added and mapped, the "where the data goes" line, saving and a mistake, a real call (which fails before any request), the status and Constant Contact screens, with axe | `QF_DEV_PASSWORD=… node tests/browser/integrations-check.mjs http://localhost:8080 qf-admin` |
 | Payments in a browser: the settings screen (a key typed in refused, the webhook URL), a payment added in the builder (the providers not set up, a choice that isn't an amount, a fixed amount), the form's amount, a payment that can't start and the message where the form was, the submission's payment, with axe | `QF_DEV_PASSWORD=… node tests/browser/payments-check.mjs http://localhost:8080 qf-admin` |
 | The privacy centre in a browser: the screen and its retention table, a search that never puts the address in the URL, the ZIP export, the erase dialog from the keyboard refusing a different address and then erasing, the starter forms' links, with axe | `QF_DEV_PASSWORD=… node tests/browser/privacy-check.mjs http://localhost:8080 qf-admin` |
+| The survey one question at a time, by keyboard alone: Enter and Next, a required question, Back, a rule adding a question, the count across pages, the score and the poll's results, with axe on each step | `node tests/browser/conversation-check.mjs http://localhost:8080` |
+| A front end in one page, with only the JavaScript client, draws `fixtureHeadless` from the public GraphQL schema alone and sends it: a submit without a token refused, errors by field, the wait and the proof of work | `node tests/browser/headless-check.mjs http://localhost:8080` (Craft 6: port 8081) |
 | The index and exports with 100,000 submissions, against their budgets (skipped without the variable) | `QF_BENCH=1 vendor/bin/pest tests/Bench`, and the same with `php tests/pest-craft6` |
 | Real delivery over SMTP into Mailpit, through each way a site sends (skipped without the variable) | `QF_MAILPIT=127.0.0.1:1126:8126 vendor/bin/pest --filter=MailDelivery`, and the same with `php tests/pest-craft6` |
 
@@ -53,14 +55,20 @@ The form pages of the test site (`tests/_craft/templates/qf`) are linked into bo
 The same command imports two forms made from the contact fixture: `fixtureContact`, which takes posts without
 JavaScript, for `front-axe.mjs`, and `fixtureSpam`, with the default spam checks and a message for what they catch,
 for `spam-check.mjs`; `fixtureOrder` (`tests/fixtures/forms/order.json`), a form of three pages for
-`pages-check.mjs`; and `fixtureClaim` (`tests/fixtures/forms/claim.json`), with upload and signature fields, for
-`uploads-check.mjs`. It also makes the private `qfUploads` volume (`qf-uploads` beside the site's web folder) and
+`pages-check.mjs`; `fixtureClaim` (`tests/fixtures/forms/claim.json`), with upload and signature fields, for
+`uploads-check.mjs`; `fixtureSurvey` (`tests/fixtures/forms/survey.json`), one question at a time with ratings, a
+quiz and public results, for `conversation-check.mjs`; and `fixtureHeadless`, another copy of the contact fixture,
+which it lets the public GraphQL schema describe and send, on every site, for `headless-check.mjs` (it turns
+GraphQL on for Craft 6, where it's off by default). It also makes the private `qfUploads` volume (`qf-uploads` beside the site's web folder) and
 chooses it for uploads. It keeps the plugin's rows when it makes the tables again, decoding JSON columns first: their
 text, inserted as it is, would be stored as a JSON string.
 
 The lab site (`~/craft/qf-lab`, port 8087) has Blitz, with every page cached (`config/blitz.php`), the plugin linked
 from this folder, and `templates/qf-order/index.twig`, a page with `fixtureOrder` and no query string, which Blitz
-serves as the same HTML to everyone. `php craft quick-forms/forms/import …/order.json` puts the form there.
+serves as the same HTML to everyone. `php craft quick-forms/forms/import …/order.json` puts the form there. Until
+the first release, tables change in the install migration, not in new migrations: after such a change, run
+`php craft plugin/uninstall quick-forms`, `php craft plugin/install quick-forms`, the import and
+`php craft blitz/cache/clear` there.
 
 `QF_TEST_DB` is `pgsql`, `mysql` or `mariadb`. A run installs Craft, Commerce (Craft 5) and the plugin into the test
 database, then the seed project, in about a second. `QF_TEST_FRESH=0` reuses the last install while iterating.
@@ -669,6 +677,55 @@ Tested in `tests/Integration/MailDeliveryTest.php`, against a Mailpit container
   with a required field say once what the asterisk means. `tests/fixtures/forms/fields.json` (`fixtureFields`) has
   the field types the other fixtures lack, and `front-axe.mjs` checks it in each theme and, in the plain theme, at
   320 pixels for reflow. `docs/accessibility.md` is the conformance report: update it when the output changes.
+
+## Multi-site, headless, conversational mode and surveys (phase 12)
+
+- **Translations.** `services\Translations` keys each text by a UID and a property: `<field>.label`,
+  `<field>.settings.<name>`, `<field>.options.<value>`, `<form>.settings.<name>`, `<page>.label`, and now
+  `<notification>.subject` and `.body`. `forSite()` takes the site's own texts, then its language's, then the
+  language alone; `forDocument()` gives the document in a site's language, and every path that renders or sends
+  for a submission uses it (`Submit::submit()`, `Spam::promote()`, `Payments`' paid notification).
+  `services\TranslationFiles` lists the texts with what each one is, for the screen
+  (`TranslationsController`, "Edit forms") and for files: XLIFF 1.2 (read with `LIBXML_NONET`, and refused with a
+  DOCTYPE, so no entity is ever expanded) and CSV (UTF-8 with a byte-order mark; a cell that a spreadsheet would
+  take for a formula gets a `'` that is taken off again on import). A file fills in texts and replaces them; keys
+  the form no longer has are counted and left out. Saving texts or a form clears GraphQL's cache
+  (`Forms::changed()`).
+- **Headless.** `services\Headless` is the only code behind both APIs: `schema()` (a whitelist of form settings,
+  `Logic::spec()` rules, options without scores), `start()` (also behind the page script's context), `submit()` and
+  `upload()`. A submit without a token is refused (400) unless the form has a captcha and its answer came; otherwise
+  it's `Submit::submit()` with the token as `qf[stamp]`. Without a token, `captchaForStamp` lets the post through
+  the early checks without a stamp, and `Spam::late()` then needs the captcha's yes: a captcha that can't be asked
+  catches the post, where a page's post with a stamp would go through on its other checks.
+  - The JSON endpoints are at `_quick-forms/headless/<action>` on both versions. Craft 5: a site URL rule to
+    `HeadlessController`, with CSRF validation off. Craft 6 checks where every post comes from
+    (`PreventRequestForgery`, by `Origin` and `Sec-Fetch-Site`), which refuses other origins and server-side
+    clients, so `compat\craft6\HeadlessRoutes` registers Laravel routes with Craft's middleware groups without
+    that check, as Craft 6's own GraphQL route does.
+  - GraphQL: `gql\Types` makes the types through `craft\gql\GqlEntityRegistry` (both versions have it), and
+    `gql\Schema` gives the queries, mutations and scopes. Craft 5 takes them through `craft\services\Gql`'s
+    events. The Craft 6 adapter bridges only the scopes event (and validation and execution events), not queries
+    or mutations, so `compat\craft6\GqlQuery` and `GqlMutation` go into Craft 6's `GqlQueries` and `GqlMutations`
+    registries.
+  - **Open item 8 (mutation scopes on the public schema).** Scopes are per form, `quickForms.<uid>:read` and
+    `quickForms.<uid>:submit`, chosen like any other on a schema, the public one included. Tested on both versions
+    (`HeadlessTest`): a schema without them has neither the queries nor the mutations, a read scope alone gives no
+    mutations, and a form outside the scope reads as null and can't be started. Two things learned: without debug
+    mode Craft 5 answers a field the schema lacks with empty data rather than an error, and both versions refuse a
+    schema that hasn't the site's own scope ("Schema doesn't have access to the … site").
+  - The client (`src/web/assets/client/quick-forms-client.js`) has its own SHA-256 for the proof of work, as the
+    page script does, since `crypto.subtle` needs HTTPS. `tests/js/client.test.mjs` covers both transports with a
+    fake `fetch`; `headless-check.mjs` runs it against the real sites.
+- **One question at a time.** The `display` setting (or the `display` render option) marks the form
+  `data-qf-conversation` and each row `data-qf-row`. `fields/conversation.js` groups rows into steps (a row that
+  asks something, with the headings and text before it) and works inside `fields/pages.js`: Next asks the server
+  to `validate` the page and keeps only the errors of the step's fields. Without the script every row shows.
+- **Surveys.** The `scale` field type (`fields\Scale`) stores a number. Choice options take a `score`; when the form
+  has `scoring` on, `Results::score()` works out `score` and `maxScore` from the fields that showed, on the server,
+  and `Submit` keeps them in the submission's meta. `Results::of()` counts choice and scale answers in PHP, 1,000
+  submissions at a time by ID, leaving out the trash; visitors' results are cached for two minutes by form version,
+  with the post just sent added, and show only once `resultsMinimum` submissions exist. The control panel's Results
+  screen needs "View submissions" and counts afresh.
 
 ## Repository
 
