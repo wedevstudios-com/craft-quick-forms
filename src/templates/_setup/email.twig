@@ -1,0 +1,26 @@
+{# Setup, step 2: who emails come from, whether their domain is set up to send, and a test email. #}
+{% extends 'quick-forms/_setup/_layout' %}
+{% block body %}
+  <p>{{ 'Notifications go out through Craft’s own email settings, from the site’s address, in the queue: a visitor never waits for them.'|t('quick-forms') }}</p>
+  {% if from.email %}
+    <p>{{ 'Emails come from {name} <{email}>.'|t('quick-forms', {name: from.name, email: from.email}) }}
+      {% if isAdmin %}<a href="{{ cpUrl('settings/email') }}">{{ 'Email settings'|t('quick-forms') }}</a>{% endif %}</p>
+    {% if sender %}
+      <p><strong>{{ sender.domain }}</strong>: {{ sender.summary }}</p>
+      {% if sender.notes is not empty %}
+        <ul class="qf-list">
+          {% for note in sender.notes %}<li>{{ note }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+    {% endif %}
+    <form method="post" accept-charset="UTF-8">
+      {{ csrfInput() }}
+      {{ actionInput('quick-forms/setup/test-email') }}
+      {{ redirectInput('quick-forms/setup/email') }}
+      <p>{{ 'Send yourself a short email to see that emails leave the site and where they land.'|t('quick-forms') }}</p>
+      <button type="submit" class="btn">{{ 'Send a test email to {email}'|t('quick-forms', {email: email}) }}</button>
+    </form>
+  {% else %}
+    <p>{{ 'The site has no address to send email from. Set one in Settings → Email.'|t('quick-forms') }}</p>
+  {% endif %}
+{% endblock %}

@@ -96,6 +96,21 @@ it('finds each plugin’s forms in its tables, and only there', function() {
     ]);
 });
 
+it('says when a form showed or sent things only under conditions, which aren’t imported', function() {
+    $note = 'It showed fields, pages or buttons, or sent notifications, only under conditions. Conditions aren’t imported: add them as rules in the builder.';
+    $plain = importFixture('formie', 'formie', true);
+    $conditional = importFixture('formie', 'formie', true, source: FixtureSource::load('formie')->with(function(array $tables): array {
+        $tables['formie_notifications'][0]['enableConditions'] = 1;
+
+        return $tables;
+    }));
+    $formId = (int)FixtureSource::load('formie')->rows('formie_notifications')[0]['formId'];
+    $handle = array_column(FixtureSource::load('formie')->rows('formie_forms'), 'handle', 'id')[$formId];
+
+    expect(array_filter($plain, static fn(array $report): bool => in_array($note, $report['notes'], true)))->toBe([])
+        ->and($conditional[$handle]['notes'])->toContain($note);
+});
+
 it('says what an import would do in a dry run, and keeps nothing', function() {
     $before = importCounts();
     $reports = [

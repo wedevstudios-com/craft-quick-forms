@@ -1,0 +1,21 @@
+{# One step of the setup, with the way through all of them. #}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+<div class="qf qf-screen qf-setup">
+  <nav aria-label="{{ 'Steps of the setup'|t('quick-forms') }}">
+    <ol class="qf-progress">
+      {% for name, label in steps %}
+        <li><a href="{{ cpUrl("quick-forms/setup/#{name}") }}"{% if name == step %} aria-current="step"{% endif %}><span>{{ loop.index }}</span> {{ label }}</a></li>
+      {% endfor %}
+    </ol>
+  </nav>
+  <h2>{{ 'Step {number}: {name}'|t('quick-forms', {number: number, name: steps[step]}) }}</h2>
+  {% block body %}{% endblock %}
+  <p class="qf-setup__nav">
+    {% if previous %}<a class="btn" href="{{ cpUrl("quick-forms/setup/#{previous}") }}">{{ 'Back'|t('quick-forms') }}</a>{% endif %}
+    {% if next %}
+      <a class="btn" href="{{ cpUrl("quick-forms/setup/#{next}") }}">{{ 'Next step'|t('quick-forms') }}</a>
+    {% else %}
+      <a class="btn submit" href="{{ cpUrl('quick-forms') }}">{{ 'Finish'|t('quick-forms') }}</a>
+    {% endif %}
+  </p>
+</div>

@@ -18,6 +18,8 @@ use wedevstudios\quickforms\models\Form;
 use wedevstudios\quickforms\models\Settings;
 use wedevstudios\quickforms\models\SubmitResult;
 use wedevstudios\quickforms\Plugin;
+use wedevstudios\quickforms\services\Encryption;
+use wedevstudios\quickforms\services\Forms as FormsService;
 use wedevstudios\quickforms\services\Spam;
 use wedevstudios\quickforms\services\Tokens;
 use wedevstudios\quickforms\spam\ContentRules;
@@ -474,6 +476,30 @@ describe('the optional services', function() {
             ->and(caughtFor(sendAs($form, humanAnswers(['qf' => ['form' => $form->uid]]))))->toBe(['noScript'])
             ->and(caughtFor(sendAs($form, humanAnswers())))->toBe(['service'])
             ->and(count($log))->toBe(1);
+    });
+
+    it('never sends a content service the answers kept encrypted', function() {
+        withKeys(['akismetApiKey' => '$QF_TEST_AKISMET']);
+        $settings = Plugin::getInstance()->getSettings();
+        $settings->encryptionKey = '$QF_TEST_SPAM_ENCRYPTION_KEY';
+        $_SERVER['QF_TEST_SPAM_ENCRYPTION_KEY'] = $_ENV['QF_TEST_SPAM_ENCRYPTION_KEY'] = Encryption::newKey();
+        putenv('QF_TEST_SPAM_ENCRYPTION_KEY=' . $_ENV['QF_TEST_SPAM_ENCRYPTION_KEY']);
+        Plugin::getInstance()->getEncryption()->reset();
+        try {
+            $document = Forms::withField(3, ['settings' => ['rows' => 6, 'encrypt' => true]]);
+            $document['settings']['spamService'] = 'akismet';
+            $form = Plugin::getInstance()->getForms()->save($document, FormsService::SOURCE_CONSOLE);
+            $log = recordRequests([new Response(200, [], 'false')]);
+
+            expect(caughtFor(sendAs($form, humanAnswers(['message' => 'A private matter about my health']))))->toBe([])
+                ->and(count($log))->toBe(1)
+                ->and(urldecode((string)$log[0]['request']->getBody()))->not->toContain('private matter')
+                ->and(urldecode((string)$log[0]['request']->getBody()))->toContain('ada@example.com');
+        } finally {
+            unset($_SERVER['QF_TEST_SPAM_ENCRYPTION_KEY'], $_ENV['QF_TEST_SPAM_ENCRYPTION_KEY']);
+            putenv('QF_TEST_SPAM_ENCRYPTION_KEY');
+            Plugin::getInstance()->getEncryption()->reset();
+        }
     });
 
     it('takes secret keys only as environment variables', function() {

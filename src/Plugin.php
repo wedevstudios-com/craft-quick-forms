@@ -546,6 +546,8 @@ class Plugin extends BasePlugin
                 $event->rules['quick-forms'] = 'quick-forms/section/index';
                 $event->rules['quick-forms/overview'] = 'quick-forms/overview/index';
                 $event->rules['quick-forms/health'] = 'quick-forms/health/index';
+                $event->rules['quick-forms/setup'] = 'quick-forms/setup/index';
+                $event->rules['quick-forms/setup/<step:(uploads|email|scheduler|import|form)>'] = 'quick-forms/setup/index';
                 $event->rules['quick-forms/spam'] = 'quick-forms/spam/index';
                 $event->rules['quick-forms/forms'] = 'quick-forms/forms/index';
                 $event->rules['quick-forms/forms/trash'] = 'quick-forms/forms/trash';

@@ -1,0 +1,19 @@
+{# Setup, step 4: forms and submissions of other form plugins, ready to import. #}
+{% extends 'quick-forms/_setup/_layout' %}
+{% block body %}
+  {% if found is empty %}
+    <p>{{ 'No other form plugin’s forms are in the database. You can skip this step.'|t('quick-forms') }}</p>
+  {% else %}
+    <p>{{ 'Quick Forms can bring in the forms, notifications, submissions and files of these plugins, with a dry run first that reports what would happen:'|t('quick-forms') }}</p>
+    <ul class="qf-list">
+      {% for plugin in found %}
+        <li>{{ '{plugin}: {num, plural, =0{no forms} =1{one form} other{# forms}}'|t('quick-forms', {plugin: plugin.name, num: plugin.forms}) }}</li>
+      {% endfor %}
+    </ul>
+    {% if canImport %}
+      <p><a class="btn" href="{{ cpUrl('quick-forms/settings/import') }}">{{ 'Import from another plugin'|t('quick-forms') }}</a></p>
+    {% else %}
+      <p class="light">{{ 'Only admins can import.'|t('quick-forms') }}</p>
+    {% endif %}
+  {% endif %}
+{% endblock %}

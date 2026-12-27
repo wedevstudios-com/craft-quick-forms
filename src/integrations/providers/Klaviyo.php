@@ -9,7 +9,7 @@ use wedevstudios\quickforms\integrations\Provider;
 
 /**
  * Creates or updates a Klaviyo profile, by email, and adds it to a list: as a subscriber to email marketing when
- * the form asked for consent, or only as a member otherwise.
+ * the setting says so, or only as a member otherwise. Whether the person agreed is the integration's condition.
  */
 final class Klaviyo extends Provider
 {
@@ -58,7 +58,7 @@ final class Klaviyo extends Provider
         return [
             ['key' => 'apiKey', 'label' => Craft::t('quick-forms', 'Private API key'), 'kind' => self::SECRET, 'required' => true, 'example' => '$KLAVIYO_PRIVATE_KEY', 'help' => Craft::t('quick-forms', 'With the profiles, lists and subscriptions write scopes.')],
             ['key' => 'list', 'label' => Craft::t('quick-forms', 'List ID'), 'kind' => self::TEXT, 'pattern' => '/^[A-Za-z0-9]{6}$/', 'example' => 'XyZ123', 'help' => Craft::t('quick-forms', 'Optional.')],
-            ['key' => 'subscribe', 'label' => Craft::t('quick-forms', 'Subscribe them to email marketing (only when the form asks for consent)'), 'kind' => self::BOOL, 'default' => false],
+            ['key' => 'subscribe', 'label' => Craft::t('quick-forms', 'Subscribe them to email marketing (give the integration a condition on a consent field, so only people who agree are subscribed)'), 'kind' => self::BOOL, 'default' => false],
         ];
     }
 

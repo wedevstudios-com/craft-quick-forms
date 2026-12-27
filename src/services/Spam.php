@@ -303,6 +303,9 @@ final class Spam extends Component
     /**
      * "Not spam": makes a submission from a row, as it was sent, and takes the row out of the folder, and sends the
      * form's notifications for it. The answers are not checked again; the person who marks it has read them.
+     *
+     * A post that owed a payment was never paid: its submission's payment is "Not started", and its notifications
+     * and integrations wait, as they do for any payment until it's paid.
      */
     public function promote(int $id): Submission
     {
@@ -330,6 +333,11 @@ final class Spam extends Component
         $submission->setAnswers($values);
         $submission->setMeta($row['meta'] + ['notSpam' => ['reasons' => $row['reasons'], 'by' => Craft::$app->getUser()->getId()]]);
         $submission->dateCreated = new DateTime($row['dateCreated'], new \DateTimeZone('UTC'));
+        $normalized = $plugin->getDocuments()->normalize($document);
+        $due = $plugin->getPayments()->due($normalized, $plugin->getLogic()->resolve($normalized, $values), $site ?? Craft::$app->getSites()->getPrimarySite());
+        if ($due !== null) {
+            $submission->paymentState = Payments::NEW;
+        }
 
         $transaction = Craft::$app->getDb()->beginTransaction();
         try {
@@ -345,6 +353,9 @@ final class Spam extends Component
         }
 
         $plugin->getInbox()->startApproval($submission);
+        if ($submission->paymentState !== null) {
+            return $submission;
+        }
 
         // Nothing was sent for it while it was spam: its notifications go now, as they would have then.
         $site ??= Craft::$app->getSites()->getPrimarySite();
@@ -503,7 +514,8 @@ final class Spam extends Component
         $name = '';
         foreach ($fields as $field) {
             $value = $values[$field['uid']] ?? null;
-            if ($value === null || $value === '' || $value === []) {
+            // An answer kept encrypted is too sensitive to send to a service outside the site.
+            if ($value === null || $value === '' || $value === [] || !empty($field['settings']['encrypt'])) {
                 continue;
             }
             if ($field['type'] === 'email') {

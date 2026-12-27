@@ -1,0 +1,17 @@
+{# Setup, step 5: a first form, from a starter. #}
+{% extends 'quick-forms/_setup/_layout' %}
+{% block body %}
+  {% if canCreate %}
+    <p>{{ 'Start from one of these, and change it in the builder. Then put it on a page of your templates:'|t('quick-forms') }} <code>{{ "{{ quickForms('handle') }}" }}</code></p>
+    <ul class="qf-setup__starters">
+      {% for key, starter in starters %}
+        <li>
+          <a href="{{ cpUrl('quick-forms/forms/new', {starter: key}) }}">{{ starter.name }}</a>
+          <span class="light">{{ starter.description }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>{{ 'People who may create forms can start one from a starter in Forms.'|t('quick-forms') }}</p>
+  {% endif %}
+{% endblock %}

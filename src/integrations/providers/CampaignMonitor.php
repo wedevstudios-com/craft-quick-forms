@@ -57,6 +57,7 @@ final class CampaignMonitor extends Provider
                 'Yes' => Craft::t('quick-forms', 'Yes'),
                 'No' => Craft::t('quick-forms', 'No'),
             ]],
+            ['key' => 'resubscribe', 'label' => Craft::t('quick-forms', 'Subscribe again people who unsubscribed (give the integration a condition on a consent field, so only people who agree are)'), 'kind' => self::BOOL, 'default' => false],
         ];
     }
 
@@ -80,7 +81,8 @@ final class CampaignMonitor extends Provider
             'auth' => [$call->setting('apiKey'), 'x'],
             'json' => $subscriber + [
                 'CustomFields' => $custom,
-                'Resubscribe' => true,
+                // Someone who unsubscribed stays unsubscribed unless the integration says otherwise.
+                'Resubscribe' => $call->setting('resubscribe') !== '',
                 'RestartSubscriptionBasedAutoresponders' => false,
                 'ConsentToTrack' => in_array($call->setting('consent'), ['Yes', 'No'], true) ? $call->setting('consent') : 'Unchanged',
             ],

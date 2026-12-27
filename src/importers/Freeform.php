@@ -120,6 +120,9 @@ final class Freeform extends Importer
                 $document['notifications'][] = $notification;
             }
         }
+        if ($this->hasRules($source, (int)$form['id'])) {
+            $notes[] = Craft::t('quick-forms', 'It showed fields, pages or buttons, or sent notifications, only under conditions. Conditions aren’t imported: add them as rules in the builder.');
+        }
 
         // Submissions: the trash and spam are left out.
         $table = null;
@@ -361,5 +364,31 @@ final class Freeform extends Importer
             'enabled' => (bool)($meta['enabled'] ?? $row['enabled'] ?? true),
             'to' => $to,
         ] + $texts, $document, $notes);
+    }
+    /**
+     * Whether Freeform 5 had rules for the form: fields or pages shown, buttons, sending the form, or notifications.
+     */
+    private function hasRules(Source $source, int $formId): bool
+    {
+        if (!$source->hasTable('freeform_rules')) {
+            return false;
+        }
+        $fields = array_map(static fn(array $row): int => (int)$row['id'], $source->rows('freeform_forms_fields', ['formId' => $formId], null));
+        $pages = array_map(static fn(array $row): int => (int)$row['id'], $source->rows('freeform_forms_pages', ['formId' => $formId], null));
+        $notifications = array_map(static fn(array $row): int => (int)$row['id'], $source->rows('freeform_forms_notifications', ['formId' => $formId], null));
+        $checks = [
+            ['freeform_rules_fields', 'fieldId', $fields],
+            ['freeform_rules_pages', 'pageId', $pages],
+            ['freeform_rules_buttons', 'pageId', $pages],
+            ['freeform_rules_notifications', 'notificationId', $notifications],
+            ['freeform_rules_submit_form', 'formId', [$formId]],
+        ];
+        foreach ($checks as [$table, $column, $ids]) {
+            if ($ids !== [] && $source->hasTable($table) && $source->rows($table, [$column => $ids], null) !== []) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

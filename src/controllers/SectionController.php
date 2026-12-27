@@ -16,12 +16,17 @@ class SectionController extends BaseController
     public static function access(): array
     {
         return [
-            'index' => Access::signedIn('It only sends people on to the first of the section’s screens they may open, which checks its own permission.'),
+            'index' => Access::signedIn('It only sends people on to the first of the section’s screens they may open (or the setup, once, to people who may change the settings), which checks its own permission.'),
         ];
     }
 
     public function actionIndex(): Response
     {
+        // Once, after installing: the setup, for whoever looks after the settings first.
+        if (SetupController::pending()) {
+            return $this->redirect(UrlHelper::cpUrl('quick-forms/setup'));
+        }
+
         return $this->redirect(UrlHelper::cpUrl(Plugin::getInstance()->firstScreen() ?? 'dashboard'));
     }
 }

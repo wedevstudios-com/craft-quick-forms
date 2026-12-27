@@ -42,9 +42,10 @@ final class Providers
     public static function sends(string $provider): string
     {
         return match ($provider) {
-            'turnstile', 'recaptcha', 'hcaptcha', 'friendlycaptcha' => Craft::t('quick-forms', 'The widget’s answer and the visitor’s IP address. The widget loads the service’s script when the visitor starts the form.'),
-            'akismet' => Craft::t('quick-forms', 'The answers, the email address, the IP address and the browser’s name.'),
-            'cleantalk', 'oopspam' => Craft::t('quick-forms', 'The answers, the email address and the IP address.'),
+            'turnstile', 'recaptcha', 'hcaptcha' => Craft::t('quick-forms', 'The widget’s answer and the visitor’s IP address. The widget loads the service’s script when the visitor starts the form.'),
+            'friendlycaptcha' => Craft::t('quick-forms', 'The widget’s answer. The widget loads the service’s script when the visitor starts the form.'),
+            'akismet' => Craft::t('quick-forms', 'The written answers (never encrypted ones), the email address, the IP address and the browser’s name.'),
+            'cleantalk', 'oopspam' => Craft::t('quick-forms', 'The written answers (never encrypted ones), the email address and the IP address.'),
             default => '',
         };
     }

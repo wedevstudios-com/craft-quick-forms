@@ -1,0 +1,31 @@
+{# Setup, step 1: the volume uploads and signatures are kept in. #}
+{% extends 'quick-forms/_setup/_layout' %}
+{% import '_includes/forms.twig' as forms %}
+{% block body %}
+  <p>{{ 'Files visitors send with upload fields, and drawn signatures, are kept as assets in a volume whose files have no public URLs, under a name of their own. Only people who may see a submission can download its files.'|t('quick-forms') }}</p>
+  {% if volumes|length > 1 %}
+    <form method="post" accept-charset="UTF-8">
+      {{ csrfInput() }}
+      {{ actionInput('quick-forms/settings/save') }}
+      {{ redirectInput('quick-forms/setup/email') }}
+      {{ forms.selectField({
+        label: 'Volume for uploads'|t('quick-forms'),
+        instructions: 'Forms can have upload fields once a volume is chosen. Don’t give anyone Craft’s permissions for this volume’s assets: what they see of a submission is what Quick Forms lets them see.'|t('quick-forms'),
+        id: 'uploadVolume',
+        name: 'settings[uploadVolume]',
+        options: volumes,
+        value: chosen,
+        disabled: readOnly,
+      }) }}
+      {% if not readOnly %}
+        <button type="submit" class="btn submit">{{ 'Save and go on'|t('quick-forms') }}</button>
+      {% endif %}
+    </form>
+  {% else %}
+    <p>{{ 'Create a volume whose filesystem has no public URLs first, outside the web root. Forms can have upload fields once it’s chosen here.'|t('quick-forms') }}</p>
+    <p>{{ 'Forms without upload or signature fields don’t need one: you can skip this step and choose a volume later in the settings.'|t('quick-forms') }}</p>
+  {% endif %}
+  {% if readOnly %}
+    <p class="light">{{ 'Settings can’t be changed in this environment, because admin changes are turned off.'|t('quick-forms') }}</p>
+  {% endif %}
+{% endblock %}

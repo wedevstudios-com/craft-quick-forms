@@ -25,7 +25,47 @@
   ],
   "cases": [
     {
-      "name": "adds a subscriber with consent to track",
+      "name": "adds a subscriber with consent to track, leaving people who unsubscribed as they are",
+      "attempts": [
+        {
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "url": "https://api.createsend.com/api/v3.3/subscribers/a58ee1d3039b8bec838e6d1482a8a965.json",
+                "headers": {
+                  "Authorization": "Basic dGVzdC1jYW1wYWlnbm1vbml0b3Ita2V5Ong="
+                },
+                "json": {
+                  "EmailAddress": "ada@example.com",
+                  "Name": "Ada Lovelace",
+                  "CustomFields": [
+                    {
+                      "Key": "Topic",
+                      "Value": "Sales"
+                    }
+                  ],
+                  "Resubscribe": false,
+                  "RestartSubscriptionBasedAutoresponders": false,
+                  "ConsentToTrack": "Yes"
+                }
+              },
+              "response": {
+                "status": 201,
+                "body": "ada@example.com"
+              }
+            }
+          ],
+          "state": "done",
+          "summary": "Subscriber added"
+        }
+      ]
+    },
+    {
+      "name": "subscribes again people who unsubscribed, when the integration says so",
+      "settings": {
+        "resubscribe": true
+      },
       "attempts": [
         {
           "exchanges": [
@@ -82,7 +122,7 @@
                       "Value": "Sales"
                     }
                   ],
-                  "Resubscribe": true,
+                  "Resubscribe": false,
                   "RestartSubscriptionBasedAutoresponders": false,
                   "ConsentToTrack": "Yes"
                 }

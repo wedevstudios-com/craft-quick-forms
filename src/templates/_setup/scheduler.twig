@@ -1,0 +1,21 @@
+{# Setup, step 3: the scheduler, and the cron line that runs it. #}
+{% extends 'quick-forms/_setup/_layout' %}
+{% set formatter = craft.app.formatter %}
+{% block body %}
+  <p>{{ 'It sends emails whose job was lost, deletes old submissions and spam, checks payments that wait, runs scheduled exports, and looks for problems.'|t('quick-forms') }}</p>
+  <p>
+    {% if ranAt %}
+      {{ 'It last ran {date}.'|t('quick-forms', {date: formatter.asRelativeTime(ranAt)}) }}
+    {% else %}
+      {{ 'It hasn’t run yet.'|t('quick-forms') }}
+    {% endif %}
+  </p>
+  {% if isCraft6 %}
+    <p>{{ 'Craft runs it with its own scheduler. Run this from cron every minute on the server:'|t('quick-forms') }}</p>
+    <pre class="qf-code" tabindex="0"><code>* * * * * php craft schedule:run</code></pre>
+  {% else %}
+    <p>{{ 'Run this from cron every five minutes on the server:'|t('quick-forms') }}</p>
+    <pre class="qf-code" tabindex="0"><code>*/5 * * * * php craft quick-forms/schedule</code></pre>
+  {% endif %}
+  <p>{{ 'Form health tells you when the scheduler stops.'|t('quick-forms') }} <a href="{{ cpUrl('quick-forms/health') }}">{{ 'Form health'|t('quick-forms') }}</a></p>
+{% endblock %}

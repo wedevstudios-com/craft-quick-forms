@@ -74,7 +74,10 @@ final class Formie extends Importer
         $readers = [];
         $pages = [];
         $submitLabel = '';
+        $conditional = false;
         foreach ($source->rows('formie_fieldlayout_pages', ['layoutId' => $form['layoutId']], 'sortOrder') as $page) {
+            $pageSettings = self::json($page['settings']);
+            $conditional = $conditional || !empty($pageSettings['enablePageConditions']) || !empty($pageSettings['enableNextButtonConditions']);
             $rows = [];
             foreach ($source->rows('formie_fieldlayout_rows', ['pageId' => $page['id']], 'sortOrder') as $row) {
                 $fields = [];
@@ -83,7 +86,9 @@ final class Formie extends Importer
                     if ($field === null) {
                         continue;
                     }
-                    foreach ($this->convert($field, self::json($field['settings']) + self::json($place['settings']), $notes) as [$new, $reader]) {
+                    $fieldSettings = self::json($field['settings']) + self::json($place['settings']);
+                    $conditional = $conditional || !empty($fieldSettings['enableConditions']);
+                    foreach ($this->convert($field, $fieldSettings, $notes) as [$new, $reader]) {
                         $fields[] = $new;
                         if ($reader !== null) {
                             $readers[] = [(string)$place['uid'], $new, $reader];
@@ -127,6 +132,7 @@ final class Formie extends Importer
         $document = self::document($form['title'], (string)$form['handle'], $pages, $formSettings, []);
         foreach ($source->rows('formie_notifications', ['formId' => $form['id']]) as $row) {
             $where = Craft::t('quick-forms', 'Notification “{name}”', ['name' => $row['name']]);
+            $conditional = $conditional || !empty($row['enableConditions']);
             if (($row['recipients'] ?? 'email') === 'conditions') {
                 $notes[] = $where . ': ' . Craft::t('quick-forms', 'it chose its addresses by conditions; give it its addresses, or choose them by an answer.');
             }
@@ -144,6 +150,9 @@ final class Formie extends Importer
             if ($notification !== null) {
                 $document['notifications'][] = $notification;
             }
+        }
+        if ($conditional) {
+            $notes[] = Craft::t('quick-forms', 'It showed fields, pages or buttons, or sent notifications, only under conditions. Conditions aren’t imported: add them as rules in the builder.');
         }
 
         // Submissions: the trash, spam and unfinished ones are left out.

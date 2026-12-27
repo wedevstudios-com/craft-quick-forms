@@ -440,7 +440,8 @@ Tested in `tests/Integration/MailDeliveryTest.php`, against a Mailpit container
   abandoned uploads. Craft 6 runs it every five minutes with Laravel's scheduler (`php artisan schedule:list` shows
   `quick-forms`). Craft 5 has no scheduler: add `*/5 * * * * php craft quick-forms/schedule` to cron. Without it,
   Craft's garbage collection still sweeps emails, but lost jobs wait longer and the digest doesn't go.
-- **Not yet:** subjects and messages aren't translated per site; a notification has one text for every site.
+- **Translations:** since phase 12 a notification's subject and message are translated with the rest of the form
+  (`Translations::NOTIFICATION_TEXTS`); recipients and senders stay the same on every site.
 
 ## The inbox, approvals and exports (phase 8)
 
@@ -853,6 +854,28 @@ Tested in `tests/Integration/MailDeliveryTest.php`, against a Mailpit container
   paths and IP addresses are isolated with `<bdi>`, so a line in another script reads the right way. Checked with
   screenshots of a form, the builder and the slide-out with `dir="rtl"` and Craft's `rtl` body class.
 - **Not covered.** No Craft Cloud sandbox was available; cached pages are covered by the Blitz lab and Craft 6.
+
+## Setup and documentation (phase 16)
+
+- **Setup.** `SetupController` shows five steps (`uploads`, `email`, `scheduler`, `import`, `form`) under
+  `quick-forms/setup/<step>`, for "Manage Quick Forms settings". The first time such a person opens the section,
+  `SectionController` sends them there; opening any step stores the plugin's version as `setupSeen` in
+  `quickforms_state`, so it happens once. The overview links to it while it hasn't been seen, and the health screen
+  always does. The uploads step posts to the settings' own save action, so it has the same checks (no volume with
+  public URLs, no change where admin changes are off). The test email goes to the person who asked, from the site's
+  sender, through `Compat::sendEmail()`; a failure is logged, never shown.
+- **Fixes the documentation turned up.** Content spam services never get answers from encrypted fields, nor an email
+  address or name from one (`Spam::post()`). Campaign Monitor resubscribes people who unsubscribed only when its new
+  `resubscribe` setting is on, as Mailchimp never does. Klaviyo's subscribe setting says to put a condition on a
+  consent field, which is what decides it. The importers note a Formie form whose fields, pages or notifications had
+  conditions, and a Freeform form with rules (`freeform_rules_*`), since conditions aren't imported. Help texts now
+  say that blocked IP addresses apply to every form, and that Friendly Captcha gets no IP address. A caught post on
+  a payment form that's marked "Not spam" (`Spam::promote()`) becomes a submission whose payment is "Not started",
+  with no notifications or integrations, since it never paid. Unfinished answers (`Drafts::savePartial()`) expire
+  by the form's last day when it has one (`retentionUntil`), as its submissions do.
+- **Docs.** `docs/README.md` is the index the store links to. Each page was checked against the code: bold
+  interface terms, backticked names, console commands and permission names exist, and setting defaults match
+  `models\Settings`.
 
 ## Repository
 

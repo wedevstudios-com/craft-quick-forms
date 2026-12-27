@@ -74,7 +74,11 @@ final class SpamController extends BaseController
         }
         $submission = Plugin::getInstance()->getSpam()->promote($id);
 
-        return $this->asSuccess(Craft::t('quick-forms', 'Moved to submissions.'), ['submissionId' => $submission->id]);
+        $message = $submission->paymentState !== null
+            ? Craft::t('quick-forms', 'Moved to submissions. It owed a payment that wasn’t made, so its emails and integrations weren’t sent.')
+            : Craft::t('quick-forms', 'Moved to submissions.');
+
+        return $this->asSuccess($message, ['submissionId' => $submission->id]);
     }
 
     /**

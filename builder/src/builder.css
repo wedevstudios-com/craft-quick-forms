@@ -167,7 +167,7 @@
 /* The three columns */
 .qfb-layout {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr) 320px;
+  grid-template-columns: 200px minmax(0, 1fr) clamp(320px, 32%, 460px);
   gap: 16px;
   align-items: start;
 }
@@ -569,6 +569,20 @@
   padding-inline: 0 4px;
   vertical-align: middle;
 }
+/* The label and value share the room; the score, checkbox and buttons get what they need. */
+.qfb-options table {
+  table-layout: fixed;
+}
+.qfb-options th:nth-last-child(3):not(:first-child, :nth-child(2)) {
+  width: 5.5em;
+}
+.qfb-options th:nth-last-child(2) {
+  width: 4.25em;
+  white-space: nowrap;
+}
+.qfb-options th:last-child {
+  width: 7em;
+}
 .qfb-options__check {
   text-align: center;
 }
@@ -596,8 +610,9 @@
   white-space: nowrap;
 }
 .qfb-options__actions .btn {
-  min-width: 28px;
+  min-width: 24px;
   min-height: 28px;
+  padding-inline: 4px;
   margin-inline-start: 2px;
   justify-content: center;
 }

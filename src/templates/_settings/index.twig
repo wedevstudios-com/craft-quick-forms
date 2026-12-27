@@ -356,7 +356,7 @@
     {name: 'blockedWords', label: 'Blocked words'|t('quick-forms'), instructions: 'Words and phrases that make a post spam, one per line. They match whole words, in any case.'|t('quick-forms')},
     {name: 'blockedEmails', label: 'Blocked email addresses'|t('quick-forms'), instructions: 'One per line.'|t('quick-forms')},
     {name: 'blockedDomains', label: 'Blocked domains'|t('quick-forms'), instructions: 'Domains in email addresses or links that make a post spam, one per line. A domain covers its subdomains.'|t('quick-forms')},
-    {name: 'blockedIps', label: 'Blocked IP addresses'|t('quick-forms'), instructions: 'Addresses or ranges, such as 203.0.113.0/24, one per line.'|t('quick-forms')},
+    {name: 'blockedIps', label: 'Blocked IP addresses'|t('quick-forms'), instructions: 'Addresses or ranges, such as 203.0.113.0/24, one per line. They’re refused on every form, whatever its content rules.'|t('quick-forms')},
   ] %}
     {{ forms.textareaField({
       label: list.label,

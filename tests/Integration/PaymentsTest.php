@@ -583,6 +583,29 @@ it('takes payments that repeat with Stripe, and follows the subscription', funct
         ->and(($this->reload)($payment)['state'])->toBe(Payments::PAID);
 });
 
+it('keeps a caught post that owed a payment as unpaid when it’s marked not spam, and sends nothing for it', function() {
+    ($this->setUp)('stripe');
+    $blocked = $this->settings->blockedEmails;
+    $this->settings->blockedEmails = 'ada@example.com';
+    try {
+        $document = pfDocument();
+        $document['integrations'] = [pfIntegration()];
+        $document['notifications'] = [['uid' => StringHelper::UUID(), 'name' => 'To the team', 'to' => 'team@example.com', 'subject' => 'A gift', 'body' => '{allAnswers}']];
+        $form = Plugin::getInstance()->getForms()->save($document, 'console');
+        expect(pfSubmit($form)->spamReasons)->not->toBe([]);
+
+        $row = Plugin::getInstance()->getSpam()->find($form->id)[0];
+        $submission = Plugin::getInstance()->getSpam()->promote((int)$row['id']);
+
+        expect($submission->paymentState)->toBe(Payments::NEW)
+            ->and($this->payments->forSubmission((int)$submission->id))->toBeNull()
+            ->and(pfDeliveries($form))->toBe(0)
+            ->and((int)(new Query())->from(Table::EMAILS)->where(['submissionId' => $submission->id])->count())->toBe(0);
+    } finally {
+        $this->settings->blockedEmails = $blocked;
+    }
+});
+
 it('limits payments against card testing', function() {
     $scenario = ($this->setUp)('stripe');
     $form = pfForm();

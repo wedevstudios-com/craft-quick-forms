@@ -184,7 +184,7 @@
         }) }}
         {{ forms.lightswitchField({
           label: 'Content rules'|t('quick-forms'),
-          instructions: 'Blocked words, email addresses, domains and IP addresses, links and random letters, as the plugin settings set them.'|t('quick-forms'),
+          instructions: 'Blocked words, email addresses, domains, links and random letters, as the plugin settings set them. Blocked IP addresses are refused on every form.'|t('quick-forms'),
           id: 'contentRules',
           name: 'settings[contentRules]',
           on: settings.contentRules,

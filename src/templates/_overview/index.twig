@@ -2,7 +2,12 @@
 {% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
 {% set formatter = craft.app.formatter %}
 <div class="qf qf-screen qf-overview">
-  {% if checksPending %}
+  {% if setupPending %}
+    <p class="qf-callout" role="status">
+      {{ 'Quick Forms is installed. Five short steps get the site ready for forms.'|t('quick-forms') }}
+      <a href="{{ cpUrl('quick-forms/setup') }}">{{ 'Set up Quick Forms'|t('quick-forms') }}</a>
+    </p>
+  {% elseif checksPending %}
     <p class="qf-callout" role="status">
       {{ 'Quick Forms was installed or updated. See whether everything your forms need is in place.'|t('quick-forms') }}
       <a href="{{ cpUrl('quick-forms/health') }}">{{ 'Run the checks'|t('quick-forms') }}</a>

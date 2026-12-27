@@ -308,6 +308,15 @@ describe('retention', function() {
         $privacy->sweep();
         expect(Submission::find()->id($signUp->id)->status(null)->trashed(null)->exists())->toBeFalse()
             ->and(Submission::find()->id($kept->id)->status(null)->exists())->toBeTrue();
+
+        // Unfinished answers last no longer than the submissions would.
+        $drafts = Plugin::getInstance()->getDrafts();
+        $site = Craft::$app->getSites()->getPrimarySite();
+        $key = str_repeat('a', 43);
+        $drafts->savePartial($later, $site, $key, [], null);
+        $expires = (new Query())->select(['dateExpires'])->from(Table::DRAFTS)->where(['formId' => $later->id])->scalar();
+        $lastDay = (new DateTime('+2 days', new DateTimeZone('UTC')))->format('Y-m-d');
+        expect(substr((string)$expires, 0, 10) <= $lastDay)->toBeTrue();
     });
 
     it('keeps a deleted user’s submissions without the link, or deletes them, as the settings say', function() {

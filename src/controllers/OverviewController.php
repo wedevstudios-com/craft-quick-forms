@@ -37,6 +37,7 @@ class OverviewController extends BaseController
                 'figures' => $figures,
                 'seesFigures' => $seesFigures,
                 'checksPending' => Permissions::can(Permissions::MANAGE_SETTINGS) && $health->checksPending(),
+                'setupPending' => SetupController::pending(),
                 'canSpam' => Permissions::can(Permissions::MANAGE_SPAM),
                 'canSettings' => Permissions::can(Permissions::MANAGE_SETTINGS),
                 'days' => \wedevstudios\quickforms\services\Overview::DAYS,

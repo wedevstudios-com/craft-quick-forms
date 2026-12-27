@@ -700,7 +700,8 @@ html.qf-panel-open {
 /* Links among other text are underlined, so they don't rely on color alone. */
 .qf-tile__note a,
 .qf-overview th[scope="row"] a,
-.qf-check a {
+.qf-check a,
+.qf-setup p a {
   text-decoration: underline;
 }
 .qf .qf-tools th[scope="row"] {
@@ -736,4 +737,55 @@ html.qf-panel-open {
   padding: 10px 16px;
   border-inline-start: 3px solid #606d7b;
   background: #f3f7fc;
+}
+
+/* The setup: its steps, and the way through them. */
+.qf-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+.qf-progress a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-block-size: 28px;
+  color: inherit;
+}
+.qf-progress a span {
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border: 1px solid var(--gray-400, #9aa5b1);
+  border-radius: 50%;
+  font-size: 0.93em;
+}
+.qf-progress [aria-current] {
+  font-weight: 700;
+}
+.qf-progress [aria-current] span {
+  border: 2px solid var(--link-color, #0b69a3);
+  color: var(--link-color, #0b69a3);
+}
+.qf-setup__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 24px;
+}
+.qf-setup__starters {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.qf-setup__starters li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
 }

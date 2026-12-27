@@ -344,7 +344,7 @@ final class SettingsController extends BaseController
      *
      * @return list<array{label: string, value: string}>
      */
-    private static function volumes(): array
+    public static function volumes(): array
     {
         $options = [['label' => Craft::t('quick-forms', 'None: forms can’t take files'), 'value' => '']];
         foreach (Craft::$app->getVolumes()->getAllVolumes() as $volume) {

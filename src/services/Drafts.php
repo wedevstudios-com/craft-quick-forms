@@ -80,8 +80,15 @@ final class Drafts extends Component
      */
     public function savePartial(Form $form, Site $site, string $key, array $answers, ?string $pageUid): void
     {
-        $days = (int)$form->document['settings']['retentionDays'];
-        $this->write($form, $site, self::PARTIAL, $key, $answers, $pageUid, new DateTime("+$days days"));
+        $settings = $form->document['settings'];
+        $days = (int)$settings['retentionDays'];
+        $expires = new DateTime("+$days days");
+        // A form that keeps answers until a date keeps unfinished ones no longer than its submissions.
+        $until = DateTime::createFromFormat('!Y-m-d', (string)($settings['retentionUntil'] ?? ''));
+        if ($until !== false && $until->modify('+1 day') < $expires) {
+            $expires = $until;
+        }
+        $this->write($form, $site, self::PARTIAL, $key, $answers, $pageUid, $expires);
     }
 
     /**
