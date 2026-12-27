@@ -10,7 +10,7 @@
   "scripts": {
     "build": "vite build --config builder/vite.config.mjs",
     "watch": "vite build --config builder/vite.config.mjs --watch",
-    "test": "node --test tests/js/"
+    "test": "node --test tests/js/*.test.mjs"
   },
   "devDependencies": {
     "axe-core": "4.14.1",
