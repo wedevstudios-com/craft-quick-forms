@@ -13,6 +13,18 @@ final class Settings extends Model
     /** How long submissions are kept by default, in days. Every form gets its own period when it's created. */
     public int $defaultRetentionDays = 365;
 
+    /**
+     * The environment variable with the key for encrypted fields. Only a reference is kept here, never the key: the
+     * key itself must not be in project config.
+     */
+    public string $encryptionKey = '$QF_ENCRYPTION_KEY';
+
+    /** The environment variable with earlier keys, comma-separated, still read until `rotate-key` has run. */
+    public string $previousEncryptionKeys = '$QF_ENCRYPTION_KEY_PREVIOUS';
+
+    /** What happens to a user's submissions when their account is deleted: `keep` them without the link, or `delete`. */
+    public string $deletedUserSubmissions = 'keep';
+
     /** Whether submissions record the visitor's IP address. Off by default: an IP address is personal data. */
     public bool $storeIpAddresses = false;
 
@@ -141,6 +153,9 @@ final class Settings extends Model
             [['paymentsPerIp'], 'integer', 'min' => 1, 'max' => 100],
             [['paymentsPerForm'], 'integer', 'min' => 1, 'max' => 100000],
             [['gateways'], 'validateGateways'],
+            [['encryptionKey'], 'required'],
+            [['encryptionKey', 'previousEncryptionKeys'], 'match', 'pattern' => '/^(\$[A-Z_][A-Z0-9_]*)?$/', 'message' => \Craft::t('quick-forms', 'Use an environment variable, such as {example}, so the key isn’t stored in project config.', ['example' => '$QF_ENCRYPTION_KEY'])],
+            [['deletedUserSubmissions'], 'in', 'range' => ['keep', 'delete']],
             [['attachmentLimit'], 'number', 'min' => 0.1, 'max' => 50],
             [['sendDigest'], 'boolean'],
             [['alertRecipients'], 'string', 'max' => 1000],

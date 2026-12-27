@@ -24,6 +24,8 @@ final class Table
     public const INTEGRATION_STATE = '{{%quickforms_integrationstate}}';
     public const PAYMENTS = '{{%quickforms_payments}}';
     public const PAYMENT_EVENTS = '{{%quickforms_paymentevents}}';
+    public const PEOPLE = '{{%quickforms_people}}';
+    public const CONSENTS = '{{%quickforms_consents}}';
 
     /**
      * Every table the plugin makes, in the order they can be dropped.
@@ -33,6 +35,8 @@ final class Table
     public static function all(): array
     {
         return [
+            self::CONSENTS,
+            self::PEOPLE,
             self::PAYMENT_EVENTS,
             self::PAYMENTS,
             self::INTEGRATION_STATE,

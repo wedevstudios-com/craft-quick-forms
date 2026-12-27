@@ -36,6 +36,7 @@ class Number extends FieldType
             'step' => ['type' => 'number', 'min' => 0.000001, 'max' => 1e9, 'default' => 1],
             'prefix' => ['type' => 'string', 'max' => 20, 'default' => '', 'translatable' => true],
             'suffix' => ['type' => 'string', 'max' => 20, 'default' => '', 'translatable' => true],
+            'encrypt' => ['type' => 'bool', 'default' => false],
         ];
     }
 

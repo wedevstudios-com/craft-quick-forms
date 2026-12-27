@@ -171,7 +171,30 @@ class Submission extends Element
      */
     public function setAnswers(array|string|null $value): void
     {
-        $this->answers = self::jsonArray($value);
+        // Encrypted answers are read back whatever the form says now; without their key they read as null.
+        $answers = self::jsonArray($value);
+        $this->answers = Plugin::getInstance()?->getEncryption()->decryptAnswers($answers) ?? $answers;
+    }
+
+    /**
+     * The UIDs of this submission's fields that are kept encrypted: those set so in the form now or in the version the
+     * submission was sent with.
+     *
+     * @return string[]
+     */
+    public function encryptedFields(): array
+    {
+        $form = $this->getForm();
+        if ($form === null) {
+            return [];
+        }
+        $plugin = Plugin::getInstance();
+        $uids = $plugin->getEncryption()->fieldsOf($form->document);
+        if ($this->formVersion !== null && $this->formVersion !== (int)$form->version) {
+            $uids = array_merge($uids, $plugin->getEncryption()->fieldsOf($plugin->getForms()->versionDocument($form, $this->formVersion) ?? []));
+        }
+
+        return array_values(array_unique($uids));
     }
 
     /**
@@ -493,7 +516,7 @@ class Submission extends Element
                 'approvalState' => $this->approvalState,
                 'approvalStep' => $this->approvalStep,
                 'userId' => $this->userId,
-                'answers' => Compat::json($this->answers),
+                'answers' => Compat::json(Plugin::getInstance()->getEncryption()->encryptAnswers($this->answers, $this->encryptedFields())),
                 'meta' => Compat::json($this->meta),
             ];
             if ($isNew) {
@@ -503,6 +526,7 @@ class Submission extends Element
             } else {
                 Db::update(Table::SUBMISSIONS, $row, ['id' => $this->id]);
             }
+            Plugin::getInstance()->getPrivacy()->index(['submissionId' => (int)$this->id], $this->formId, $this->answers);
         }
 
         parent::afterSave($isNew);

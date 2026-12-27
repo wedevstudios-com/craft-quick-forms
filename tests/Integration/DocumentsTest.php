@@ -23,7 +23,7 @@ it('fills in what a document leaves out, in a fixed order', function() {
         ->and($document['settings']['submitLabel'])->toBe('Send message')
         ->and($document['settings']['storeIp'])->toBeFalse()
         ->and(array_keys($email))->toBe(['uid', 'type', 'handle', 'label', 'instructions', 'required', 'hideLabel', 'prefill', 'settings'])
-        ->and($email['settings'])->toBe(['placeholder' => '', 'default' => '', 'autocomplete' => 'email'])
+        ->and($email['settings'])->toBe(['placeholder' => '', 'default' => '', 'autocomplete' => 'email', 'encrypt' => false])
         ->and(documents()->normalize($document))->toBe($document);
 });
 

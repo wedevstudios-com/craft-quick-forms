@@ -206,6 +206,8 @@ class Payments extends Component
         }
         if ($settings['emailField'] !== null && (($fields[$settings['emailField']]['type'] ?? null) !== 'email' || !isset($paths[$settings['emailField']]))) {
             $errors["$path.settings.emailField"] = Craft::t('quick-forms', 'Choose an email field of the form.');
+        } elseif ($settings['emailField'] !== null && !empty($fields[$settings['emailField']]['settings']['encrypt'])) {
+            $errors["$path.settings.emailField"] = Craft::t('quick-forms', 'The payer’s email can’t come from an encrypted field: the provider needs it, and the payment keeps it.');
         }
         $unknown = Plugin::getInstance()->getPlaceholders()->unknown((string)$settings['description'], $document);
         if ($unknown !== []) {

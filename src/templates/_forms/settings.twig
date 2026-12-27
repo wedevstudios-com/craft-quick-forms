@@ -325,6 +325,16 @@
           value: settings.retentionDays,
           errors: errors['settings.retentionDays'] ?? null,
         }) }}
+        {{ forms.textField({
+          label: 'Or keep them until'|t('quick-forms'),
+          instructions: 'For a form with an end, such as an event’s sign-up: the day after this date, all its submissions are deleted. Leave it empty to keep answers for the days above.'|t('quick-forms'),
+          id: 'retentionUntil',
+          name: 'settings[retentionUntil]',
+          type: 'date',
+          size: 12,
+          value: settings.retentionUntil,
+          errors: errors['settings.retentionUntil'] ?? null,
+        }) }}
         {{ forms.lightswitchField({
           label: 'Store answers'|t('quick-forms'),
           instructions: 'Off: the form only sends its notifications and keeps nothing.'|t('quick-forms'),

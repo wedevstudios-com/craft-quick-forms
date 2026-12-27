@@ -44,6 +44,7 @@ Notes for working on the plugin. Not shipped (see `.gitattributes`).
 | The inbox in a browser: the slide-out by Enter and double-click, a note, a status, the focus on closing, the submission and edit pages, an export downloaded, with axe | `QF_DEV_PASSWORD=… node tests/browser/inbox-check.mjs http://localhost:8080 qf-admin` |
 | A form's integrations in a browser: HubSpot added and mapped, the "where the data goes" line, saving and a mistake, a real call (which fails before any request), the status and Constant Contact screens, with axe | `QF_DEV_PASSWORD=… node tests/browser/integrations-check.mjs http://localhost:8080 qf-admin` |
 | Payments in a browser: the settings screen (a key typed in refused, the webhook URL), a payment added in the builder (the providers not set up, a choice that isn't an amount, a fixed amount), the form's amount, a payment that can't start and the message where the form was, the submission's payment, with axe | `QF_DEV_PASSWORD=… node tests/browser/payments-check.mjs http://localhost:8080 qf-admin` |
+| The privacy centre in a browser: the screen and its retention table, a search that never puts the address in the URL, the ZIP export, the erase dialog from the keyboard refusing a different address and then erasing, the starter forms' links, with axe | `QF_DEV_PASSWORD=… node tests/browser/privacy-check.mjs http://localhost:8080 qf-admin` |
 | The index and exports with 100,000 submissions, against their budgets (skipped without the variable) | `QF_BENCH=1 vendor/bin/pest tests/Bench`, and the same with `php tests/pest-craft6` |
 | Real delivery over SMTP into Mailpit, through each way a site sends (skipped without the variable) | `QF_MAILPIT=127.0.0.1:1126:8126 vendor/bin/pest --filter=MailDelivery`, and the same with `php tests/pest-craft6` |
 
@@ -630,6 +631,44 @@ Tested in `tests/Integration/MailDeliveryTest.php`, against a Mailpit container
   of the contact form in the builder, then sends the form as a visitor. Stripe's variables are left unset, so the
   payment stops before any request and the form says so; the submission's page shows it, with the reason. It raises
   the limit of payments per connection while it runs and puts the screen's settings back at the end.
+
+## Privacy and accessibility (phase 11)
+
+- **Who an address is.** `quickforms_people` holds a keyed hash (`Privacy::hash()`: HMAC-SHA256 of the lower-cased
+  address, keyed from the site's security key) for every answer that is a whole email address, whatever the field
+  type, with the submission, draft or caught post it's in (each a cascading foreign key). `Submission::afterSave()`,
+  `Drafts::write()` and `Spam::store()`/`demote()` keep it current. `Privacy::find()` starts from it and adds
+  payments by payer and emails by recipient or reply-to, so encrypted answers are found too.
+- **Erase.** `Privacy::erase()` takes the address off consent records and payments first (they keep their wording,
+  dates and amounts), hard-deletes the submissions through the elements service (files, notes, emails, calls and
+  Craft's search index go with them), then deletes the other emails, the drafts with their pending files, the caught
+  posts, every export of the forms concerned (a file made earlier could hold the person) and the hashes.
+  `PrivacyTest` checks that no table, Craft's `searchindex` and `elements_sites` included, still has the address or
+  its hash afterwards. The log keeps counts only.
+- **Retention.** `retentionDays` is chosen when a form is made (`FormsController::actionCreate()`, or "nothing" for
+  `storeData` off); `retentionUntil` deletes everything the day after a date. `Privacy::sweep()` runs from
+  `Plugin::runScheduled()`, 200 submissions at a time, and then takes the hash off consent records whose submission
+  has gone.
+- **Encryption.** `services\Encryption`: AES-256-GCM through OpenSSL, values stored as
+  `qfenc:v1:<key id>:<base64 iv|tag|cipher>` of their JSON. The key is `Settings::$encryptionKey`, an environment
+  variable reference (`$QF_ENCRYPTION_KEY`, 32 bytes or more, `base64:` allowed); `$previousEncryptionKeys` lists
+  older ones, comma-separated, for reading. A value is read by its own prefix and key id, whatever the form says
+  now, and reads as null without its key. A field's `encrypt` setting encrypts its answers in submissions and caught
+  posts; a form with any encrypted field also encrypts its emails' subject, bodies, reply-to and recipients, its
+  calls' payloads and its reply notes. Saving such a form needs the key; posting to it without the key is refused
+  rather than storing plain text. Encrypted fields stay out of the title, answer filters and the payer's email.
+  `Encryption::rotate()` (`quick-forms/privacy/rotate-key`) writes every value made with another key again.
+- **Deleted users.** `Elements::EVENT_BEFORE_DELETE_ELEMENT` notes a user's submissions (a hard delete would clear
+  the link first) and `EVENT_AFTER_DELETE_ELEMENT` unlinks or deletes them, as `deletedUserSubmissions` says. Craft
+  6 bridges both events.
+- **The screen.** `quick-forms/privacy` (`PrivacyController`) needs "Search, export and erase personal data", which
+  sits under "Manage Quick Forms settings". Its forms post to the screen's own address: on Craft 6, a form on a
+  screen that a post rendered would otherwise go to that post's action.
+- **Accessibility.** The builder's check (`builder/src/check.js`) adds wording that relies on position or shape,
+  vague link text, choices without words and answers asked for twice (WCAG 1.3.3, 2.4.4, 1.3.1 and 3.3.7). Forms
+  with a required field say once what the asterisk means. `tests/fixtures/forms/fields.json` (`fixtureFields`) has
+  the field types the other fixtures lack, and `front-axe.mjs` checks it in each theme and, in the plain theme, at
+  320 pixels for reflow. `docs/accessibility.md` is the conformance report: update it when the output changes.
 
 ## Repository
 

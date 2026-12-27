@@ -37,7 +37,7 @@ class Documents extends Component
 
     /** Settings that only people with "Change advanced form settings" may change. */
     public const ADVANCED_SETTINGS = [
-        'afterSubmit', 'redirectEntry', 'redirectUrl', 'retentionDays', 'storeData', 'storeIp',
+        'afterSubmit', 'redirectEntry', 'redirectUrl', 'retentionDays', 'retentionUntil', 'storeData', 'storeIp',
         'honeypot', 'minSeconds', 'proofOfWork', 'rateLimit', 'contentRules', 'acceptWithoutScript', 'spamResponse',
         'captcha', 'spamService', 'savePartials', 'captureUtm', 'captureParameters', 'pdfTemplate',
         'approvalSteps', 'approvedStatus', 'rejectedStatus', 'allowEditing', 'editDays', 'publicSubmissions', 'publicFields',
@@ -95,6 +95,7 @@ class Documents extends Component
             'redirectEntry' => ['type' => 'uid', 'nullable' => true, 'default' => null],
             'redirectUrl' => ['type' => 'string', 'max' => 2000, 'default' => ''],
             'retentionDays' => ['type' => 'int', 'min' => 1, 'max' => 3650, 'default' => 365],
+            'retentionUntil' => ['type' => 'date', 'default' => ''],
             'storeData' => ['type' => 'bool', 'default' => true],
             'storeIp' => ['type' => 'bool', 'default' => false],
             'description' => ['type' => 'text', 'max' => 1000, 'default' => ''],
@@ -252,6 +253,7 @@ class Documents extends Component
         $errors += Plugin::getInstance()->getNotifications()->check($normalized, $document['notifications'] ?? null);
         $errors += Plugin::getInstance()->getIntegrations()->check($normalized, $document['integrations'] ?? null);
         $errors += Plugin::getInstance()->getPayments()->check($normalized);
+        $errors += Plugin::getInstance()->getEncryption()->check($normalized);
         $unknown = Plugin::getInstance()->getPlaceholders()->unknown($settings['redirectUrl'] . ' ' . $settings['successMessage'], $normalized);
         if ($unknown !== []) {
             $errors['settings.successMessage'] ??= Craft::t('quick-forms', 'These placeholders don’t exist: {names}', ['names' => implode(', ', $unknown)]);

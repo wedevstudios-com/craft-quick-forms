@@ -5,6 +5,8 @@
   escaped; the attribute lists start with a space (`<form{{ formAttributes|raw }}>`). Keep the honeypot (`qf[url]`)
   hidden with your visually-hidden class: spam checks call any post that fills it in spam.
 
+  `requiredNote` says what the asterisk after a required field's label means; keep it if you keep the asterisk.
+
   Forms with more than one page show every page without JavaScript; the script shows one at a time, with the
   progress, the Back and Next buttons, and the review step. Keep the `data-qf-…` attributes: the script finds the
   parts by them.
@@ -21,6 +23,9 @@
       </ul>
     </div>
     <div class="{{ classes.saved }}" tabindex="-1" role="status" data-qf-saved hidden></div>
+    {% if requiredNote ?? null %}
+    <p class="{{ classes.help }}" data-qf-required-note>{{ requiredNote }}</p>
+    {% endif %}
     {% if progress %}
     <div class="{{ classes.progress }}" data-qf-progress hidden>
       <p class="{{ classes.progressText }}" id="{{ progress.id }}" data-qf-progress-text></p>

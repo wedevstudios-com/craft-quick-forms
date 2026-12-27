@@ -198,7 +198,7 @@ final class Inbox extends Component
             'id' => (int)$row['id'],
             'kind' => (string)$row['kind'],
             'body' => (string)$row['body'],
-            'meta' => is_array($meta = is_string($row['meta']) ? json_decode($row['meta'], true) : $row['meta']) ? $meta : [],
+            'meta' => Plugin::getInstance()->getEncryption()->decryptAnswers(is_array($meta = is_string($row['meta']) ? json_decode($row['meta'], true) : $row['meta']) ? $meta : []),
             'userName' => $names[(int)$row['userId']] ?? Craft::t('quick-forms', 'Someone no longer here'),
             'date' => new DateTime((string)$row['dateCreated'], new \DateTimeZone('UTC')),
         ], $rows);
@@ -275,7 +275,9 @@ final class Inbox extends Component
             'userId' => $user->id,
         ]);
         $emails->queue($id);
-        $this->writeNote($submission, $user, self::REPLY, $message, ['emailId' => $id, 'subject' => $subject, 'to' => $to]);
+        // The address may be an encrypted field's answer.
+        $encryption = Plugin::getInstance()->getEncryption();
+        $this->writeNote($submission, $user, self::REPLY, $message, ['emailId' => $id, 'subject' => $subject, 'to' => $encryption->coversForm($submission->formId) ? $encryption->encryptValue($to) : $to]);
         $this->log('reply', $submission, $user, self::SOURCE_CP, ['subject' => $subject]);
 
         return $id;
@@ -701,8 +703,10 @@ final class Inbox extends Component
             ->orderBy(['id' => SORT_ASC])
             ->limit(200)
             ->all();
+        $log = Plugin::getInstance()->getEmails();
         foreach ($emails as $email) {
-            $to = implode(', ', array_column(json_decode((string)$email['recipients'], true) ?: [], 'email'));
+            $email['subject'] = (string)$log->readBody($email['subject']);
+            $to = implode(', ', array_column(json_decode((string)$log->readBody($email['recipients']), true) ?: [], 'email'));
             $items[] = [
                 'date' => new DateTime((string)($email['dateSent'] ?? $email['dateCreated']), new \DateTimeZone('UTC')),
                 'kind' => 'email',

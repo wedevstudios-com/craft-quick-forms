@@ -1,0 +1,319 @@
+{
+  "quickForms": 1,
+  "status": "enabled",
+  "group": "Website",
+  "form": {
+    "schema": 1,
+    "uid": "4aca79ce-9b75-4696-a468-2b04cf9f0c67",
+    "handle": "fixtureFields",
+    "name": "Every field (fixture)",
+    "settings": {
+      "submitLabel": "Send the booking",
+      "acceptWithoutScript": true,
+      "rateLimit": 1000,
+      "minSeconds": 0,
+      "proofOfWork": false
+    },
+    "pages": [
+      {
+        "uid": "ff947d3d-f0ef-4951-a178-d60659848161",
+        "label": "Booking",
+        "rows": [
+          {
+            "uid": "a7c6c41f-340d-4a04-b5cf-3f5c58b546fc",
+            "fields": [
+              {
+                "uid": "13e94faf-a3af-4c21-a102-c14b0d737b8f",
+                "type": "heading",
+                "handle": "about",
+                "label": "About you",
+                "instructions": "",
+                "required": false,
+                "hideLabel": false,
+                "settings": {
+                  "level": 2
+                }
+              }
+            ]
+          },
+          {
+            "uid": "f0596a45-4533-4b22-87d4-78b2f9ea32d2",
+            "fields": [
+              {
+                "uid": "149ed912-c896-4d47-9157-827574af9415",
+                "type": "paragraph",
+                "handle": "intro",
+                "label": "Introduction",
+                "instructions": "",
+                "required": false,
+                "hideLabel": false,
+                "settings": {
+                  "text": "Tell us about the event you are planning. Read the [booking terms](https://example.com/terms) first."
+                }
+              }
+            ]
+          },
+          {
+            "uid": "09fc5839-0ec0-4536-ba43-b2d9ac18db68",
+            "fields": [
+              {
+                "uid": "b488a353-8f70-4f32-99c5-b2b8a574c3a7",
+                "type": "text",
+                "handle": "fullName",
+                "label": "Full name",
+                "instructions": "",
+                "required": true,
+                "hideLabel": false,
+                "settings": {
+                  "autocomplete": "name"
+                }
+              },
+              {
+                "uid": "4f49eeb2-f9e0-4aae-9e78-0145e3cec99c",
+                "type": "phone",
+                "handle": "phone",
+                "label": "Phone",
+                "instructions": "",
+                "required": false,
+                "hideLabel": false,
+                "settings": {
+                  "autocomplete": "tel"
+                }
+              }
+            ]
+          },
+          {
+            "uid": "ff747ac2-b46c-4aed-9877-73774cd712fe",
+            "fields": [
+              {
+                "uid": "802ea93a-d310-4e32-9d3d-2643e0f06243",
+                "type": "website",
+                "handle": "website",
+                "label": "Website",
+                "instructions": "",
+                "required": false,
+                "hideLabel": false,
+                "settings": {
+                  "autocomplete": "url"
+                }
+              }
+            ]
+          },
+          {
+            "uid": "dd1a1e7a-119e-43d8-9de4-565fc0fc73d8",
+            "fields": [
+              {
+                "uid": "0b10ac65-41ce-4ee8-b894-6f4061880972",
+                "type": "group",
+                "handle": "address",
+                "label": "Address",
+                "instructions": "",
+                "required": false,
+                "hideLabel": false,
+                "settings": {
+                  "fields": [
+                    {
+                      "uid": "a26c16a8-21ec-4abd-8bbd-884842627c2a",
+                      "type": "text",
+                      "handle": "street",
+                      "label": "Street",
+                      "instructions": "",
+                      "required": true,
+                      "hideLabel": false,
+                      "settings": {
+                        "autocomplete": "street-address"
+                      }
+                    },
+                    {
+                      "uid": "2cd08361-641d-4a53-b0b7-f7002943b22e",
+                      "type": "text",
+                      "handle": "town",
+                      "label": "Town or city",
+                      "instructions": "",
+                      "required": true,
+                      "hideLabel": false,
+                      "settings": {
+                        "autocomplete": "address-level2"
+                      }
+                    },
+                    {
+                      "uid": "9eecc4ec-756e-4325-9f30-a6f7a25e8885",
+                      "type": "text",
+                      "handle": "postcode",
+                      "label": "Postcode",
+                      "instructions": "",
+                      "required": false,
+                      "hideLabel": false,
+                      "settings": {
+                        "autocomplete": "postal-code"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "uid": "8c210bb5-2a6d-4a0f-b21f-21418d58013d",
+            "fields": [
+              {
+                "uid": "4165e3ee-072b-4f5a-b727-49bc2cb4527f",
+                "type": "date",
+                "handle": "eventDate",
+                "label": "Date of the event",
+                "instructions": "We need at least two weeks.",
+                "required": true,
+                "hideLabel": false,
+                "settings": {}
+              }
+            ]
+          },
+          {
+            "uid": "dc3a977e-8593-473f-a43c-70d0bcc99312",
+            "fields": [
+              {
+                "uid": "09df16be-522c-461d-8d33-a6436acb6edc",
+                "type": "checkboxes",
+                "handle": "needs",
+                "label": "What do you need?",
+                "instructions": "",
+                "required": false,
+                "hideLabel": false,
+                "settings": {
+                  "options": [
+                    {
+                      "label": "Catering",
+                      "value": "catering",
+                      "selected": false
+                    },
+                    {
+                      "label": "A stage",
+                      "value": "stage",
+                      "selected": false
+                    },
+                    {
+                      "label": "Parking",
+                      "value": "parking",
+                      "selected": false
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "uid": "f883a1cb-55fc-47ab-b8d3-88be46ea89a8",
+            "fields": [
+              {
+                "uid": "93da0cb3-7854-468f-b376-23d9ebc43944",
+                "type": "number",
+                "handle": "guests",
+                "label": "Guests",
+                "instructions": "",
+                "required": true,
+                "hideLabel": false,
+                "settings": {
+                  "min": 1,
+                  "max": 500,
+                  "suffix": "people"
+                }
+              }
+            ]
+          },
+          {
+            "uid": "b7c3a3da-53ea-454f-82b6-386b83ba6f35",
+            "fields": [
+              {
+                "uid": "610c44c4-2279-4698-972c-9cc857d18e8e",
+                "type": "table",
+                "handle": "rooms",
+                "label": "Rooms",
+                "instructions": "",
+                "required": true,
+                "hideLabel": false,
+                "settings": {
+                  "fields": [
+                    {
+                      "uid": "d1f6d5ff-f1e0-4243-9d08-6ac6948832ba",
+                      "type": "text",
+                      "handle": "room",
+                      "label": "Room",
+                      "instructions": "",
+                      "required": true,
+                      "hideLabel": false,
+                      "settings": {}
+                    },
+                    {
+                      "uid": "3b093784-8ca3-4ee8-9c3e-fbecd74fd7d5",
+                      "type": "number",
+                      "handle": "seats",
+                      "label": "Seats",
+                      "instructions": "",
+                      "required": false,
+                      "hideLabel": false,
+                      "settings": {
+                        "min": 1
+                      }
+                    },
+                    {
+                      "uid": "56884103-96d7-4a70-9092-df37c24575fe",
+                      "type": "text",
+                      "handle": "layout",
+                      "label": "Layout",
+                      "instructions": "",
+                      "required": false,
+                      "hideLabel": false,
+                      "settings": {}
+                    }
+                  ],
+                  "min": 1,
+                  "max": 5,
+                  "addLabel": "Add a room",
+                  "itemLabel": "Room"
+                }
+              }
+            ]
+          },
+          {
+            "uid": "927fc008-08fa-4b2b-b363-0af28cf002c9",
+            "fields": [
+              {
+                "uid": "5e3af75c-6b83-4500-aaeb-e476a1af7f8c",
+                "type": "hidden",
+                "handle": "source",
+                "label": "Source",
+                "instructions": "",
+                "required": false,
+                "hideLabel": false,
+                "settings": {
+                  "default": "fixture"
+                }
+              }
+            ]
+          },
+          {
+            "uid": "8ad9f70e-e1a4-4756-988a-099d81ce52c1",
+            "fields": [
+              {
+                "uid": "0fc3d143-568c-492d-b4ea-fcd9116fdc11",
+                "type": "consent",
+                "handle": "terms",
+                "label": "Booking terms",
+                "instructions": "",
+                "required": true,
+                "hideLabel": false,
+                "settings": {
+                  "text": "I have read the booking terms."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "rules": [],
+    "notifications": [],
+    "integrations": []
+  },
+  "translations": {}
+}

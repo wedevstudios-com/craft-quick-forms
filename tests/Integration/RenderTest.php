@@ -44,6 +44,22 @@ it('labels every input and links its instructions', function() {
         ->and($dom->id('qf-contact-people')->getAttribute('max'))->toBe('20');
 });
 
+it('says once what the asterisk of required fields means, and only when there is one', function() {
+    Plugin::getInstance()->getForms()->save(Forms::contact(), 'console');
+    $notes = renderForm()->all('//*[@data-qf-required-note]');
+    expect($notes)->toHaveCount(1)
+        ->and(Dom::text($notes[0]))->toBe('Fields marked * are required.');
+
+    $optional = Forms::contact('optional');
+    foreach ($optional['pages'][0]['rows'] as $r => $row) {
+        foreach ($row['fields'] as $f => $field) {
+            $optional['pages'][0]['rows'][$r]['fields'][$f]['required'] = false;
+        }
+    }
+    Plugin::getInstance()->getForms()->save($optional, 'console');
+    expect(renderForm('optional')->all('//*[@data-qf-required-note]'))->toHaveCount(0);
+});
+
 it('puts groups of choices in a fieldset with a legend', function() {
     Forms::save();
     $dom = renderForm();

@@ -26,6 +26,7 @@ class Textarea extends FieldType
             'default' => ['type' => 'text', 'max' => 10000, 'default' => ''],
             'rows' => ['type' => 'int', 'min' => 2, 'max' => 30, 'default' => 5],
             'maxLength' => ['type' => 'int', 'min' => 1, 'max' => 100000, 'nullable' => true, 'default' => null],
+            'encrypt' => ['type' => 'bool', 'default' => false],
         ];
     }
 

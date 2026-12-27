@@ -201,8 +201,9 @@ class Install extends Migration
             'fromEmail' => $this->string(255)->notNull(),
             // A JSON list of `{email, visitor}`: whether the address came from an answer.
             'recipients' => $this->text()->notNull(),
-            'replyTo' => $this->string(255),
-            'subject' => $this->string(255)->notNull()->defaultValue(''),
+            // Text, not strings: kept encrypted for forms with encrypted fields.
+            'replyTo' => $this->text(),
+            'subject' => $this->text()->notNull(),
             'htmlBody' => $this->mediumText(),
             'textBody' => $this->mediumText(),
             // A JSON list of what to attach when it's sent: `pdf` and `files`.
@@ -451,6 +452,49 @@ class Install extends Migration
         ]);
         $this->createIndex(null, Table::FUNNEL, ['formId', 'day', 'step'], true);
         $this->addForeignKey(null, Table::FUNNEL, ['formId'], Table::FORMS, ['id'], 'CASCADE');
+
+        // Email addresses in answers, as keyed hashes, so a person's data can be found even in encrypted answers.
+        $this->createTable(Table::PEOPLE, [
+            'id' => $this->primaryKey(),
+            'hash' => $this->char(64)->notNull(),
+            'formId' => $this->integer(),
+            'submissionId' => $this->integer(),
+            'draftId' => $this->integer(),
+            'spamId' => $this->integer(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createIndex(null, Table::PEOPLE, ['hash']);
+        $this->createIndex(null, Table::PEOPLE, ['submissionId']);
+        $this->createIndex(null, Table::PEOPLE, ['draftId']);
+        $this->createIndex(null, Table::PEOPLE, ['spamId']);
+        $this->addForeignKey(null, Table::PEOPLE, ['formId'], Table::FORMS, ['id'], 'CASCADE');
+        $this->addForeignKey(null, Table::PEOPLE, ['submissionId'], Table::SUBMISSIONS, ['id'], 'CASCADE');
+        $this->addForeignKey(null, Table::PEOPLE, ['draftId'], Table::DRAFTS, ['id'], 'CASCADE');
+        $this->addForeignKey(null, Table::PEOPLE, ['spamId'], Table::SPAM, ['id'], 'CASCADE');
+
+        // What people agreed to and when, with the wording they saw. An erase removes who; the record of consent stays.
+        $this->createTable(Table::CONSENTS, [
+            'id' => $this->primaryKey(),
+            'formId' => $this->integer(),
+            'formVersion' => $this->integer(),
+            'submissionId' => $this->integer(),
+            'fieldUid' => $this->string(36)->notNull(),
+            'text' => $this->text()->notNull(),
+            'noticeVersion' => $this->string(50),
+            'language' => $this->string(12),
+            'emailHash' => $this->char(64),
+            'dateGiven' => $this->dateTime()->notNull(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createIndex(null, Table::CONSENTS, ['emailHash']);
+        $this->createIndex(null, Table::CONSENTS, ['submissionId']);
+        $this->createIndex(null, Table::CONSENTS, ['formId', 'dateGiven']);
+        $this->addForeignKey(null, Table::CONSENTS, ['formId'], Table::FORMS, ['id'], 'SET NULL');
+        $this->addForeignKey(null, Table::CONSENTS, ['submissionId'], Table::SUBMISSIONS, ['id'], 'SET NULL');
 
         Plugin::getInstance()->getStatuses()->installDefaults();
 

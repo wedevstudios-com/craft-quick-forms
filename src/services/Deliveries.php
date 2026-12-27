@@ -72,7 +72,10 @@ final class Deliveries extends Component
             'provider' => $row['provider'],
             'target' => mb_substr((string)($row['target'] ?? ''), 0, 255),
             'state' => $row['state'] ?? self::QUEUED,
-            'payload' => $encoded,
+            // A form with encrypted fields may send their answers: the call's payload is kept encrypted too.
+            'payload' => $encoded !== null && Plugin::getInstance()->getEncryption()->coversForm(isset($row['formId']) ? (int)$row['formId'] : null)
+                ? Plugin::getInstance()->getEncryption()->encryptValue($encoded)
+                : $encoded,
             'payloadHash' => $encoded !== null ? hash('sha256', $encoded) : null,
             'progress' => null,
             'summary' => isset($row['summary']) ? mb_substr((string)$row['summary'], 0, 255) : null,
@@ -439,7 +442,8 @@ final class Deliveries extends Component
      */
     private function row(array $row): array
     {
-        $payload = $row['payload'] !== null ? json_decode((string)$row['payload'], true) : null;
+        $raw = $row['payload'] !== null ? Plugin::getInstance()->getEncryption()->decryptValue($row['payload']) : null;
+        $payload = is_string($raw) ? json_decode($raw, true) : null;
         $progress = $row['progress'] !== null ? json_decode((string)$row['progress'], true) : null;
 
         return [

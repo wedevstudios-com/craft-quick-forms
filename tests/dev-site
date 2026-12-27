@@ -143,6 +143,8 @@ function importFixtures(string $pluginRoot): void
     \wedevstudios\quickforms\Plugin::getInstance()->getFormFiles()->import((string)file_get_contents("$pluginRoot/tests/fixtures/forms/order.json"));
     // Two upload fields and a signature, for uploads-check.mjs.
     \wedevstudios\quickforms\Plugin::getInstance()->getFormFiles()->import((string)file_get_contents("$pluginRoot/tests/fixtures/forms/claim.json"));
+    // The field types the other fixtures don't have, for front-axe.mjs.
+    \wedevstudios\quickforms\Plugin::getInstance()->getFormFiles()->import((string)file_get_contents("$pluginRoot/tests/fixtures/forms/fields.json"));
 }
 
 function setPermissions(User $editor): void

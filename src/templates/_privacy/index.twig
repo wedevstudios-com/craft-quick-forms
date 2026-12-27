@@ -1,0 +1,196 @@
+{#
+  The privacy centre. The address searched for is posted, never put in the URL, and isn't kept.
+#}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% import '_includes/forms.twig' as forms %}
+{% set formatter = craft.app.formatter %}
+{# Each form posts to this screen's own address: on Craft 6, a form on a screen shown after a post would otherwise go
+   to that post's action. #}
+{% set screenUrl = cpUrl('quick-forms/privacy') %}
+<div class="qf qf-screen qf-privacy">
+  <p class="qf-intro">{{ 'Find, export or erase a person’s data, and see what the forms keep and for how long.'|t('quick-forms') }}</p>
+
+  <section class="qf-section" aria-labelledby="qf-privacy-find">
+    <h2 id="qf-privacy-find">{{ 'Find a person’s data'|t('quick-forms') }}</h2>
+    <p class="light">{{ 'Searches every form’s answers, uploaded files, the email log, saved drafts, caught spam, consent records, payments and integration calls. The search is logged; the address isn’t kept.'|t('quick-forms') }}</p>
+    <form method="post" action="{{ screenUrl }}" accept-charset="UTF-8" class="qf-privacy__search">
+      {{ actionInput('quick-forms/privacy/find') }}
+      {{ csrfInput() }}
+      {{ forms.textField({
+        label: 'Email address'|t('quick-forms'),
+        id: 'privacy-email',
+        name: 'email',
+        type: 'email',
+        autocomplete: 'off',
+        value: email,
+        errors: errors.email ?? null,
+      }) }}
+      <button type="submit" class="btn submit">{{ 'Search'|t('quick-forms') }}</button>
+    </form>
+
+    {% if found is not null %}
+      {% set nothing = found.submissions + found.drafts + found.spam + found.emails + found.consents + found.payments == 0 %}
+      <div class="qf-privacy__found" role="status">
+        <h3>{{ 'Found for {email}'|t('quick-forms', {email: email}) }}</h3>
+        {% if nothing %}
+          <p>{{ 'Nothing is kept about this address.'|t('quick-forms') }}</p>
+        {% else %}
+          <ul>
+            <li>{{ '{count, plural, =1{one submission} other{# submissions}} in {forms, plural, =1{one form} other{# forms}}'|t('quick-forms', {count: found.submissions, forms: found.forms}) }}</li>
+            <li>{{ '{count, plural, =0{no uploaded files} =1{one uploaded file} other{# uploaded files}}'|t('quick-forms', {count: found.files}) }}</li>
+            <li>{{ '{count, plural, =0{no emails} =1{one email} other{# emails}} in the log'|t('quick-forms', {count: found.emails}) }}</li>
+            <li>{{ '{count, plural, =0{no saved drafts} =1{one saved draft} other{# saved drafts}}'|t('quick-forms', {count: found.drafts}) }}</li>
+            <li>{{ '{count, plural, =0{no caught spam} =1{one caught post} other{# caught posts}}'|t('quick-forms', {count: found.spam}) }}</li>
+            <li>{{ '{count, plural, =0{no consent records} =1{one consent record} other{# consent records}}'|t('quick-forms', {count: found.consents}) }}</li>
+            <li>{{ '{count, plural, =0{no payments} =1{one payment} other{# payments}}'|t('quick-forms', {count: found.payments}) }}</li>
+            <li>{{ '{count, plural, =0{no integration calls} =1{one integration call} other{# integration calls}}'|t('quick-forms', {count: found.deliveries}) }}</li>
+          </ul>
+          <div class="qf-privacy__actions">
+            <form method="post" action="{{ screenUrl }}" accept-charset="UTF-8">
+              {{ actionInput('quick-forms/privacy/export') }}
+              {{ csrfInput() }}
+              {{ hiddenInput('email', email) }}
+              <button type="submit" class="btn">{{ 'Export everything (ZIP)'|t('quick-forms') }}</button>
+            </form>
+          </div>
+          {% if found.deliveries > 0 %}
+            <p class="warning has-icon">
+              <span class="icon" aria-hidden="true"></span>
+              <span>{{ 'Data already sent to other services must be erased there too. Each form’s Integrations tab says what went where.'|t('quick-forms') }}</span>
+            </p>
+          {% endif %}
+          <details class="qf-privacy__erase"{% if errors.confirm is defined %} open{% endif %}>
+            <summary>{{ 'Erase…'|t('quick-forms') }}</summary>
+            <form method="post" action="{{ screenUrl }}" accept-charset="UTF-8">
+              {{ actionInput('quick-forms/privacy/erase') }}
+              {{ csrfInput() }}
+              {{ hiddenInput('email', email) }}
+              <p>{{ 'This deletes, and can’t be undone:'|t('quick-forms') }}</p>
+              <ul>
+                <li>{{ '{count, plural, =1{one submission} other{# submissions}}, with their files, notes, emails and log'|t('quick-forms', {count: found.submissions}) }}</li>
+                <li>{{ '{count, plural, =0{no saved drafts} =1{one saved draft} other{# saved drafts}} and {spam, plural, =0{no caught spam} =1{one caught post} other{# caught posts}}'|t('quick-forms', {count: found.drafts, spam: found.spam}) }}</li>
+                <li>{{ 'every export of these forms, as a file made earlier could still hold this person'|t('quick-forms') }}</li>
+                {% if found.consents or found.payments %}
+                  <li>{{ 'the address on {count, plural, =0{no consent records} =1{one consent record} other{# consent records}} and {payments, plural, =0{no payments} =1{one payment} other{# payments}}, which keep their wording, dates and amounts'|t('quick-forms', {count: found.consents, payments: found.payments}) }}</li>
+                {% endif %}
+              </ul>
+              {{ forms.textField({
+                label: 'Type the address to confirm'|t('quick-forms'),
+                id: 'privacy-confirm',
+                name: 'confirm',
+                type: 'email',
+                autocomplete: 'off',
+                errors: errors.confirm ?? null,
+              }) }}
+              <button type="submit" class="btn caution">{{ 'Erase'|t('quick-forms') }}</button>
+            </form>
+          </details>
+        {% endif %}
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="qf-section" aria-labelledby="qf-privacy-retention">
+    <h2 id="qf-privacy-retention">{{ 'How long forms keep answers'|t('quick-forms') }}</h2>
+    <p class="light">
+      {% if lastSwept %}
+        {{ 'The scheduler last cleaned up {when}.'|t('quick-forms', {when: formatter.asRelativeTime(lastSwept)}) }}
+      {% else %}
+        {{ 'The scheduler hasn’t cleaned up yet. On Craft 5, run php craft quick-forms/schedule from cron every five minutes.'|t('quick-forms') }}
+      {% endif %}
+    </p>
+    {% if forms|length %}
+      <table class="data fullwidth qf-privacy__table">
+        <thead>
+          <tr>
+            <th scope="col">{{ 'Form'|t('quick-forms') }}</th>
+            <th scope="col">{{ 'Keeps answers'|t('quick-forms') }}</th>
+            <th scope="col">{{ 'Oldest'|t('quick-forms') }}</th>
+            <th scope="col">{{ 'At the next clean-up'|t('quick-forms') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for form in forms %}
+            <tr>
+              <th scope="row"><a href="{{ cpUrl('quick-forms/forms/' ~ form.id ~ '/settings/privacy') }}">{{ form.name }}</a></th>
+              <td>
+                {%- if not form.storeData -%}
+                  {{ 'Nothing: email only'|t('quick-forms') }}
+                {%- elseif form.until -%}
+                  {{ 'Until {date}'|t('quick-forms', {date: formatter.asDate(form.until, 'medium')}) }}
+                {%- else -%}
+                  {{ '{count, plural, =1{one day} other{# days}}'|t('quick-forms', {count: form.days}) }}
+                {%- endif -%}
+              </td>
+              <td>{{ form.oldest ? formatter.asDate(form.oldest, 'medium') : '—' }}</td>
+              <td>{{ form.storeData ? '{count, plural, =0{nothing to delete} =1{one submission deleted} other{# submissions deleted}}'|t('quick-forms', {count: form.due}) : '—' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p>{{ 'There are no forms yet.'|t('quick-forms') }}</p>
+    {% endif %}
+  </section>
+
+  <section class="qf-section" aria-labelledby="qf-privacy-ip">
+    <h2 id="qf-privacy-ip">{{ 'IP addresses'|t('quick-forms') }}</h2>
+    <p>
+      {% if storeIp %}
+        {{ 'Kept for forms that ask for it ({count, plural, =1{one form} other{# forms}}).'|t('quick-forms', {count: ipForms}) }}
+      {% else %}
+        {{ 'Not kept. Rate limits keep a one-way hash of them for an hour.'|t('quick-forms') }}
+      {% endif %}
+      {{ 'Captchas and spam services you turn on also receive them.'|t('quick-forms') }}
+    </p>
+  </section>
+
+  <section class="qf-section" aria-labelledby="qf-privacy-encryption">
+    <h2 id="qf-privacy-encryption">{{ 'Encrypted fields'|t('quick-forms') }}</h2>
+    <p>
+      {% if encrypted.fields %}
+        {{ '{fields, plural, =1{One field} other{# fields}} on {forms, plural, =1{one form} other{# forms}} {fields, plural, =1{is} other{are}} encrypted in the database.'|t('quick-forms', {fields: encrypted.fields, forms: encrypted.forms}) }}
+      {% else %}
+        {{ 'No fields are encrypted.'|t('quick-forms') }}
+      {% endif %}
+      {{ 'Turn it on in a field’s Checks settings. The key is in the environment variable {name}; change it with {command}.'|t('quick-forms', {name: keySetting, command: 'php craft quick-forms/privacy/rotate-key'}) }}
+    </p>
+    {% if keyProblem %}
+      <p class="error has-icon"><span class="icon" aria-hidden="true"></span><span>{{ keyProblem }}</span></p>
+    {% endif %}
+  </section>
+
+  <section class="qf-section" aria-labelledby="qf-privacy-users">
+    <h2 id="qf-privacy-users">{{ 'When a user account is deleted'|t('quick-forms') }}</h2>
+    {% set userOptions = [
+      {label: 'Keep their submissions, without the link to the account'|t('quick-forms'), value: 'keep'},
+      {label: 'Delete their submissions'|t('quick-forms'), value: 'delete'},
+    ] %}
+    {% if canChangeSettings %}
+      <form method="post" action="{{ screenUrl }}" accept-charset="UTF-8" class="qf-privacy__users">
+        {{ actionInput('quick-forms/privacy/save-settings') }}
+        {{ csrfInput() }}
+        {{ forms.selectField({
+          label: 'Their submissions'|t('quick-forms'),
+          id: 'deletedUserSubmissions',
+          name: 'deletedUserSubmissions',
+          options: userOptions,
+          value: deletedUsers,
+        }) }}
+        <button type="submit" class="btn">{{ 'Save'|t('quick-forms') }}</button>
+      </form>
+    {% else %}
+      <p>{{ (userOptions|filter(o => o.value == deletedUsers)|first).label }}</p>
+    {% endif %}
+  </section>
+
+  {% if canCreateForms %}
+    <section class="qf-section" aria-labelledby="qf-privacy-starters">
+      <h2 id="qf-privacy-starters">{{ 'Starter forms'|t('quick-forms') }}</h2>
+      <ul class="qf-privacy__starters">
+        <li><a class="btn add icon" href="{{ cpUrl('quick-forms/forms/new', {starter: 'dataRequest'}) }}">{{ 'Data request (GDPR)'|t('quick-forms') }}</a></li>
+        <li><a class="btn add icon" href="{{ cpUrl('quick-forms/forms/new', {starter: 'complaint'}) }}">{{ 'Complaint (UK)'|t('quick-forms') }}</a></li>
+      </ul>
+    </section>
+  {% endif %}
+</div>

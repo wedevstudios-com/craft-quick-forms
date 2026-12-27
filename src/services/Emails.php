@@ -100,6 +100,15 @@ class Emails extends Component
             'userId' => $email['userId'] ?? null,
             'uid' => StringHelper::UUID(),
         ];
+        if (Plugin::getInstance()->getEncryption()->coversForm($row['formId'] !== null ? (int)$row['formId'] : null)) {
+            // A form with encrypted fields may have put their answers in its emails: what they said, and to whom.
+            $encryption = Plugin::getInstance()->getEncryption();
+            foreach (['subject', 'htmlBody', 'textBody', 'replyTo', 'recipients'] as $column) {
+                if ($row[$column] !== null && $row[$column] !== '') {
+                    $row[$column] = $encryption->encryptValue((string)$row[$column]);
+                }
+            }
+        }
         Db::insert(Table::EMAILS, $row);
         $id = (int)Craft::$app->getDb()->getLastInsertID(Table::EMAILS);
         if (in_array($row['state'], [self::FAILED, self::SKIPPED], true) && $row['forget']) {
@@ -360,6 +369,16 @@ class Emails extends Component
     }
 
     /**
+     * A logged email's subject, body or recipients as written, whether it's kept encrypted or not.
+     */
+    public function readBody(mixed $value): ?string
+    {
+        $value = Plugin::getInstance()->getEncryption()->decryptValue($value);
+
+        return is_string($value) ? $value : null;
+    }
+
+    /**
      * Drops what an email said and the visitors' addresses, keeping that it was sent and to the team.
      */
     private function forget(int $id): void
@@ -383,6 +402,13 @@ class Emails extends Component
      */
     private static function decode(array $row): array
     {
+        $encryption = Plugin::getInstance()->getEncryption();
+        foreach (['subject', 'htmlBody', 'textBody', 'replyTo', 'recipients'] as $column) {
+            if ($encryption->isToken($row[$column] ?? null)) {
+                $row[$column] = $encryption->decryptValue($row[$column]);
+            }
+        }
+        $row['subject'] = (string)($row['subject'] ?? '');
         foreach (['id', 'formId', 'submissionId', 'siteId', 'attempts', 'resendOf', 'userId'] as $key) {
             $row[$key] = isset($row[$key]) ? (int)$row[$key] : null;
         }

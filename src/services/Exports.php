@@ -346,6 +346,36 @@ final class Exports extends Component
     }
 
     /**
+     * Deletes the exports of forms with their files, finished or not: after an erase, a file made earlier could still
+     * hold what was erased.
+     *
+     * @param int[] $formIds
+     */
+    public function deleteOfForms(array $formIds): int
+    {
+        return $formIds === [] ? 0 : $this->forget((new Query())->from(Table::EXPORTS)->where(['formId' => $formIds])->all());
+    }
+
+    /**
+     * Deletes exports' rows and files.
+     *
+     * @param array<array<string, mixed>> $exports
+     */
+    private function forget(array $exports): int
+    {
+        foreach ($exports as $export) {
+            $path = $this->path($export);
+            foreach ([$path, "$path.part", "$path.part.sheet"] as $file) {
+                if (is_file($file)) {
+                    @unlink($file);
+                }
+            }
+        }
+
+        return $exports !== [] ? Db::delete(Table::EXPORTS, ['id' => array_column($exports, 'id')]) : 0;
+    }
+
+    /**
      * Where an export's finished file is.
      *
      * @param array<string, mixed> $export
@@ -403,15 +433,7 @@ final class Exports extends Component
                 ['<', 'dateCreated', Db::prepareDateForDb(new DateTime('-' . self::KEEP_SCHEDULED_DAYS . ' days'))],
             ])
             ->limit(500)->all();
-        foreach ($old as $export) {
-            $path = $this->path($export);
-            foreach ([$path, "$path.part", "$path.part.sheet"] as $file) {
-                if (is_file($file)) {
-                    @unlink($file);
-                }
-            }
-        }
-        $deleted = $old !== [] ? Db::delete(Table::EXPORTS, ['id' => array_column($old, 'id')]) : 0;
+        $deleted = $this->forget($old);
 
         return ['exportsRequeued' => count($stale), 'exportsDeleted' => $deleted];
     }

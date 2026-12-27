@@ -34,7 +34,7 @@
   <datalist id="qf-groups">
     {% for group in groups %}<option value="{{ group }}">{% endfor %}
   </datalist>
-  {% set chosen = craft.app.request.getBodyParam('starter') ?: 'blank' %}
+  {% set chosen = craft.app.request.getBodyParam('starter') ?: (craft.app.request.getQueryParam('starter') in starters|keys ? craft.app.request.getQueryParam('starter') : 'blank') %}
   <fieldset class="qf-starters">
     <legend>{{ 'Start from'|t('quick-forms') }}</legend>
     {% for key, starter in starters %}
@@ -45,4 +45,12 @@
       </div>
     {% endfor %}
   </fieldset>
+  {{ forms.selectField({
+    label: 'Keep answers for'|t('quick-forms'),
+    instructions: 'Older submissions are deleted, with their files. Keep them no longer than you need them; you can change this later in the form’s settings.'|t('quick-forms'),
+    id: 'retention',
+    name: 'retention',
+    options: retentionOptions,
+    value: craft.app.request.getBodyParam('retention') ?? defaultRetention,
+  }) }}
 </div>

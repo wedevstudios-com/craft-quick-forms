@@ -516,6 +516,8 @@ class Builder extends Component
             'hidden.default' => [$t('Value'), $t('What the field sends. Visitors don’t see it.'), self::TAB_GENERAL],
             'date.default' => [$t('Default date'), '', self::TAB_GENERAL],
             'autocomplete' => [$t('Autocomplete'), $t('What the field asks for, so browsers can fill it in.'), self::TAB_GENERAL],
+            'noticeVersion' => [$t('Version of the notice'), $t('Such as v3 or 2026-12. Each consent is recorded with the wording and this version, so you can show what someone agreed to.'), self::TAB_GENERAL],
+            'encrypt' => [$t('Encrypt in the database'), $t('For sensitive answers. The key is in an environment variable, so a copy of the database alone can’t be read. Encrypted answers can’t be filtered or sorted in the list of submissions.'), self::TAB_CHECKS],
             'minLength' => [$t('Fewest characters'), '', self::TAB_CHECKS],
             'maxLength' => [$t('Most characters'), '', self::TAB_CHECKS],
             'rows' => [$t('Height in lines'), '', self::TAB_LOOK],
@@ -624,6 +626,10 @@ class Builder extends Component
             $messages[$message] = Craft::t('quick-forms', $message);
         };
         // BUILDER MESSAGES START
+        $t('A link in “{name}” says only “here” or “more”. Say where it goes.');
+        $t('“{name}” asks for an answer a second time, which is harder for some people. Remove it; people can check their answers on a summary page instead.');
+        $t('“{name}” has a choice without words.');
+        $t('“{name}” says where something is or what it looks like. Name it in words too, as not everyone sees the layout.');
         $t('+ {count} more');
         $t('A PDF of the answers');
         $t('A calculation can be {max, number} characters at most.');

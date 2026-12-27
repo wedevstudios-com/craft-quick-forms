@@ -241,7 +241,8 @@ final class Submit extends Component
         $candidates = ['email' => null, 'name' => null, 'text' => null];
         foreach ($plugin->getDocuments()->fieldsOf($document) as $field) {
             $value = $values[$field['uid']] ?? null;
-            if (!is_string($value) || $value === '') {
+            // The title is kept in plain text and in the search index, so an encrypted answer is never in it.
+            if (!is_string($value) || $value === '' || !empty($field['settings']['encrypt'])) {
                 continue;
             }
             $kind = match (true) {
@@ -323,6 +324,11 @@ final class Submit extends Component
             return new SubmitResult(false, $values, formError: $due['formError']);
         }
         $plan = $due['plan'] ?? null;
+        if ($settings['storeData'] && !$plugin->getEncryption()->isReady() && $plugin->getEncryption()->fieldsOf($document) !== []) {
+            Craft::warning("Form {$form->handle} has encrypted fields, but the encryption key isn’t set: posts are refused.", __METHOD__);
+
+            return new SubmitResult(false, $values, formError: Craft::t('quick-forms', 'This form can’t be sent at the moment. Try again later.'));
+        }
         if ($plan !== null && (!$settings['storeData'] || $payments->tooMany($ip))) {
             return new SubmitResult(false, $values, formError: $settings['storeData']
                 ? Craft::t('quick-forms', 'Several payments have been started from your connection in the last hour. Try again later.')
@@ -355,6 +361,7 @@ final class Submit extends Component
             [$values, $uploads] = $plugin->getUploads()->prepare($form, $document, $values);
             $submission = $this->store($form, $document, $values, $site, $logic['status'], $this->parameters($settings, $qf), $plan !== null ? Payments::NEW : null);
             $plugin->getUploads()->attach($uploads, (int)$submission->id);
+            $plugin->getPrivacy()->recordConsents($submission, $document, $submission->getAnswers());
             try {
                 $plugin->getInbox()->startApproval($submission);
             } catch (Throwable $e) {

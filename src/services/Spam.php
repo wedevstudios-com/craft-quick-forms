@@ -218,14 +218,16 @@ final class Spam extends Component
             'fromSiteId' => $site->id,
             'language' => $site->language,
             'reasons' => Compat::json(array_map(static fn(array $reason) => array_map(static fn($part) => mb_substr((string)$part, 0, 255), $reason), array_slice($reasons, 0, 20))),
-            'answers' => Compat::json($answers),
+            'answers' => Compat::json(Plugin::getInstance()->getEncryption()->encryptOrDrop($answers, Plugin::getInstance()->getEncryption()->fieldsOf($document))),
             'meta' => Compat::json($meta),
             'dateCreated' => $now,
             'dateUpdated' => $now,
             'uid' => StringHelper::UUID(),
         ])->execute();
+        $id = (int)Craft::$app->getDb()->getLastInsertID(Table::SPAM);
+        Plugin::getInstance()->getPrivacy()->index(['spamId' => $id], $form->id, $answers);
 
-        return (int)Craft::$app->getDb()->getLastInsertID(Table::SPAM);
+        return $id;
     }
 
     /**
@@ -292,6 +294,7 @@ final class Spam extends Component
                 throw new \RuntimeException('Couldn’t save a submission: ' . implode(' ', array_merge(...array_values(Compat::errors($submission)))));
             }
             Craft::$app->getDb()->createCommand()->delete(Table::SPAM, ['id' => $id])->execute();
+            $plugin->getPrivacy()->recordConsents($submission, $document, $values);
             $transaction->commit();
         } catch (\Throwable $e) {
             $transaction->rollBack();
@@ -352,7 +355,7 @@ final class Spam extends Component
                 'fromSiteId' => $submission->fromSiteId,
                 'language' => $submission->language,
                 'reasons' => Compat::json([['reason' => 'marked', 'detail' => mb_substr(Inbox::userName($user), 0, 255)]]),
-                'answers' => Compat::json($answers),
+                'answers' => Compat::json(Plugin::getInstance()->getEncryption()->encryptOrDrop($answers, $submission->encryptedFields())),
                 'meta' => Compat::json(array_diff_key($submission->getMeta(), ['notSpam' => true])),
                 'dateCreated' => Db::prepareDateForDb($submission->dateCreated ?? new DateTime()),
                 'dateUpdated' => $now,
@@ -362,6 +365,7 @@ final class Spam extends Component
             if (!Craft::$app->getElements()->deleteElement($submission, true)) {
                 throw new \RuntimeException("Couldn’t delete submission $submission->id.");
             }
+            Plugin::getInstance()->getPrivacy()->index(['spamId' => $id], $form->id, $answers);
             $transaction->commit();
         } catch (\Throwable $e) {
             $transaction->rollBack();
@@ -493,6 +497,7 @@ final class Spam extends Component
             $value = is_string($row[$column]) ? json_decode($row[$column], true) : $row[$column];
             $row[$column] = is_array($value) ? $value : [];
         }
+        $row['answers'] = Plugin::getInstance()->getEncryption()->decryptAnswers($row['answers']);
         $row['id'] = (int)$row['id'];
         $row['formId'] = (int)$row['formId'];
 

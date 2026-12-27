@@ -83,7 +83,40 @@ final class FormsController extends BaseController
             ->contentTemplate('quick-forms/_forms/new', [
                 'groups' => Plugin::getInstance()->getForms()->groups(),
                 'starters' => Plugin::getInstance()->getStarters()->all(),
+                'retentionOptions' => self::retentionOptions(),
+                'defaultRetention' => (string)Plugin::getInstance()->getSettings()->defaultRetentionDays,
             ]);
+    }
+
+    /**
+     * The periods a new form can keep answers for, by days; `none` keeps nothing and only sends emails.
+     *
+     * @return array<int, array{label: string, value: string}>
+     */
+    private static function retentionOptions(): array
+    {
+        $t = static fn(string $message, array $params = []): string => Craft::t('quick-forms', $message, $params);
+        $options = [];
+        foreach ([30, 90, 182, 365, 730, 1095, 2190] as $days) {
+            $options[(string)$days] = match ($days) {
+                30, 90 => $t('{count} days', ['count' => $days]),
+                182 => $t('6 months'),
+                365 => $t('1 year'),
+                default => $t('{count} years', ['count' => intdiv($days, 365)]),
+            };
+        }
+        $default = (string)Plugin::getInstance()->getSettings()->defaultRetentionDays;
+        if (!isset($options[$default])) {
+            $options[$default] = $t('{count} days', ['count' => (int)$default]);
+            ksort($options, SORT_NUMERIC);
+        }
+        $list = [];
+        foreach ($options as $value => $label) {
+            $list[] = ['label' => $label, 'value' => (string)$value];
+        }
+        $list[] = ['label' => $t('Nothing: only send the notifications'), 'value' => 'none'];
+
+        return $list;
     }
 
     public function actionCreate(): ?YiiResponse
@@ -93,9 +126,17 @@ final class FormsController extends BaseController
         $handle = trim((string)$request->getBodyParam('handle'));
         $plugin = Plugin::getInstance();
         $starter = (string)($request->getBodyParam('starter') ?: Starters::BLANK);
+        $document = $plugin->getStarters()->document($starter, $name, $handle) ?? throw new BadRequestHttpException();
+        // Every form gets its retention period when it's made.
+        $retention = (string)$request->getBodyParam('retention', '');
+        if ($retention === 'none') {
+            $document['settings']['storeData'] = false;
+        } elseif (ctype_digit($retention)) {
+            $document['settings']['retentionDays'] = max(1, min(3650, (int)$retention));
+        }
         try {
             $form = $plugin->getForms()->save(
-                $plugin->getStarters()->document($starter, $name, $handle) ?? throw new BadRequestHttpException(),
+                $document,
                 Forms::SOURCE_CP,
                 Craft::t('quick-forms', 'Created'),
                 $this->user()->id,
@@ -332,7 +373,7 @@ final class FormsController extends BaseController
             'after' => ['label' => $t('After sending'), 'advanced' => false, 'settings' => ['submitLabel', 'successMessage', 'errorMessage', 'afterSubmit', 'redirectEntry', 'redirectUrl']],
             'pages' => ['label' => $t('Pages and saving'), 'advanced' => false, 'settings' => ['nextLabel', 'backLabel', 'showProgress', 'showSummary', 'allowResume', 'resumeDays', 'saveLabel']],
             'spam' => ['label' => $t('Spam protection'), 'advanced' => true, 'settings' => ['honeypot', 'minSeconds', 'proofOfWork', 'rateLimit', 'contentRules', 'acceptWithoutScript', 'spamResponse', 'spamMessage', 'captcha', 'spamService']],
-            'privacy' => ['label' => $t('Data and privacy'), 'advanced' => true, 'settings' => ['retentionDays', 'storeData', 'storeIp', 'savePartials', 'captureUtm', 'captureParameters', 'pdfTemplate']],
+            'privacy' => ['label' => $t('Data and privacy'), 'advanced' => true, 'settings' => ['retentionDays', 'retentionUntil', 'storeData', 'storeIp', 'savePartials', 'captureUtm', 'captureParameters', 'pdfTemplate']],
             'inbox' => ['label' => $t('Inbox'), 'advanced' => true, 'settings' => ['approvalSteps', 'approvedStatus', 'rejectedStatus', 'allowEditing', 'editDays', 'publicSubmissions', 'publicFields']],
         ];
     }

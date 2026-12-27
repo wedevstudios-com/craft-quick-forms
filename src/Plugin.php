@@ -31,6 +31,7 @@ use wedevstudios\quickforms\services\Documents;
 use wedevstudios\quickforms\services\Drafts;
 use wedevstudios\quickforms\services\EmailLayouts;
 use wedevstudios\quickforms\services\Emails;
+use wedevstudios\quickforms\services\Encryption;
 use wedevstudios\quickforms\services\Exports;
 use wedevstudios\quickforms\services\FieldTypes;
 use wedevstudios\quickforms\services\FormFiles;
@@ -43,6 +44,7 @@ use wedevstudios\quickforms\services\Notifications;
 use wedevstudios\quickforms\services\Payments;
 use wedevstudios\quickforms\services\Pdfs;
 use wedevstudios\quickforms\services\Placeholders;
+use wedevstudios\quickforms\services\Privacy;
 use wedevstudios\quickforms\services\Renderer;
 use wedevstudios\quickforms\services\Scanner;
 use wedevstudios\quickforms\services\SenderCheck;
@@ -90,6 +92,7 @@ class Plugin extends BasePlugin
                 'drafts' => Drafts::class,
                 'emailLayouts' => EmailLayouts::class,
                 'emails' => Emails::class,
+                'encryption' => Encryption::class,
                 'fieldTypes' => FieldTypes::class,
                 'formFiles' => FormFiles::class,
                 'funnel' => Funnel::class,
@@ -103,6 +106,7 @@ class Plugin extends BasePlugin
                 'payments' => Payments::class,
                 'pdfs' => Pdfs::class,
                 'placeholders' => Placeholders::class,
+                'privacy' => Privacy::class,
                 'renderer' => Renderer::class,
                 'scanner' => Scanner::class,
                 'senderCheck' => SenderCheck::class,
@@ -153,11 +157,13 @@ class Plugin extends BasePlugin
 
         $deliveries = $this->getDeliveries()->sweep();
         $payments = $this->getPayments()->reconcile();
+        $retention = $this->getPrivacy()->sweep();
 
         return $emails + $this->getExports()->sweep() + [
             'paymentsChecked' => $payments['checked'],
             'paymentsPaid' => $payments['paid'],
             'paymentsClosed' => $payments['closed'],
+            'retentionDeleted' => $retention['submissions'],
             'deliveriesRequeued' => $deliveries['requeued'],
             'deliveriesStuck' => $deliveries['stuck'],
             'deliveriesDeleted' => $deliveries['deleted'],
@@ -192,6 +198,16 @@ class Plugin extends BasePlugin
     public function getPayments(): Payments
     {
         return $this->get('payments');
+    }
+
+    public function getEncryption(): Encryption
+    {
+        return $this->get('encryption');
+    }
+
+    public function getPrivacy(): Privacy
+    {
+        return $this->get('privacy');
     }
 
     public function getBuilder(): Builder
@@ -381,6 +397,9 @@ class Plugin extends BasePlugin
         if (Permissions::can(Permissions::EDIT_FORMS) || Permissions::can(Permissions::VIEW_SUBMISSIONS)) {
             $items['integrations'] = ['label' => Craft::t(self::HANDLE, 'Integrations'), 'url' => 'quick-forms/integrations'];
         }
+        if (Permissions::can(Permissions::MANAGE_PRIVACY)) {
+            $items['privacy'] = ['label' => Craft::t(self::HANDLE, 'Privacy'), 'url' => 'quick-forms/privacy'];
+        }
         if (Permissions::can(Permissions::MANAGE_SETTINGS)) {
             $items['settings'] = ['label' => Craft::t(self::HANDLE, 'Settings'), 'url' => 'quick-forms/settings'];
         }
@@ -436,6 +455,7 @@ class Plugin extends BasePlugin
                 $event->rules['quick-forms/submissions/<submissionId:\\d+>'] = 'quick-forms/submissions/view';
                 $event->rules['quick-forms/submissions/<submissionId:\\d+>/edit'] = 'quick-forms/submissions/edit';
                 $event->rules['quick-forms/settings'] = 'quick-forms/settings/index';
+                $event->rules['quick-forms/privacy'] = 'quick-forms/privacy/index';
             }
         );
     }
@@ -444,6 +464,20 @@ class Plugin extends BasePlugin
     {
         ClassEvents::on(Elements::class, Elements::EVENT_REGISTER_ELEMENT_TYPES, static function(RegisterComponentTypesEvent $event): void {
             $event->types[] = Submission::class;
+        });
+        // A user's submissions keep no link to a deleted account, or go with it, as the privacy settings say. Which
+        // they are is noted before the account goes, as a hard delete clears the link.
+        ClassEvents::on(Elements::class, Elements::EVENT_BEFORE_DELETE_ELEMENT, static function(Event $event): void {
+            $element = $event->element ?? null;
+            if ($element instanceof \craft\elements\User && $element->id !== null) {
+                self::getInstance()->getPrivacy()->userDeleting((int)$element->id);
+            }
+        });
+        ClassEvents::on(Elements::class, Elements::EVENT_AFTER_DELETE_ELEMENT, static function(Event $event): void {
+            $element = $event->element ?? null;
+            if ($element instanceof \craft\elements\User && $element->id !== null) {
+                self::getInstance()->getPrivacy()->userDeleted((int)$element->id);
+            }
         });
         // A form's source offers its answers as columns.
         Compat::registerSourceColumns(Submission::class, static fn(string $source): array => ($form = Submission::formOfSource($source)) !== null ? Submission::answerColumns($form) : []);

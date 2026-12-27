@@ -11,6 +11,7 @@ use DateTime;
 use wedevstudios\quickforms\db\Table;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\models\Form;
+use wedevstudios\quickforms\Plugin;
 
 /**
  * Answers kept before a form is sent, in the drafts table, never in a session:
@@ -135,6 +136,24 @@ final class Drafts extends Component
         if ($updated === 0) {
             Db::insert(Table::DRAFTS, $row + ['formId' => $form->id, 'kind' => $kind, 'tokenHash' => $hash]);
         }
+        $id = (new Query())->select(['id'])->from(Table::DRAFTS)->where(['tokenHash' => $hash, 'formId' => $form->id, 'kind' => $kind])->scalar();
+        if ($id !== false && $id !== null) {
+            Plugin::getInstance()->getPrivacy()->index(['draftId' => (int)$id], $form->id, $answers);
+        }
+    }
+
+    /**
+     * A draft's answers, for a person's data, or null when it can't be read.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function answersOf(int $draftId): ?array
+    {
+        $encrypted = (new Query())->select(['answers'])->from(Table::DRAFTS)->where(['id' => $draftId])->scalar();
+        $json = is_string($encrypted) ? Compat::decrypt($encrypted) : null;
+        $answers = $json !== null ? json_decode($json, true) : null;
+
+        return is_array($answers) ? $answers : null;
     }
 
     private function hash(string $kind, string $token): string

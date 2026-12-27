@@ -26,6 +26,15 @@ const PURPOSES = [
 /** Wording that only colour carries. */
 const COLOUR_ONLY = /\b(in|marked|shown in|highlighted in|coloured|colored)\s+(red|green|blue|yellow|orange|grey|gray)\b|\b(red|green)\s+(fields?|options?|items?|ones|boxes|answers)\b/i;
 
+/** Wording that relies on where something is or what it looks like (WCAG 1.3.3). */
+const SENSORY_ONLY = /\b(on|to|at) the (left|right)\b|\b(round|square|circular|green|red) (button|icon)\b/i;
+
+/** Link text that doesn't say where the link goes (WCAG 2.4.4), in Markdown or HTML. */
+const VAGUE_LINK = /\[\s*(click here|here|more|read more|this link|link)\s*\]\(|<a\b[^>]*>\s*(click here|here|more|read more|this link|link)\s*<\/a>/i;
+
+/** A label asking for an answer a second time (WCAG 3.3.7). */
+const REPEATED = /\b(confirm|repeat|re-?enter|re-?type|again)\b/i;
+
 /** Marks a message for translation: the builder translates it when it shows the finding. */
 const msg = (text) => text;
 
@@ -60,6 +69,19 @@ export function check(doc) {
     const words = [label, field.instructions, settings.text, ...(settings.options ?? []).map((option) => option.label)].join(' ');
     if (COLOUR_ONLY.test(words)) {
       add('colour', field.uid, msg('“{name}” uses colour alone to say something. Say it in words too.'), { name });
+    }
+    if (SENSORY_ONLY.test(words)) {
+      add('sensory', field.uid, msg('“{name}” says where something is or what it looks like. Name it in words too, as not everyone sees the layout.'), { name });
+    }
+    if (VAGUE_LINK.test(words)) {
+      add('link', field.uid, msg('A link in “{name}” says only “here” or “more”. Say where it goes.'), { name });
+    }
+    if ((settings.options ?? []).some((option) => String(option.label ?? '').trim() === '')) {
+      add('option', field.uid, msg('“{name}” has a choice without words.'), { name });
+    }
+    if (AUTOCOMPLETE_TYPES.includes(field.type) && REPEATED.test(label) && !/password/i.test(label)
+      && items.some((other) => other.field !== field && other.field.type === field.type && !REPEATED.test(String(other.field.label ?? '')))) {
+      add('repeated', field.uid, msg('“{name}” asks for an answer a second time, which is harder for some people. Remove it; people can check their answers on a summary page instead.'), { name });
     }
     if (field.type === 'heading') {
       const level = Number(settings.level ?? 2);

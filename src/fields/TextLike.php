@@ -21,6 +21,7 @@ abstract class TextLike extends FieldType
             'placeholder' => ['type' => 'string', 'max' => 255, 'default' => '', 'translatable' => true],
             'default' => ['type' => 'string', 'max' => 1000, 'default' => ''],
             'autocomplete' => ['type' => 'enum', 'values' => self::AUTOCOMPLETE, 'default' => static::defaultAutocomplete()],
+            'encrypt' => ['type' => 'bool', 'default' => false],
         ];
     }
 

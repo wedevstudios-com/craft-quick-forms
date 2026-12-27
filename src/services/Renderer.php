@@ -141,6 +141,7 @@ final class Renderer extends Component
 
         $pages = [];
         $summary = [];
+        $anyRequired = false;
         foreach ($document['pages'] as $p => $page) {
             $rows = [];
             foreach ($page['rows'] as $row) {
@@ -152,6 +153,7 @@ final class Renderer extends Component
                     foreach ($view['errors'] as $message) {
                         $summary[] = ['href' => '#' . $view['focusId'], 'message' => $message];
                     }
+                    $anyRequired = $anyRequired || !empty($view['required']);
                     $fields[] = $view;
                 }
                 $rows[] = ['fields' => $fields];
@@ -198,6 +200,8 @@ final class Renderer extends Component
                 'errors' => $summary,
             ],
             'submitLabel' => (string)$document['settings']['submitLabel'],
+            // What the asterisk after a label means, said once (WCAG 3.3.2). Screen readers hear "required" from each field.
+            'requiredNote' => $anyRequired ? Craft::t('quick-forms', 'Fields marked * are required.') : null,
             'multiPage' => $multiPage,
             'nextLabel' => (string)$formSettings['nextLabel'],
             'backLabel' => (string)$formSettings['backLabel'],

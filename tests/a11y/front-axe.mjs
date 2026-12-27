@@ -13,6 +13,9 @@
  * second with two repeater items, the review step, and all its pages at once as a browser without JavaScript gets
  * them. Then the form with upload and signature fields (`fixtureClaim`, tests/fixtures/forms/claim.json): as it
  * loads, with a file listed and another refused, and with a file kept after a post with errors without JavaScript.
+ * Then the form with the remaining field types (`fixtureFields`, tests/fixtures/forms/fields.json), as it loads and
+ * with a second table row and the errors of an empty post; in the plain theme, each also at 320 pixels, where the
+ * page mustn't scroll sideways.
  * Set CHROME to use another browser than Playwright's own. Exits 1 if anything is serious or critical.
  */
 import { readFileSync } from 'node:fs';
@@ -53,6 +56,20 @@ async function check(page, name, theme) {
     }
   }
   checked += 1;
+}
+
+/**
+ * Whether the form fits 320 CSS pixels (WCAG 1.4.10) without scrolling sideways, as on a phone or at 400% zoom. A
+ * table may scroll inside itself, as two-dimensional content may.
+ */
+async function reflows(page, name) {
+  await page.setViewportSize({ width: 320, height: 4000 });
+  await page.waitForTimeout(150);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+  if (wide > 320) {
+    bad += 1;
+    console.log(`${name} [320] is ${wide} pixels wide: the page scrolls sideways`);
+  }
 }
 
 /** Fills the fields of the contact fixture that make a good post. */
@@ -162,6 +179,28 @@ for (const theme of themes) {
   await Promise.all([noScript.waitForNavigation(), noScript.evaluate(() => document.querySelector('[data-qf] form, form[data-qf-form]').submit())]);
   await check(noScript, `${theme}: a file kept after a post with errors, without JavaScript`, theme);
   await plain.close();
+}
+
+// The field types the other forms don't have: a heading and a paragraph with a link, phone, website, an address
+// group, a date, checkboxes, a number with a suffix, a table of rooms, a hidden field and a consent.
+for (const theme of themes) {
+  const url = `${root}/qf/form?form=fixtureFields&theme=${theme}`;
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.waitForSelector('[data-qf-field="rooms"] [data-qf-add]:not([hidden])');
+  await check(page, `${theme}: every field type`, theme);
+  if (theme === 'plain') {
+    await reflows(page, `${theme}: every field type`);
+  }
+  await page.click('[data-qf-field="rooms"] [data-qf-add]');
+  await page.click('[data-qf] [type="submit"]');
+  await page.waitForSelector('[data-qf-summary]:not([hidden])');
+  await check(page, `${theme}: every field type, with two rooms and the errors of an empty post`, theme);
+  if (theme === 'plain') {
+    await reflows(page, `${theme}: every field type with errors`);
+  }
+  await context.close();
 }
 
 await browser.close();

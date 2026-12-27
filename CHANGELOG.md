@@ -123,4 +123,23 @@
   (`{payment.amount}`, `{payment.status}`, `{payment.provider}`, `{payment.reference}`), with a "Check with
   {provider}" button. Payment providers are set up under Settings → Payments, with their keys in environment
   variables and the address each provider's notifications go to.
+- A Privacy screen: find everything kept about an email address, across every form's submissions, uploaded files,
+  the email log, saved drafts, caught spam, consent records, payments and integration calls; export it as a ZIP;
+  or erase it, after typing the address again. The address is never put in a URL or kept, and the log says only
+  that a search, export or erase happened. Consent records keep their wording and date without the address, and
+  payments keep their amount without the payer.
+- Every form chooses how long it keeps answers when it's made (or keeps nothing and only sends notifications), and
+  can keep them until a date instead; the scheduler deletes older submissions with their files. The Privacy screen
+  lists each form's period, its oldest answer and what the next clean-up will delete.
+- Fields can be encrypted in the database (AES-256-GCM) with a key in an environment variable: their answers, and
+  the emails, integration calls and reply notes of their forms. A copy of the database alone can't be read. Search
+  by email still works through a keyed hash. `php craft quick-forms/privacy/new-key` makes a key and
+  `php craft quick-forms/privacy/rotate-key` changes to a new one.
+- When a user account is deleted, its submissions are kept without the link to the account, or deleted, as the
+  Privacy screen says.
+- Consent fields record the wording people agreed to and a version of the notice.
+- Starter forms for data requests (GDPR) and complaints (UK).
+- Accessibility: forms explain the asterisk of required fields once, and the builder's check also warns about
+  wording that relies on the layout, links that say only "here", choices without words and answers asked for twice.
+  A conformance report against WCAG 2.2 AA is in `docs/accessibility.md`.
 

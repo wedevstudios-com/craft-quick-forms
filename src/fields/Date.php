@@ -30,6 +30,7 @@ class Date extends FieldType
             'default' => ['type' => 'date', 'default' => ''],
             'min' => ['type' => 'date', 'default' => ''],
             'max' => ['type' => 'date', 'default' => ''],
+            'encrypt' => ['type' => 'bool', 'default' => false],
         ];
     }
 

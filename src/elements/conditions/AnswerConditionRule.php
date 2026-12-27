@@ -43,7 +43,8 @@ class AnswerConditionRule extends BaseTextConditionRule implements ElementCondit
             foreach ($page['rows'] ?? [] as $row) {
                 foreach ($row['fields'] ?? [] as $field) {
                     $type = $plugin->getFieldTypes()->of($field);
-                    if ($type::hasValue() && in_array($type::valueKind(), self::KINDS, true)) {
+                    // An encrypted answer can't be compared in the database.
+                    if ($type::hasValue() && in_array($type::valueKind(), self::KINDS, true) && empty($field['settings']['encrypt'])) {
                         $fields[$field['uid']] = $field;
                     }
                 }

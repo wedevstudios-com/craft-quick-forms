@@ -548,6 +548,28 @@ final class Uploads extends Component
     }
 
     /**
+     * Deletes the files a draft's answers refer to, with the draft.
+     *
+     * @param array<string, mixed> $document
+     * @param array<string, mixed> $values A draft's answers, as a post holds them
+     */
+    public function deleteOfDraft(array $document, array $values): int
+    {
+        $uids = [];
+        foreach ($this->fileFields($document) as $uid => $field) {
+            foreach ((array)($values[$uid] ?? []) as $token) {
+                if (is_string($token) && ($upload = $this->verify($token, $uid)) !== null) {
+                    $uids[] = $upload;
+                }
+            }
+        }
+        $rows = $uids === [] ? [] : (new Query())->select(['id', 'assetId'])->from(Table::UPLOADS)->where(['uid' => $uids, 'state' => self::PENDING])->all();
+        $this->delete($rows);
+
+        return count($rows);
+    }
+
+    /**
      * The uploads of submissions, for {@see delete()}.
      *
      * @param list<int> $submissionIds

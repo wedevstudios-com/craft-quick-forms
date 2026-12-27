@@ -155,6 +155,21 @@ test('the check finds what makes a form harder to fill in, with fixes', () => {
   assert.deepEqual(check(puzzles).map((finding) => finding.id), ['captcha:form']);
 });
 
+test('the check finds wording that relies on the layout, vague links, empty choices and answers asked twice', () => {
+  const ids = (document) => check(document).map((finding) => finding.id);
+  assert.deepEqual(ids(doc([[{ ...field('intro', 'Intro', 'paragraph', { text: 'Press the round button on the right. [Read more](https://example.com).' }) }]])), ['sensory:u-intro', 'link:u-intro']);
+  assert.deepEqual(ids(doc([[field('topic', 'Topic', 'radios', { options: [{ label: 'Sales', value: 'sales' }, { label: ' ', value: 'other' }] })]])), ['option:u-topic']);
+  const twice = doc([[
+    field('email', 'Email', 'email', { autocomplete: 'email' }),
+    field('emailAgain', 'Confirm email', 'email', { autocomplete: 'email' }),
+    field('password', 'Password', 'text', { autocomplete: 'new-password' }),
+    field('password2', 'Confirm password', 'text', { autocomplete: 'new-password' }),
+  ]]);
+  assert.deepEqual(ids(twice), ['repeated:u-emailAgain']);
+  // Words that only look alike are fine.
+  assert.deepEqual(ids(doc([[{ ...field('intro', 'Intro', 'paragraph', { text: 'The [privacy notice](https://example.com) says what we keep. Left-handed? Tell us.' }) }]])), []);
+});
+
 test('the history undoes and redoes, and typing in one setting is one step', () => {
   const start = doc([[field('a')]]);
   let state = init({ document: start, version: 1 });

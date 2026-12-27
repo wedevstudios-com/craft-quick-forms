@@ -33,6 +33,7 @@ class Consent extends FieldType
     {
         return [
             'text' => ['type' => 'text', 'max' => 2000, 'default' => Craft::t('quick-forms', 'I agree to how my answers are used, as the privacy notice says.'), 'translatable' => true],
+            'noticeVersion' => ['type' => 'string', 'max' => 50, 'default' => ''],
         ];
     }
 
