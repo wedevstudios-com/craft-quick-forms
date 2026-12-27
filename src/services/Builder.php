@@ -300,8 +300,9 @@ class Builder extends Component
 
         return [
             'subject' => $email['subject'],
-            'html' => $email['html'],
-            'text' => $email['text'],
+            // A real submission's link to change its answers isn't the previewer's to use.
+            'html' => Inbox::withoutEditTokens($email['html']),
+            'text' => Inbox::withoutEditTokens($email['text']),
             'to' => array_column($email['recipients'], 'email'),
             'replyTo' => $email['replyTo'],
             'from' => $email['fromName'] !== '' ? "{$email['fromName']} <{$email['fromEmail']}>" : $email['fromEmail'],

@@ -59,6 +59,8 @@ abstract class TextLike extends FieldType
             'placeholder' => $this->setting('placeholder') ?: null,
             'autocomplete' => $this->setting('autocomplete') ?: null,
             'maxlength' => static::maxLength(),
+            // What people type runs in its own direction, such as Arabic in an English form.
+            'dir' => 'auto',
         ];
     }
 

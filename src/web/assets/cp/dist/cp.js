@@ -55,13 +55,16 @@
   };
   let started = null;
 
+  /** The words the template puts in the page's head, which Craft 6 runs on its index, where it runs no other. */
+  const pageWords = () => (window.QuickForms && window.QuickForms.inboxWords) || {};
+
   function inbox(given) {
     // Once only: later calls (the template's, after the script started itself) bring their words.
     if (started) {
       Object.assign(started, given || {});
       return;
     }
-    const strings = started = Object.assign({}, DEFAULTS, given || {});
+    const strings = started = Object.assign({}, DEFAULTS, pageWords(), given || {});
     let dialog = null;
     let body = null;
     let opener = null;
@@ -198,6 +201,8 @@
 
     function open(url, from) {
       if (!dialog) {
+        // On Craft 6 the words arrive after the script started itself.
+        Object.assign(strings, pageWords());
         build();
       }
       opener = from;
@@ -239,8 +244,9 @@
       const url = new URL(link.href, window.location.href);
       const source = typeof index.sourceKey === 'string' ? index.sourceKey : '';
       const formUid = source.startsWith('form:') ? source.slice(5) : null;
-      if (formUid && strings.formIds && strings.formIds[formUid]) {
-        url.searchParams.set('formId', String(strings.formIds[formUid]));
+      const formIds = Object.assign({}, strings.formIds, pageWords().formIds);
+      if (formUid && formIds[formUid]) {
+        url.searchParams.set('formId', String(formIds[formUid]));
       }
       const ids = typeof index.getSelectedElementIds === 'function' ? index.getSelectedElementIds() : [];
       if (ids.length > 0) {

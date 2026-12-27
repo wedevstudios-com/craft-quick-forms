@@ -31,6 +31,9 @@ class Placeholders extends Component
     /** Values escaped for HTML, with their line breaks kept. */
     public const HTML = 'html';
 
+    /** Values with Markdown's characters escaped, for chat that renders it: an answer can't make a link. */
+    public const MARKDOWN = 'markdown';
+
     /** All the answers, in an email's message. */
     public const ALL_ANSWERS = 'allAnswers';
 
@@ -104,8 +107,10 @@ class Placeholders extends Component
     public function resolve(string $template, array $context, string $as = self::TEXT): string
     {
         $resolved = preg_replace_callback(self::PATTERN, function(array $match) use ($context, $as): string {
-            if ($match[1] === self::ALL_ANSWERS && isset($context['allAnswers']) && in_array($as, [self::TEXT, self::HTML], true)) {
-                return $context['allAnswers'][$as === self::HTML ? 'html' : 'text'];
+            if ($match[1] === self::ALL_ANSWERS && isset($context['allAnswers']) && in_array($as, [self::TEXT, self::HTML, self::MARKDOWN], true)) {
+                $all = $context['allAnswers'][$as === self::HTML ? 'html' : 'text'];
+
+                return $as === self::MARKDOWN ? self::markdownText($all) : $all;
             }
             $value = $this->value($match[1], $context);
 
@@ -113,6 +118,7 @@ class Placeholders extends Component
                 self::URL => rawurlencode($value),
                 self::HEADER => $this->oneLine($value),
                 self::HTML => nl2br(htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), false),
+                self::MARKDOWN => self::markdownText($value),
                 default => $value,
             };
         }, $template) ?? '';
@@ -152,6 +158,18 @@ class Placeholders extends Component
             'payment.amount', 'payment.status', 'payment.provider', 'payment.reference' => (string)($context['payment'][substr($name, 8)] ?? ''),
             default => '',
         };
+    }
+
+    /**
+     * Text that Markdown shows as it is: its special characters escaped, and a line can't start a heading,
+     * quote or list.
+     */
+    public static function markdownText(string $value): string
+    {
+        $value = (string)preg_replace('/([\\\\`*_{}\[\]()<>#+!|~])/', '\\\\$1', $value);
+        $value = (string)preg_replace('/^(\s*)-/m', '$1\\\\-', $value);
+
+        return (string)preg_replace('/^(\s*\d+)\./m', '$1\\\\.', $value);
     }
 
     private function oneLine(string $value): string

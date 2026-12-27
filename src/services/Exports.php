@@ -454,11 +454,14 @@ final class Exports extends Component
     /**
      * @return list<array<string, mixed>>
      */
-    public function profiles(?int $formId = null): array
+    public function profiles(?int $formId = null, ?int $userId = null): array
     {
         $query = (new Query())->from(Table::EXPORT_PROFILES)->orderBy(['name' => SORT_ASC, 'id' => SORT_ASC]);
         if ($formId !== null) {
-            $query->where(['formId' => $formId]);
+            $query->andWhere(['formId' => $formId]);
+        }
+        if ($userId !== null) {
+            $query->andWhere(['userId' => $userId]);
         }
 
         return array_map([self::class, 'decodeProfile'], $query->all());
@@ -519,6 +522,17 @@ final class Exports extends Component
         Db::insert(Table::EXPORT_PROFILES, $row + ['uid' => StringHelper::UUID()]);
 
         return (int)Craft::$app->getDb()->getLastInsertID(Table::EXPORT_PROFILES);
+    }
+
+    /**
+     * Whether a user may change, run or delete a profile: it's theirs, or they're an admin. Its recipients may
+     * download what it exports, so nobody else can add themselves to them.
+     *
+     * @param array<string, mixed> $profile
+     */
+    public function canChangeProfile(array $profile, User $user): bool
+    {
+        return $user->admin || ($profile['userId'] !== null && (int)$profile['userId'] === (int)$user->id);
     }
 
     public function deleteProfile(int $id): void

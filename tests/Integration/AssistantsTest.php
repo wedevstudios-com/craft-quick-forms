@@ -137,6 +137,15 @@ it('makes a form that starts off, and changes it as a new version marked as the 
     expect(fn() => $tools->updateForm('feedback', $changed, 2))->toThrow(ToolCallException::class, 'advanced form settings');
 });
 
+it('shows who gets emails and where answers go only to people who may edit forms', function() {
+    Forms::save('contact', ['notifications' => [['name' => 'To us', 'to' => 'team@example.com', 'subject' => 'New', 'body' => '{allAnswers}']]]);
+    assistantFor(Permissions::VIEW_FORMS);
+    expect((new Tools())->readForm('contact')['document']['notifications'])->toBe([]);
+
+    assistantFor(Permissions::VIEW_FORMS, Permissions::EDIT_FORMS);
+    expect((new Tools())->readForm('contact')['document']['notifications'][0]['to'])->toBe('team@example.com');
+});
+
 it('lists submissions without answers unless allowed, and never encrypted ones', function() {
     // A key of the test's own, and the message kept encrypted.
     $key = Encryption::newKey();

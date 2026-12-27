@@ -9,6 +9,7 @@ use craft\helpers\Db;
 use craft\models\Site;
 use DateTime;
 use wedevstudios\quickforms\db\Table;
+use wedevstudios\quickforms\helpers\Bounded;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\models\Form;
 use wedevstudios\quickforms\Plugin;
@@ -30,6 +31,12 @@ final class Drafts extends Component
 
     /** What a token or key from a browser looks like. */
     public const TOKEN_PATTERN = '/^[A-Za-z0-9_-]{22,64}$/';
+
+    /**
+     * Saved or partial answers one connection may write to a form in an hour, whatever the form's own limit: they
+     * aren't checked, so each is a row.
+     */
+    public const WRITES_PER_HOUR = 120;
 
     /**
      * Keeps a visitor's answers for later, under the token they already have for this form, or a new one.
@@ -129,7 +136,8 @@ final class Drafts extends Component
         $row = [
             'siteId' => $site->id,
             'pageUid' => $pageUid,
-            'answers' => Compat::encrypt((string)json_encode($answers, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION)),
+            // The answers weren't checked: they're cut to a size a row can hold.
+            'answers' => Compat::encrypt((string)json_encode(Bounded::answers($answers), JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION)),
             'dateExpires' => Db::prepareDateForDb($expires),
         ];
         $updated = Db::update(Table::DRAFTS, $row, ['tokenHash' => $hash, 'formId' => $form->id, 'kind' => $kind]);

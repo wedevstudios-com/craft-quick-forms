@@ -242,6 +242,27 @@ it('keeps files that passed their checks when a post without the script has othe
         ->and(array_column(uploadRows($form), 'state'))->toBe([Uploads::PENDING]);
 });
 
+it('keeps no more files after a failed post than the field takes, nor beyond the hourly limit', function() {
+    $form = claimForm(['maxFiles' => 2]);
+    $field = claimField($form, 'receipts');
+    $uploads = Plugin::getInstance()->getUploads();
+    $files = static fn(int $count): array => array_map(static fn(int $i) => UploadFiles::incoming("r$i.pdf", UploadFiles::pdf(), 'application/pdf'), range(1, $count));
+    $errors = ['some-field' => ['Fill this in.']];
+
+    $kept = $uploads->keepChecked($form, $form->document, [$field['uid'] => $files(5)], $errors, '203.0.113.20');
+    expect($kept[$field['uid']])->toHaveCount(2)
+        ->and(uploadRows($form))->toHaveCount(2);
+
+    // Once a connection has sent its hour's files, a failed post keeps none of its own.
+    $key = 'upload|' . $form->uid . '|' . Plugin::getInstance()->getTokens()->fingerprint('203.0.113.21');
+    for ($i = 1; $i < Uploads::UPLOADS_PER_HOUR; $i++) {
+        wedevstudios\quickforms\helpers\Compat::countHit($key, 3600);
+    }
+    $kept = $uploads->keepChecked($form, $form->document, [$field['uid'] => $files(2)], $errors, '203.0.113.21');
+    expect($kept[$field['uid']])->toHaveCount(1)
+        ->and(uploadRows($form))->toHaveCount(3);
+});
+
 it('keeps the files of answers saved for later while the link lasts, and only names in partial entries', function() {
     $form = claimForm();
     $field = claimField($form, 'receipts');

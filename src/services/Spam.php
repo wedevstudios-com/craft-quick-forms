@@ -13,6 +13,7 @@ use DateTime;
 use wedevstudios\quickforms\db\Table;
 use wedevstudios\quickforms\elements\Submission;
 use wedevstudios\quickforms\events\SpamCheckEvent;
+use wedevstudios\quickforms\helpers\Bounded;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\models\Form;
 use wedevstudios\quickforms\Plugin;
@@ -213,6 +214,8 @@ final class Spam extends Component
             foreach ($values as $uid => $value) {
                 $answers[$uid] = $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : $value;
             }
+            // A caught post's answers weren't checked: they're cut to a size a row can hold.
+            $answers = Bounded::answers($answers);
         }
         $now = Db::prepareDateForDb(new DateTime());
         Craft::$app->getDb()->createCommand()->insert(Table::SPAM, [

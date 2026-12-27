@@ -3,7 +3,7 @@
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
@@ -32,8 +32,8 @@ test('the core has no dependencies, and the scripts stay within their published 
   const gzipped = (file) => gzipSync(readFileSync(path.join(dist, file)), { level: 9 }).length;
   // Gzipped, as DEVELOPMENT.md publishes them: the core on every page with a form, the rest only when a form needs it.
   assert.ok(gzipped('quick-forms.js') < 7 * 1024, 'the core is under 7 KB');
-  const all = ['quick-forms.js', 'logic.js', 'fields/captcha.js', 'fields/items.js', 'fields/pages.js', 'fields/prefill.js', 'fields/rules.js'];
-  assert.ok(all.reduce((sum, file) => sum + gzipped(file), 0) < 30 * 1024, 'a form that uses everything loads under 30 KB');
+  const all = ['quick-forms.js', 'logic.js', ...readdirSync(path.join(dist, 'fields')).map((file) => `fields/${file}`)];
+  assert.ok(all.reduce((sum, file) => sum + gzipped(file), 0) < 35 * 1024, 'a form that uses everything loads under 35 KB');
 });
 
 test('hashes as SHA-256 does, for any length and any text', () => {

@@ -228,7 +228,8 @@
 }
 
 :where(.qf-results-table th, .qf-results-table td) {
-  padding: 0.25rem 0.5rem 0.25rem 0;
+  padding-block: 0.25rem;
+  padding-inline: 0 0.5rem;
   text-align: start;
   vertical-align: middle;
 }
@@ -263,12 +264,18 @@
 
 :where(.qf-affix-text:first-child) {
   border-inline-end: 0;
-  border-radius: var(--qf-radius) 0 0 var(--qf-radius);
+  border-start-start-radius: var(--qf-radius);
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+  border-end-start-radius: var(--qf-radius);
 }
 
 :where(.qf-affix-text:last-child) {
   border-inline-start: 0;
-  border-radius: 0 var(--qf-radius) var(--qf-radius) 0;
+  border-start-start-radius: 0;
+  border-start-end-radius: var(--qf-radius);
+  border-end-end-radius: var(--qf-radius);
+  border-end-start-radius: 0;
 }
 
 :where(.qf-heading) {
@@ -434,13 +441,15 @@
 }
 
 :where(.qf-table th) {
-  padding: 0 0.5rem 0.375rem 0;
+  padding-block: 0 0.375rem;
+  padding-inline: 0 0.5rem;
   font-weight: 600;
   text-align: start;
 }
 
 :where(.qf-table td) {
-  padding: 0 0.5rem 0.5rem 0;
+  padding-block: 0 0.5rem;
+  padding-inline: 0 0.5rem;
   vertical-align: top;
 }
 

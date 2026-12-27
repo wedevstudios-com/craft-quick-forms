@@ -112,6 +112,11 @@ try {
   const pageLinks = await panel.locator('a[href]').evaluateAll((links) => links.map((a) => a.href));
   report('the slide-out has its own page as a link', pageLinks.some((url) => pathOf(url) === pathOf(submissionUrl)));
   report('focus moves into the slide-out', await page.evaluate(() => document.activeElement?.closest('dialog.qf-panel') !== null));
+  // Its words come from the server, in the person's language, on Craft 6's index too, which runs only scripts in the head.
+  report('the slide-out has the server’s words', await page.evaluate(() => {
+    const words = window.QuickForms?.inboxWords;
+    return Boolean(words && Object.keys(words.formIds ?? {}).length > 0 && document.querySelector('dialog.qf-panel .qf-panel__close')?.textContent === words.close);
+  }));
   await axe('the slide-out', 'dialog.qf-panel');
 
   // A note, then a status, each sent from the slide-out, which shows them after.

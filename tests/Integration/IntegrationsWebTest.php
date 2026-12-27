@@ -88,18 +88,26 @@ it('shows a form’s integrations in the builder, without the site’s sections 
     });
 });
 
-it('says where an unsaved integration sends the answers', function() {
+it('says where an unsaved integration sends the answers, to people who may change it', function() {
     $this->withoutTransaction();
     withIntegratedForm(function($form, $integration) {
-        asUser(INTEG_EDITOR, function(string $name) use ($form, $integration) {
-            $document = $form->document;
-            $document['integrations'][0]['settings']['url'] = 'https://hooks.example.org/in';
-            [$status, $answer] = integPost($name, 'builder/integration-summary', ['formId' => $form->id, 'document' => json_encode($document), 'integration' => $integration['uid']]);
+        $document = $form->document;
+        $document['integrations'][0]['settings']['url'] = 'https://hooks.example.org/in';
+        $data = ['formId' => $form->id, 'document' => json_encode($document), 'integration' => $integration['uid']];
+        asUser([...INTEG_EDITOR, Permissions::EDIT_ADVANCED], function(string $name) use ($data) {
+            [$status, $answer] = integPost($name, 'builder/integration-summary', $data);
             expect($status)->toBe(200)
                 ->and($answer['text'])->toStartWith('All the answers go to hooks.example.org');
 
-            [$status] = integPost($name, 'builder/integration-summary', ['formId' => $form->id, 'document' => json_encode($document), 'integration' => '0f0f0f0f-0d1f-4a8e-9c47-2f61d5e3a710']);
+            [$status] = integPost($name, 'builder/integration-summary', ['integration' => '0f0f0f0f-0d1f-4a8e-9c47-2f61d5e3a710'] + $data);
             expect($status)->toBe(404);
+        });
+        // Changing an integration is an advanced setting: the summary is checked as a save would be, so it can't
+        // resolve a variable for someone who couldn't save it.
+        asUser(INTEG_EDITOR, function(string $name) use ($data, $integration) {
+            [$status, $answer] = integPost($name, 'builder/integration-summary', $data);
+            expect($status)->toBe(403)
+                ->and($answer['changes'] ?? [])->toContain('integrations.' . $integration['uid']);
         });
     });
 });

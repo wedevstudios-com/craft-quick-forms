@@ -274,6 +274,17 @@ export function renamePage(doc, index, label) {
  * down go through each row and each gap between rows in turn: a field beside others first gets a row of its own,
  * then joins the next row if there's room. Null when it can't go further.
  */
+/**
+ * Left and right as the person sees them: in a right-to-left language a row runs from the right, so ← moves a field
+ * later in it.
+ */
+export function onScreen(direction, rtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl') {
+  if (!rtl || (direction !== 'left' && direction !== 'right')) {
+    return direction;
+  }
+  return direction === 'left' ? 'right' : 'left';
+}
+
 export function stepTarget(doc, fieldUid, direction, perRow) {
   const where = locate(doc, fieldUid);
   if (!where) {

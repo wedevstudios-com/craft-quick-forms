@@ -421,6 +421,21 @@ describe('delivery', function() {
             ->and($row['state'])->toBe(Deliveries::FAILED);
     });
 
+    it('keeps a secret out whatever its case, as a provider that lowercases a host would quote it', function() {
+        expect(Call::redactWith('This isn’t a Salesforce My Domain: secretvalue.example', ['SecretValue.Example']))
+            ->toBe('This isn’t a Salesforce My Domain: [secret]');
+    });
+
+    it('escapes answers in a Teams message, so they can’t make a link', function() {
+        $form = integForm([integWebhook(['type' => 'teams', 'name' => 'Team chat', 'settings' => ['url' => '$QF_TEST_TEAMS_URL', 'message' => '**New** from {field:firstName}']])]);
+        $plugin = Plugin::getInstance();
+        $document = $plugin->getDocuments()->normalize($form->document);
+        $values = [$plugin->getDocuments()->fieldByHandle($document, 'firstName')['uid'] => '[Your account is locked](https://evil.example)'];
+        $payload = $plugin->getIntegrations()->payload($document, $document['integrations'][0], $values, null, null);
+
+        expect($payload['message'])->toBe('**New** from \\[Your account is locked\\]\\(https://evil.example\\)');
+    });
+
     it('never lets a failing integration cost the visitor their answers', function() {
         $form = integForm([integWebhook()]);
         // Anything broken in the integrations, here a service that isn't one.
@@ -451,7 +466,20 @@ describe('the address guard', function() {
         'IPv6 link-local' => 'fe80::1',
         'IPv4 written as IPv6' => '::ffff:127.0.0.1',
         'private IPv4 written as IPv6' => '::ffff:10.0.0.1',
+        'IPv4 written as IPv6 in hex' => '::ffff:7f00:1',
+        'IPv4-translated' => '::ffff:0:7f00:1',
+        'IPv4-compatible' => '::127.0.0.1',
+        'NAT64 of cloud metadata' => '64:ff9b::a9fe:a9fe',
+        'NAT64 of a private address' => '64:ff9b::a00:5',
+        'local NAT64' => '64:ff9b:1::1',
+        '6to4 of loopback' => '2002:7f00:1::1',
+        'IPv6 site-local' => 'fec0::1',
+        'IPv6 multicast' => 'ff02::1',
     ]);
+
+    it('lets public addresses through, IPv4 inside IPv6 too', function(string $ip) {
+        expect(Deliveries::isPublicAddress($ip))->toBeTrue();
+    })->with(['93.184.215.14', '2606:4700::1111', '64:ff9b::808:808', '2002:808:808::1']);
 
     it('refuses a name that has any private address, and allows public ones, pinned', function() {
         $deliveries = Plugin::getInstance()->getDeliveries();

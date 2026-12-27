@@ -51,6 +51,7 @@ Notes for working on the plugin. Not shipped (see `.gitattributes`).
 | The "Add to cart" field with Commerce (Craft 5): the variants with their price, how many, a variant not on sale refused beside the field, the form sent with the script, and the cart's line item with the answers as its options, with axe | `CART_DB=craft_dev node tests/browser/cart-check.mjs http://localhost:8080` |
 | The import screen on the lab site: each plugin's forms listed, a dry run of one form and its report, the import in the background and its report, with axe on both | `QF_DEV_PASSWORD=… node tests/browser/import-check.mjs http://localhost:8087 qf-admin` |
 | The index and exports with 100,000 submissions, against their budgets (skipped without the variable) | `QF_BENCH=1 vendor/bin/pest tests/Bench`, and the same with `php tests/pest-craft6` |
+| What a page loads for each field type, the queries of a page and a post, and a form at the field limit, against their budgets (`QF_WEIGHTS=1` prints the weights) | `vendor/bin/pest tests/Integration/BudgetsTest.php` |
 | Real delivery over SMTP into Mailpit, through each way a site sends (skipped without the variable) | `QF_MAILPIT=127.0.0.1:1126:8126 vendor/bin/pest --filter=MailDelivery`, and the same with `php tests/pest-craft6` |
 
 The form pages of the test site (`tests/_craft/templates/qf`) are linked into both development sites by
@@ -271,7 +272,7 @@ Tested in `tests/Integration/MailDeliveryTest.php`, against a Mailpit container
   before the next key press, because a card moved to another row is drawn again. The shortcuts' listener is set in
   a layout effect too: set in a plain effect, a key pressed just after a dialog closed still went to the listener
   that thought it open.
-- **Size budget:** `builder.js` at most 110 KB (32 KB gzipped), `builder.css` at most 20 KB, checked by
+- **Size budget:** `builder.js` at most 135 KB (40 KB gzipped) since phase 13, `builder.css` at most 20 KB, checked by
   `tests/js/builder.test.mjs`. At phase 4 they were about 55 KB (19 KB gzipped) and 10 KB; phase 5 added conditions
   and the form's own evaluator, which checks formulas as they're typed: about 83 KB (27 KB gzipped) and 12 KB.
 - **Preview:** the server renders the unsaved document in the plain theme as a whole page, shown in a frame with
@@ -806,6 +807,52 @@ Tested in `tests/Integration/MailDeliveryTest.php`, against a Mailpit container
   post's answer or a payment's outcome; `Forms::changed()` refreshes the form's tag. PHPStan reads
   `tests/phpstan/blitz.php` for the few Blitz classes it calls. Checked on the lab: the order page is tagged, and
   saving the form makes the page again with the change.
+
+## Security, budgets and right-to-left languages (phase 15)
+
+- **Security review.** Three read-only reviews covered every controller action, route, GraphQL resolver, MCP tool,
+  importer, upload, outgoing request and payment step. Each finding was fixed with a test or accepted with a reason;
+  the record, with the accepted ones, is `Quick Form security review.md` beside the development plan. What came of
+  it:
+  - an AI draft is always saved as a new form;
+  - a notification's sender takes an environment variable only from an admin, and previews and test emails are
+    checked as a save is;
+  - files kept after a failed post count against the hourly limit, at most the field's `maxFiles`;
+  - a product answer must be one the field sells;
+  - payment forms can't let people change their answers, and an amount can't come from a hidden field;
+  - the scanner, keys and payment providers are admin-only, and `allowPrivateWebhooks` comes only from the config
+    file;
+  - Teams messages escape Markdown, the address guard decodes IPv4 inside IPv6, and redaction ignores case;
+  - `helpers\Bounded` caps unchecked answers in drafts and spam rows, and draft writes are capped per hour;
+  - headless posts keep no user, and edit links lose their token in the email log and previews;
+  - export profiles belong to their maker, restoring by import needs Delete forms, and the MCP read tool hides
+    notifications and integrations from people who can't edit forms;
+  - a provider's refusal is kept for the log, not shown, and unsigned Mollie notices are capped.
+- **Markup everywhere.** `MarkupEverywhereTest` puts `Inert::PAYLOAD` (a script, an image with `onerror`, a link to
+  `javascript:` and Twig) in every field type's label, instructions and options, in the answers, a note and an email.
+  It crawls every control panel screen it can reach from the section (40 and more, and the slide-out) on Craft 5 and
+  Craft 6, and the site's page, and fails if any of it runs or is drawn as markup. It found the edit page printing
+  labels raw on Craft 5, whose field macros print `label` as HTML: `Compat::cpFieldLabel()` encodes them there.
+- **Foreign keys.** `PluginLifecycleTest` uninstalls another plugin (Commerce on Craft 5; Craft 6's uninstall events
+  and project config otherwise) and checks the plugin's foreign keys are all still there.
+- **Budgets.** `BudgetsTest` renders a form of each field type and finds the scripts it loads as `modulesOf()` does;
+  checks the queries of showing a form (5) and taking a post (40); and saves, shows and takes a form at the 500-field
+  limit in time and with the same queries. Weights go to `.test-runs/front-weights.json` (`QF_WEIGHTS=1` prints the
+  table); `docs/performance.md` publishes them with the 100,000-submission figures. `front.test.mjs` keeps every
+  module together under 35 KB gzipped. The field limit stays at 500: PHP's default `max_input_vars` of 1,000 would
+  drop answers above it.
+- **Interface text.** `InterfaceTextTest` fails on text in a Twig template that doesn't go through `|t` (Twig tags,
+  `{% js %}` blocks and code samples left out), and `builder.test.mjs` on text written into the builder's JSX; both
+  were clean. On Craft 6 the slide-out's words now come from a `{% js at head %}` block (`inboxWords`), as Craft 6
+  holds end-of-body scripts on its element index until `Craft.whenReady`, which never fires there: before, the
+  slide-out was in English for everyone on Craft 6. `inbox-check.mjs` checks the words arrive on both.
+- **Right-to-left.** Every stylesheet uses logical sides (`margin-inline-start`, `inset-inline-end`,
+  `text-align: start`, `float: inline-end`), and `InterfaceTextTest` fails on a physical left or right. The slide-out
+  opens from the left, with its shadow mirrored. In the builder, Alt+← and Alt+→ and the menu's "Move left" and
+  "Move right" follow what's on screen (`onScreen()` in `model.js`). Text inputs and answers have `dir="auto"`, and
+  paths and IP addresses are isolated with `<bdi>`, so a line in another script reads the right way. Checked with
+  screenshots of a form, the builder and the slide-out with `dir="rtl"` and Craft's `rtl` body class.
+- **Not covered.** No Craft Cloud sandbox was available; cached pages are covered by the Blitz lab and Craft 6.
 
 ## Repository
 

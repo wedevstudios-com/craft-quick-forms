@@ -79,7 +79,7 @@ final class SettingsController extends BaseController
         $isAdmin = (bool)$this->user()->admin;
         $settings = [];
         foreach ($current->getAttributes() as $name => $value) {
-            if (!array_key_exists($name, $posted) || (!$isAdmin && in_array($name, Settings::ADMIN_ONLY, true))) {
+            if (!array_key_exists($name, $posted) || in_array($name, Settings::CONFIG_ONLY, true) || (!$isAdmin && in_array($name, Settings::ADMIN_ONLY, true))) {
                 $settings[$name] = $value;
                 continue;
             }
@@ -281,7 +281,7 @@ final class SettingsController extends BaseController
                 'webhookUrl' => $payments->webhookUrl($handle),
             ];
         }
-        $readOnly = !$this->allowsAdminChanges();
+        $readOnly = !$this->allowsAdminChanges() || !$this->user()->admin;
         $screen = $this->asCpScreen()
             ->title(Craft::t('quick-forms', 'Payments'))
             ->selectedSubnavItem('settings')
@@ -290,6 +290,7 @@ final class SettingsController extends BaseController
                 'settings' => $settings,
                 'gateways' => $gateways,
                 'readOnly' => $readOnly,
+                'isAdmin' => (bool)$this->user()->admin,
             ]);
         if (!$readOnly) {
             $screen->action('quick-forms/settings/save-payments');
@@ -301,6 +302,8 @@ final class SettingsController extends BaseController
     public function actionSavePayments(): ?YiiResponse
     {
         $this->requireAdminChanges();
+        // Payment providers take money into an account: only admins choose them.
+        $this->requireAdmin(false);
         $plugin = Plugin::getInstance();
         $posted = (array)$this->request->getBodyParam('gateways', []);
         $gateways = [];

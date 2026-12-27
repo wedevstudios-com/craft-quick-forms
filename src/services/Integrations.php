@@ -372,7 +372,7 @@ final class Integrations extends Component
             'fields' => $fields,
             'answers' => $this->answers($document, $values),
             'labels' => $this->labels($document),
-            'message' => is_string($message) && $message !== '' ? $placeholders->resolve($message, $context) : null,
+            'message' => is_string($message) && $message !== '' ? $placeholders->resolve($message, $context, $this->provider((string)$integration['type'])?->messageFormat() ?? Placeholders::TEXT) : null,
             'form' => ['uid' => $document['uid'], 'handle' => $document['handle'], 'name' => $document['name']],
             'submission' => $submission !== null ? [
                 'id' => (int)$submission->id,

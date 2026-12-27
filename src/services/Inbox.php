@@ -499,13 +499,14 @@ final class Inbox extends Component
 
     /**
      * Whether a field's answer stays as it is when the answers are edited: files and signatures, which only come
-     * with a visitor's post.
+     * with a visitor's post, and products, which went to the cart as they were.
      *
      * @param array<string, mixed> $field
      */
     public static function keepsAnswer(array $field): bool
     {
-        return in_array($field['type'] ?? '', ['file', 'signature'], true);
+        // A product went to the cart as it was first chosen.
+        return in_array($field['type'] ?? '', ['file', 'signature', 'product'], true);
     }
 
     /**
@@ -546,6 +547,10 @@ final class Inbox extends Component
         if (!is_string($token) || preg_match('/^[A-Za-z0-9_-]{32}$/', $token) !== 1 || !($form->document['settings']['allowEditing'] ?? false)) {
             return null;
         }
+        // A payment was worked out from the answers: they can't change after it.
+        if (Plugin::getInstance()->getPayments()->fieldOf($form->document) !== null) {
+            return null;
+        }
         $raw = base64_decode(strtr($token, '-_', '+/'), true);
         if ($raw === false || strlen($raw) !== 24) {
             return null;
@@ -578,6 +583,15 @@ final class Inbox extends Component
         $origin = preg_match('#^(https?://[^/]+)#i', $base, $match) === 1 ? $match[1] : $base;
 
         return $origin . $page . '#qf-edit=' . substr((string)$form->uid, 0, 8) . '.' . $this->editToken($submission);
+    }
+
+    /**
+     * Text with the tokens of links to change answers taken out: for copies of emails that people other than the
+     * visitor read, such as the email log and previews. Anyone with a token could change the answers.
+     */
+    public static function withoutEditTokens(string $text): string
+    {
+        return (string)preg_replace('/(#qf-edit=)[A-Za-z0-9]{8}\.[A-Za-z0-9_-]{32}/', '$1…', $text);
     }
 
     private function editSignature(string $data, string $uid): string

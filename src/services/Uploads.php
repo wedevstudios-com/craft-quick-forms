@@ -322,12 +322,8 @@ final class Uploads extends Component
         if ($stamp['status'] !== 'ok' || (isset($qf['url']) && $qf['url'] !== '')) {
             return [400, ['success' => false, 'message' => Craft::t('quick-forms', 'We couldn’t check your answers. Reload the page and try again.')]];
         }
-        $key = 'upload|' . $form->uid . '|' . ($ip !== null ? $plugin->getTokens()->fingerprint($ip) : '');
-        if ($ip !== null && Compat::hits($key, 3600) >= self::UPLOADS_PER_HOUR) {
+        if (!$this->countUpload($form, $ip)) {
             return [429, ['success' => false, 'message' => Craft::t('quick-forms', 'Too many files have been sent from your connection in the last hour. Try again later.')]];
-        }
-        if ($ip !== null) {
-            Compat::countHit($key, 3600);
         }
         $files = Compat::uploadedFiles('file');
         if (count($files) !== 1) {
@@ -340,6 +336,24 @@ final class Uploads extends Component
         $stored = $this->store($form, $field, $checked);
 
         return [200, ['success' => true, 'token' => $stored['token'], 'name' => $stored['name'], 'size' => self::size($stored['size'])]];
+    }
+
+    /**
+     * Counts a file a visitor sends against the limit per connection and form: false once the hour's limit is
+     * reached.
+     */
+    private function countUpload(Form $form, ?string $ip): bool
+    {
+        if ($ip === null) {
+            return true;
+        }
+        $key = 'upload|' . $form->uid . '|' . Plugin::getInstance()->getTokens()->fingerprint($ip);
+        if (Compat::hits($key, 3600) >= self::UPLOADS_PER_HOUR) {
+            return false;
+        }
+        Compat::countHit($key, 3600);
+
+        return true;
     }
 
     /**
@@ -405,17 +419,21 @@ final class Uploads extends Component
      * @param array<string, mixed> $errors By field UID
      * @return array<string, mixed>
      */
-    public function keepChecked(Form $form, array $document, array $values, array $errors): array
+    public function keepChecked(Form $form, array $document, array $values, array $errors, ?string $ip = null): array
     {
         foreach ($this->fileFields($document) as $uid => $field) {
             if ($field['type'] !== 'file' || !is_array($values[$uid] ?? null)) {
                 continue;
             }
             $kept = [];
+            // No more than the field takes, each counted as a file the script sends is: a post that fails its
+            // checks over and over can't fill the volume.
+            $room = max(1, (int)($field['settings']['maxFiles'] ?? 1));
             foreach ($values[$uid] as $item) {
                 if (is_string($item)) {
                     $kept[] = $item;
-                } elseif ($item instanceof IncomingFile && $this->volume() !== null) {
+                } elseif ($item instanceof IncomingFile && $this->volume() !== null && $room > 0 && $this->countUpload($form, $ip)) {
+                    $room--;
                     $checked = $this->inspect($field, $item);
                     if ($checked['errors'] === []) {
                         $kept[] = $this->store($form, $field, $checked)['token'];

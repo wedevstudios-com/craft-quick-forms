@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n.js';
 import { drag } from '../drag.js';
-import { canPlace, stepTarget } from '../model.js';
+import { canPlace, onScreen, stepTarget } from '../model.js';
 
 /**
  * One page of the form: its rows of fields, with places to drop fields between and beside them while something is
@@ -211,7 +211,7 @@ function FieldCard(props) {
     if (isMoving) {
       if (arrows[event.key]) {
         event.preventDefault();
-        onStep(field.uid, arrows[event.key]);
+        onStep(field.uid, onScreen(arrows[event.key]));
       } else if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
         onEndMove(true);
@@ -226,7 +226,7 @@ function FieldCard(props) {
     const mod = event.metaKey || event.ctrlKey;
     if (event.altKey && arrows[event.key]) {
       event.preventDefault();
-      onStep(field.uid, arrows[event.key]);
+      onStep(field.uid, onScreen(arrows[event.key]));
     } else if (event.key === 'Enter') {
       event.preventDefault();
       onOpen(field.uid);
@@ -286,13 +286,13 @@ function FieldMenu({ field, label, locked, doc, page, config, onStep, onStartMov
   const [open, setOpen] = useState(false);
   const button = useRef(null);
   const menu = useRef(null);
-  const can = (direction) => stepTarget(doc, field.uid, direction, config.limits.perRow) !== null;
+  const can = (direction) => stepTarget(doc, field.uid, onScreen(direction), config.limits.perRow) !== null;
   const items = [
     { label: t('Move with the keyboard'), hint: 'M', run: () => onStartMove(field.uid) },
     { label: t('Move up'), hint: 'Alt+↑', run: () => onStep(field.uid, 'up'), disabled: !can('up') },
     { label: t('Move down'), hint: 'Alt+↓', run: () => onStep(field.uid, 'down'), disabled: !can('down') },
-    { label: t('Move left'), hint: 'Alt+←', run: () => onStep(field.uid, 'left'), disabled: !can('left') },
-    { label: t('Move right'), hint: 'Alt+→', run: () => onStep(field.uid, 'right'), disabled: !can('right') },
+    { label: t('Move left'), hint: 'Alt+←', run: () => onStep(field.uid, onScreen('left')), disabled: !can('left') },
+    { label: t('Move right'), hint: 'Alt+→', run: () => onStep(field.uid, onScreen('right')), disabled: !can('right') },
     ...doc.pages.map((item, index) => (index === page ? null : {
       label: t('Move to page {num}: {name}', { num: index + 1, name: item.label || t('Page {num}', { num: index + 1 }) }),
       run: () => onMoveToPage(field.uid, index),

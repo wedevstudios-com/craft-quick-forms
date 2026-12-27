@@ -80,7 +80,9 @@ it('brings a form back from the trash when its file is imported', function() {
     $file = formFiles()->export($form);
     Plugin::getInstance()->getForms()->delete($form);
 
-    expect(formFiles()->import($file)['form']->isTrashed())->toBeFalse();
+    expect(fn() => formFiles()->import($file, mayRestore: false))->toThrow(InvalidFormException::class, 'Only people who may delete forms can bring it back.')
+        ->and(Plugin::getInstance()->getForms()->getByUid($form->uid, true)->isTrashed())->toBeTrue()
+        ->and(formFiles()->import($file)['form']->isTrashed())->toBeFalse();
 });
 
 it('makes the translations what the file says', function() {

@@ -116,7 +116,8 @@
   margin-bottom: 10px;
 }
 .qf-starter p {
-  margin: 2px 0 0 26px;
+  margin-block: 2px 0;
+  margin-inline: 26px 0;
 }
 
 /* Craft 6 stacks radio buttons 23px apart; a little more keeps each one a 24px target. */
@@ -210,7 +211,7 @@
 }
 .qf-inline-form {
   display: inline-block;
-  margin-left: 8px;
+  margin-inline-start: 8px;
 }
 .qf-email > .qf-actions {
   display: flex;
@@ -240,7 +241,8 @@
   color: #8a1414;
 }
 .qf-connect ol {
-  margin: 0 0 16px 1.5em;
+  margin-block: 0 16px;
+  margin-inline: 1.5em 0;
   list-style: decimal;
 }
 .qf-connect ol li {
@@ -322,14 +324,14 @@
 .qf-sub__note {
   margin: 0 0 12px;
   padding: 10px 12px;
-  border-left: 3px solid var(--gray-300, #cdd8e4);
+  border-inline-start: 3px solid var(--gray-300, #cdd8e4);
   background: var(--gray-050, #f3f7fc);
 }
 .qf-sub__note--reply {
-  border-left-color: var(--blue-500, #2563eb);
+  border-inline-start-color: var(--blue-500, #2563eb);
 }
 .qf-sub__note--approval {
-  border-left-color: var(--green-500, #10b981);
+  border-inline-start-color: var(--green-500, #10b981);
 }
 .qf-sub__note-head {
   margin: 0 0 4px;
@@ -375,17 +377,18 @@
   justify-content: space-between;
   gap: 8px 16px;
   margin: 0 0 4px;
-  padding-right: 88px;
+  padding-inline-end: 88px;
 }
 .qf-sub__title {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-/* The inbox's slide-out: a modal panel on the right of the submissions index. */
+/* The inbox's slide-out: a modal panel at the end of the line (on the right, or the left in right-to-left languages). */
 .qf-panel {
   position: fixed;
-  inset: 0 0 0 auto;
+  inset-block: 0;
+  inset-inline: auto 0;
   width: min(880px, 100vw);
   max-width: 100vw;
   height: 100dvh;
@@ -397,13 +400,17 @@
   background: var(--white, #fff);
   color: inherit;
 }
+/* In a right-to-left language the panel is on the left, and its shadow falls the other way. */
+[dir='rtl'] .qf-panel {
+  box-shadow: 8px 0 32px rgb(0 0 0 / 0.2);
+}
 .qf-panel::backdrop {
   background: rgb(31 41 51 / 0.35);
 }
 .qf-panel__close {
   position: absolute;
   top: 16px;
-  right: 16px;
+  inset-inline-end: 16px;
   z-index: 1;
 }
 .qf-panel__body {
@@ -470,7 +477,7 @@ html.qf-panel-open {
 }
 .qf-translations__import input[type="file"] {
   max-width: 100%;
-  margin-right: 10px;
+  margin-inline-end: 10px;
 }
 .qf-translations {
   margin-bottom: 24px;
@@ -640,7 +647,8 @@ html.qf-panel-open {
   white-space: pre;
 }
 .qf-list {
-  margin: 0 0 12px 1.5em;
+  margin-block: 0 12px;
+  margin-inline: 1.5em 0;
   list-style: disc;
 }
 
@@ -674,7 +682,7 @@ html.qf-panel-open {
 }
 .qf-spam__reasons {
   margin: 0;
-  padding-left: 1.2em;
+  padding-inline-start: 1.2em;
   list-style: disc;
 }
 .qf-spam__actions {
@@ -682,7 +690,8 @@ html.qf-panel-open {
 }
 .qf-spam__actions form {
   display: inline-block;
-  margin: 0 4px 4px 0;
+  margin-block: 0 4px;
+  margin-inline: 0 4px;
 }
 .qf .qf-history__date {
   font-weight: normal;
@@ -704,14 +713,14 @@ html.qf-panel-open {
 /* AI: the draft of a new form, translations and summaries */
 .qf-ai__fields {
   margin: 0 0 16px;
-  padding-left: 1.6em;
+  padding-inline-start: 1.6em;
   list-style: decimal;
 }
 .qf-ai__fields li {
   margin: 0 0 8px;
 }
 .qf-ai__actions .btn + .btn {
-  margin-left: 6px;
+  margin-inline-start: 6px;
 }
 .qf-ai-translate {
   margin: 0 0 20px;
@@ -725,6 +734,6 @@ html.qf-panel-open {
 .qf-ai-summary {
   margin: 0 0 20px;
   padding: 10px 16px;
-  border-left: 3px solid #606d7b;
+  border-inline-start: 3px solid #606d7b;
   background: #f3f7fc;
 }

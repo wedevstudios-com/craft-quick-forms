@@ -415,6 +415,20 @@ it('refuses a forged notification without asking the provider about it', functio
     expect($fetched)->toBe([]);
 })->with('gateways');
 
+it('asks Mollie about a payment only so often for notifications that prove nothing', function() {
+    $scenario = ($this->setUp)('mollie');
+    $result = pfSubmit(pfForm(['gateway' => 'mollie']));
+    $payment = pfPayment($result);
+    $this->payments->start($payment);
+    $payment = ($this->reload)($payment);
+    $before = count($this->fake->requests);
+
+    for ($i = 0; $i < Payments::UNSIGNED_NOTICES_PER_HOUR + 5; $i++) {
+        expect($this->payments->handleWebhook('mollie', ($scenario['notify'])($this->fake, $payment, '', true)))->toBe(200);
+    }
+    expect(count($this->fake->requests) - $before)->toBe(Payments::UNSIGNED_NOTICES_PER_HOUR);
+});
+
 it('marks a declined payment as failed, and lets the visitor try again with a new page', function(string $handle) {
     $scenario = ($this->setUp)($handle);
     $form = pfForm(['gateway' => $handle]);
@@ -511,6 +525,13 @@ it('works out the amount from the answers on the server, and refuses one that wa
     // A calculation, worked out again on the server: the browser's total counts for nothing.
     $form = pfForm(['amountField' => 'total'], [], [$quantity, $total], 'tickets');
     expect(pfPayment(pfSubmit($form, ['tickets' => '3', 'total' => '0.01']))['amount'])->toBe(3750);
+
+    // But not from a hidden field, which a visitor can change, even through another calculation.
+    $price = Forms::field('hidden', 'price', 'Price', ['default' => '25']);
+    $sum = Forms::field('calculation', 'sum', 'Sum', ['formula' => '{price} * 2']);
+    $due = Forms::field('calculation', 'due', 'Due', ['formula' => '{sum} + 1']);
+    $errors = Plugin::getInstance()->getDocuments()->check(pfDocument(['amountField' => 'due'], [], [$price, $sum, $due], 'hidden'));
+    expect(implode(' ', $errors))->toContain('can’t be worked out from a hidden field');
 });
 
 it('takes no payment the provider says is for another amount', function() {
@@ -602,8 +623,18 @@ it('refuses to save a payment form that card testers could use, or that can’t 
     $paymentPath = 'pages.0.rows.8.fields.0';
 
     expect($documents->check(pfDocument()))->toBe([]);
-    $errors = $documents->check(pfDocument([], ['storeData' => false, 'honeypot' => false, 'proofOfWork' => false, 'minSeconds' => 0, 'rateLimit' => 0, 'acceptWithoutScript' => true]));
-    expect(array_keys($errors))->toContain('settings.storeData', 'settings.honeypot', 'settings.proofOfWork', 'settings.minSeconds', 'settings.rateLimit', 'settings.acceptWithoutScript');
+    $errors = $documents->check(pfDocument([], ['storeData' => false, 'honeypot' => false, 'proofOfWork' => false, 'minSeconds' => 0, 'rateLimit' => 0, 'acceptWithoutScript' => true, 'allowEditing' => true]));
+    expect(array_keys($errors))->toContain('settings.storeData', 'settings.honeypot', 'settings.proofOfWork', 'settings.minSeconds', 'settings.rateLimit', 'settings.acceptWithoutScript', 'settings.allowEditing');
+
+    // A link to change the answers a payment was worked out from never works, whatever the form says.
+    $form = Plugin::getInstance()->getForms()->save(pfDocument(), 'console');
+    $submission = new wedevstudios\quickforms\elements\Submission(['formId' => $form->id, 'formVersion' => $form->version, 'title' => 'x']);
+    Craft::$app->getElements()->saveElement($submission, false);
+    $token = Plugin::getInstance()->getInbox()->editToken($submission);
+    $document = $form->document;
+    $document['settings']['allowEditing'] = true;
+    $editable = new wedevstudios\quickforms\models\Form($form->id, $form->uid, $form->handle, $form->name, $form->groupName, $form->status, $document, $form->version, $form->dateCreated, $form->dateUpdated, null);
+    expect(Plugin::getInstance()->getInbox()->submissionForEditToken($editable, $token))->toBeNull();
 
     // Two payments, an amount from a field that can't hold one, an email from a field that isn't one.
     $doc = pfDocument(['amountField' => 'message']);
@@ -680,6 +711,20 @@ it('keeps why a payment couldn’t start, for the visitor and the submission', f
     $payment = ($this->reload)($payment);
     expect($payment)->toMatchArray(['state' => Payments::NEW, 'attempts' => 0, 'error' => 'This form can’t take payments at the moment.'])
         ->and($this->payments->shownAfterPaying($form, $this->payments->token($payment))['message'])->toContain('can’t take payments at the moment');
+});
+
+it('tells the visitor a provider refused, but not what it said, which is for staff in the logs', function() {
+    $scenario = ($this->setUp)('stripe');
+    $form = pfForm();
+    $payment = pfPayment(pfSubmit($form));
+    $this->fake->instead('POST', $scenario['createPath'], static fn() => [401, ['error' => ['message' => 'Invalid API Key provided: sk_test_****wxyz']]]);
+
+    expect(fn() => $this->payments->start($payment))->toThrow(GatewayException::class, 'sk_test_****wxyz');
+    $payment = ($this->reload)($payment);
+    $shown = $this->payments->shownAfterPaying($form, $this->payments->token($payment))['message'];
+    expect($payment['error'])->toBe('Stripe refused the request. Why is in Craft’s logs.')
+        ->and($shown)->toContain('Stripe refused the request.')
+        ->and($shown)->not->toContain('sk_test');
 });
 
 it('finds payments whose notification never came, and closes pages left unpaid', function() {

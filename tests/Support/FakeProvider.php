@@ -50,6 +50,16 @@ final class FakeProvider
     }
 
     /**
+     * Answers a request in place of the route that answers it now, as when a provider starts refusing.
+     */
+    public function instead(string $method, string $pattern, callable $handler): self
+    {
+        array_unshift($this->routes, ['method' => $method, 'pattern' => $pattern, 'handler' => $handler]);
+
+        return $this;
+    }
+
+    /**
      * @return list<array{method: string, url: string, headers: array<string, string>, body: string}>
      */
     public function requestsTo(string $method, string $pathPattern): array

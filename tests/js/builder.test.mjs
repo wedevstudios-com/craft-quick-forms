@@ -11,7 +11,7 @@ import { gzipSync } from 'node:zlib';
 import { check } from '../../builder/src/check.js';
 import {
   addField, addPage, canPlace, copyOf, errorKeys, fieldsOf, locate, makeHandle, moveField, movePage, newField,
-  placeAfter, removeField, removePage, stepTarget, updateField,
+  onScreen, placeAfter, removeField, removePage, stepTarget, updateField,
 } from '../../builder/src/model.js';
 import { init, isDirty, reducer } from '../../builder/src/state.js';
 
@@ -84,6 +84,11 @@ test('steps a field by keyboard the way the arrow keys say', () => {
   assert.equal(layout(step(start, 'e', 'up')), 'a+b / c / d / e | ');
   assert.equal(layout(step(start, 'a', 'pageDown')), 'b / c / d | e / a');
   assert.equal(step(start, 'a', 'pageUp'), null);
+  // In a right-to-left language a row runs from the right: ← moves a field later in it, → earlier.
+  assert.equal(layout(step(start, 'a', onScreen('left', true))), 'b+a / c / d | e');
+  assert.equal(layout(step(start, 'b', onScreen('right', true))), 'b+a / c / d | e');
+  assert.equal(onScreen('up', true), 'up');
+  assert.equal(onScreen('left', false), 'left');
   // A full row isn't joined: the field goes to a row of its own after it.
   const full = doc([[field('a'), field('b'), field('c'), field('d')], [field('e')]]);
   assert.equal(layout(step(full, 'e', 'up')), 'e / a+b+c+d', 'up past a full row');
@@ -222,6 +227,29 @@ test('the server translates every text the builder shows', () => {
   for (const file of ['App.jsx', 'components/Canvas.jsx', 'components/Panel.jsx', 'components/Dialogs.jsx', 'components/CheckPanel.jsx', 'components/Palette.jsx']) {
     assert.doesNotMatch(readFileSync(path.join(root, 'builder/src', file), 'utf8'), /\bt\((?!'|finding\.message)/, `${file} translates something that isn’t a plain string`);
   }
+});
+
+test('writes no text people read into the builder’s markup, only through t()', () => {
+  const found = [];
+  const walk = (dir) => {
+    for (const name of readdirSync(dir)) {
+      const file = path.join(dir, name);
+      if (statSync(file).isDirectory()) {
+        walk(file);
+      } else if (/\.jsx$/.test(name)) {
+        const source = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+        // Text between tags, and attributes people read, given as plain strings.
+        for (const match of source.matchAll(/>([^<>{}\n;()=&|]*\p{L}{2,}[^<>{}\n;()=&|]*)</gu)) {
+          found.push(`${name}: ${match[1].trim()}`);
+        }
+        for (const match of source.matchAll(/\b(title|aria-label|aria-description|placeholder|alt|label)="([^"]*\p{L}{2,}[^"]*)"/gu)) {
+          found.push(`${name}: ${match[1]}="${match[2]}"`);
+        }
+      }
+    }
+  };
+  walk(path.join(root, 'builder/src'));
+  assert.deepEqual(found, []);
 });
 
 test('the bundle stays within its size budget', () => {

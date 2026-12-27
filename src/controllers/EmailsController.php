@@ -9,6 +9,7 @@ use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\helpers\Permissions;
 use wedevstudios\quickforms\Plugin;
 use wedevstudios\quickforms\services\Emails;
+use wedevstudios\quickforms\services\Inbox;
 use wedevstudios\quickforms\web\Access;
 use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
@@ -64,6 +65,12 @@ class EmailsController extends BaseController
         $email = $this->email($emailId);
         $plugin = Plugin::getInstance();
         $form = $email['formId'] !== null ? $plugin->getForms()->getById($email['formId'], true) : null;
+        // The visitor's link to change their answers is theirs: the log shows it without its token.
+        foreach (['htmlBody', 'textBody'] as $body) {
+            if (is_string($email[$body] ?? null)) {
+                $email[$body] = Inbox::withoutEditTokens($email[$body]);
+            }
+        }
 
         return $this->asCpScreen()
             ->title($email['subject'] !== '' ? $email['subject'] : Craft::t('quick-forms', 'Email {id}', ['id' => $email['id']]))

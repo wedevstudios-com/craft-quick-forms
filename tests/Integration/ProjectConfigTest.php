@@ -82,19 +82,40 @@ it('saves the settings, unless admin changes are off', function() {
                 ->and($save(['defaultRetentionDays' => 30, 'theme' => 'plain'], 'locked'))->toBe(403)
                 ->and($stored())->toEqualCanonicalizing(['90', 'true', '"bootstrap"', 'false']);
 
-            // The spam settings, with secrets only as environment variables.
-            $spam = ['blockedWords' => "casino\ncheap pills", 'maxLinks' => 5, 'turnstileSiteKey' => '0x4AAA', 'turnstileSecretKey' => '$TURNSTILE_SECRET'];
+            // The spam settings. Keys, the virus scanner and the private-network switch aren't this user's to change.
+            $spam = ['blockedWords' => "casino\ncheap pills", 'maxLinks' => 5, 'turnstileSiteKey' => '$CRAFT_SECURITY_KEY', 'virusScanner' => 'tcp://scanner.example.com:3310', 'allowPrivateWebhooks' => true];
             expect($save(['defaultRetentionDays' => 90, 'theme' => 'plain'] + $spam))->toBe(200)
-                ->and($save(['defaultRetentionDays' => 90, 'theme' => 'plain', 'turnstileSecretKey' => 'written-out']))->toBe(400)
                 ->and($save(['defaultRetentionDays' => 90, 'theme' => 'plain', 'spamRetentionDays' => 0]))->toBe(400);
+            $values = (new craft\db\Query())->select(['path', 'value'])->from('{{%projectconfig}}')->where(['like', 'path', 'plugins.quick-forms.settings.%', false])->pairs();
+            expect(json_decode($values['plugins.quick-forms.settings.blockedWords']))->toBe("casino\ncheap pills")
+                ->and(json_decode($values['plugins.quick-forms.settings.maxLinks']))->toBe(5)
+                ->and(json_decode($values['plugins.quick-forms.settings.turnstileSiteKey']))->toBe($before['turnstileSiteKey'])
+                ->and(json_decode($values['plugins.quick-forms.settings.virusScanner']))->toBe($before['virusScanner'])
+                ->and(json_decode($values['plugins.quick-forms.settings.allowPrivateWebhooks']))->toBeFalse();
+            // Nor are payment providers.
+            expect(Web::cp($name, 'actions/quick-forms/settings/save-payments', json: ['gateways' => []])->getStatusCode())->toBe(403);
+        } finally {
+            expect($save($before))->toBe(200);
+        }
+    }));
+});
+
+it('lets admins set keys, as environment variables only, but never the private-network switch', function() {
+    $this->withoutTransaction();
+    asAdmin(fn(string $name) => lettingTheServerSave(function() use ($name) {
+        $save = static fn(array $settings): int => Web::cp($name, 'actions/quick-forms/settings/save', json: ['settings' => $settings])->getStatusCode();
+        $before = Plugin::getInstance()->getSettings()->getAttributes();
+        try {
+            expect($save(['turnstileSiteKey' => '0x4AAA', 'turnstileSecretKey' => '$TURNSTILE_SECRET', 'allowPrivateWebhooks' => true]))->toBe(200)
+                ->and($save(['turnstileSecretKey' => 'written-out']))->toBe(400);
             // Without JavaScript, the screen comes back with what was typed and the reason it wasn't saved.
-            $page = (string)Web::cp($name, 'quick-forms/settings', form: ['action' => 'quick-forms/settings/save', 'settings' => ['defaultRetentionDays' => 90, 'theme' => 'plain', 'turnstileSecretKey' => 'written-out']])->getBody();
+            $page = (string)Web::cp($name, 'quick-forms/settings', form: ['action' => 'quick-forms/settings/save', 'settings' => ['turnstileSecretKey' => 'written-out']])->getBody();
             expect($page)->toContain('such as $TURNSTILE_SECRET_KEY')
                 ->and($page)->toContain('written-out');
             $values = (new craft\db\Query())->select(['path', 'value'])->from('{{%projectconfig}}')->where(['like', 'path', 'plugins.quick-forms.settings.%', false])->pairs();
-            expect(json_decode($values['plugins.quick-forms.settings.blockedWords']))->toBe("casino\ncheap pills")
-                ->and(json_decode($values['plugins.quick-forms.settings.turnstileSecretKey']))->toBe('$TURNSTILE_SECRET')
-                ->and(json_decode($values['plugins.quick-forms.settings.maxLinks']))->toBe(5);
+            expect(json_decode($values['plugins.quick-forms.settings.turnstileSecretKey']))->toBe('$TURNSTILE_SECRET')
+                ->and(json_decode($values['plugins.quick-forms.settings.turnstileSiteKey']))->toBe('0x4AAA')
+                ->and(json_decode($values['plugins.quick-forms.settings.allowPrivateWebhooks']))->toBeFalse();
         } finally {
             expect($save($before))->toBe(200);
         }

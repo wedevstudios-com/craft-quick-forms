@@ -186,7 +186,7 @@ final class Headless extends Component
             $input[\wedevstudios\quickforms\spam\Providers::RESPONSE_FIELDS[$provider]] = $captcha;
         }
         $submit = Plugin::getInstance()->getSubmit();
-        $result = $submit->submit($form, $input, $site, captchaForStamp: $token === '');
+        $result = $submit->submit($form, $input, $site, captchaForStamp: $token === '', anonymous: true);
 
         return [$result->success ? 200 : 422, $submit->json($form, $result)];
     }

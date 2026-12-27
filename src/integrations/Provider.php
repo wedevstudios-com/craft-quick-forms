@@ -4,6 +4,7 @@ namespace wedevstudios\quickforms\integrations;
 
 use Craft;
 use Psr\Http\Message\ResponseInterface;
+use wedevstudios\quickforms\services\Placeholders;
 
 /**
  * Somewhere a form's answers can go: a webhook, a CRM, an email list, a sheet, an entry. Each provider says what it
@@ -133,6 +134,15 @@ abstract class Provider
     public function checkSettings(array $settings): array
     {
         return [];
+    }
+
+    /**
+     * How answers are put into its message: {@see Placeholders::TEXT}, or {@see Placeholders::MARKDOWN} for chat
+     * that renders Markdown, so an answer can't post a disguised link.
+     */
+    public function messageFormat(): string
+    {
+        return Placeholders::TEXT;
     }
 
     /**

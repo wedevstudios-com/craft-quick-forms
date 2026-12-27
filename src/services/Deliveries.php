@@ -375,8 +375,26 @@ final class Deliveries extends Component
      */
     public static function isPublicAddress(string $ip): bool
     {
-        if (preg_match('/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i', $ip, $match) === 1) {
-            return self::isPublicAddress($match[1]);
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
+            $bytes = (string)inet_pton($ip);
+            $hex = bin2hex($bytes);
+            // An IPv4 address inside an IPv6 one is checked as itself: mapped (::ffff:0:0/96), translated
+            // (::ffff:0:0:0/96), compatible (::/96), NAT64 (64:ff9b::/96) and 6to4 (2002::/16).
+            $embedded = match (true) {
+                str_starts_with($hex, '00000000000000000000ffff'),
+                str_starts_with($hex, '0000000000000000ffff0000'),
+                str_starts_with($hex, '0064ff9b0000000000000000') => substr($bytes, 12, 4),
+                str_starts_with($hex, '000000000000000000000000') && $hex !== str_repeat('0', 31) . '1' && $hex !== str_repeat('0', 32) => substr($bytes, 12, 4),
+                str_starts_with($hex, '2002') => substr($bytes, 2, 4),
+                default => null,
+            };
+            if ($embedded !== null) {
+                return self::isPublicAddress((string)inet_ntop($embedded));
+            }
+            // Local NAT64 (64:ff9b:1::/48), site-local (fec0::/10) and multicast (ff00::/8), which PHP's flags let through.
+            if (str_starts_with($hex, '0064ff9b0001') || (ord($bytes[0]) === 0xfe && (ord($bytes[1]) & 0xc0) === 0xc0) || ord($bytes[0]) === 0xff) {
+                return false;
+            }
         }
         if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE | FILTER_FLAG_GLOBAL_RANGE) === false) {
             return false;

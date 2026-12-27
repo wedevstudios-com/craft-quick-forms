@@ -95,7 +95,8 @@ class Product extends FieldType
         if ($found !== null) {
             $value += ['name' => $found['variant'] !== '' && $found['variant'] !== $found['product'] ? "{$found['product']} – {$found['variant']}" : $found['product'], 'sku' => $found['sku'], 'price' => $found['price']];
         } elseif (is_array($raw) && isset($raw['name']) && is_string($raw['name'])) {
-            // A stored answer whose product isn't sold any more keeps what it was called.
+            // A stored answer whose product isn't sold any more keeps what it was called. A post that names a
+            // product this way is refused by checkValue().
             $value += array_filter(['name' => $raw['name'], 'sku' => $raw['sku'] ?? null, 'price' => $raw['price'] ?? null], 'is_string');
         }
 
@@ -104,7 +105,9 @@ class Product extends FieldType
 
     protected function checkValue(mixed $value): array
     {
-        if (!isset($value['name'])) {
+        // Only a variant the field sells now, whatever else the answer says: a post can name any product.
+        $site = Craft::$app->getSites()->getCurrentSite();
+        if (!is_array($value) || !isset($value['variant']) || Plugin::getInstance()->getCart()->variant((int)$value['variant'], $this->productType(), (int)$site->id) === null) {
             return [Craft::t('quick-forms', 'Choose one of the products in “{label}”.', ['label' => $this->label()])];
         }
         $max = (int)$this->setting('maxQuantity');

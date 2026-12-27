@@ -287,6 +287,33 @@ class Notifications extends Component
     }
 
     /**
+     * Notifications whose sender names an environment variable or alias that it didn't before. Only admins may
+     * do that: the From name and address are shown in previews and sent in emails, so the variable's value
+     * would be read by whoever set it.
+     *
+     * @param array<int, array<string, mixed>> $old
+     * @param array<int, array<string, mixed>> $new
+     * @return string[] UIDs
+     */
+    public function adminChanges(array $old, array $new): array
+    {
+        $references = static fn(array $notification): array => array_filter(
+            [trim((string)($notification['fromName'] ?? '')), trim((string)($notification['fromEmail'] ?? ''))],
+            static fn(string $value): bool => preg_match('/^[$@]/', $value) === 1,
+        );
+        $before = array_column($old, null, 'uid');
+        $changed = [];
+        foreach ($new as $notification) {
+            $was = isset($before[$notification['uid']]) ? $references($before[$notification['uid']]) : [];
+            if (array_diff($references($notification), $was) !== []) {
+                $changed[] = (string)$notification['uid'];
+            }
+        }
+
+        return $changed;
+    }
+
+    /**
      * Queues the emails of a form that was just sent, or of a submission let out of the spam folder: one row
      * each, sent in the background. Caps on emails to visitors' addresses apply here.
      *

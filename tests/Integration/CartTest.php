@@ -93,6 +93,8 @@ it('offers the variants on sale, with their price, and checks the choice', funct
         ->and($type->validateValue($value))->toBe([])
         ->and($type->valueAsText($value))->toBe('Workshop ticket – Concession × 2')
         ->and($type->validateValue($type->normalizeValue(['variant' => '999999', 'qty' => '1'])))->toBe(['Choose one of the products in “Ticket”.'])
+        // A post that names a product of its own, with its own price, is refused all the same.
+        ->and($type->validateValue($type->normalizeValue(['variant' => '999999', 'qty' => '1', 'name' => 'Gold package', 'price' => '$0.00'])))->toBe(['Choose one of the products in “Ticket”.'])
         ->and($type->validateValue($type->normalizeValue(['variant' => (string)ticketVariant('TICKET-STANDARD'), 'qty' => '5'])))->toBe(['Choose between 1 and 4 in “Ticket”.'])
         ->and($type->validateValue($type->normalizeValue(['variant' => '', 'qty' => '1'])))->toBe(['Enter an answer for “Ticket”.']);
 

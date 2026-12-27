@@ -85,6 +85,72 @@ final class Inert
     }
 
     /**
+     * A form with one field of every field type there is, built from each type's settings: the payload (or the short
+     * one, where a setting takes only a few characters) in every label, instruction, option and translatable setting,
+     * and a text field inside each field with fields inside. Types that need what the site may lack (Commerce for
+     * products) come only when it's there.
+     *
+     * @return array<string, mixed>
+     */
+    public static function everyField(): array
+    {
+        $p = self::PAYLOAD;
+        $options = [['label' => $p, 'value' => $p], ['label' => "$p 2", 'value' => 'second']];
+        $rows = [];
+        foreach (\wedevstudios\quickforms\Plugin::getInstance()->getFieldTypes()->all() as $type => $class) {
+            if (!$class::isAvailable()) {
+                continue;
+            }
+            $settings = [];
+            foreach ($class::settings() as $name => $setting) {
+                $kind = $setting['type'] ?? '';
+                if ($kind === 'options') {
+                    $settings[$name] = $options;
+                } elseif ($kind === 'fields') {
+                    $settings[$name] = [self::field('text', "{$type}Inner", ['placeholder' => $p])];
+                } elseif (in_array($kind, ['string', 'text'], true) && ($setting['translatable'] ?? false)) {
+                    $max = (int)($setting['max'] ?? PHP_INT_MAX);
+                    if ($max >= mb_strlen($p)) {
+                        $settings[$name] = $p;
+                    } elseif ($max >= mb_strlen(self::SHORT)) {
+                        $settings[$name] = self::SHORT;
+                    }
+                }
+            }
+            $settings += match ($type) {
+                'calculation' => ['formula' => '1 + 1'],
+                'payment' => ['amount' => '10', 'currency' => 'EUR'],
+                default => [],
+            };
+            $rows[] = ['uid' => StringHelper::UUID(), 'fields' => [self::field($type, $type, $settings)]];
+        }
+
+        return [
+            'uid' => StringHelper::UUID(),
+            'handle' => 'everyField',
+            'name' => $p,
+            'settings' => ['submitLabel' => $p, 'successMessage' => $p, 'errorMessage' => $p, 'description' => $p, 'acceptWithoutScript' => true],
+            'pages' => [['uid' => StringHelper::UUID(), 'label' => $p, 'rows' => $rows]],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $settings
+     * @return array<string, mixed>
+     */
+    private static function field(string $type, string $handle, array $settings = []): array
+    {
+        return [
+            'uid' => StringHelper::UUID(),
+            'type' => $type,
+            'handle' => $handle,
+            'label' => self::PAYLOAD,
+            'instructions' => self::PAYLOAD . "\n" . self::PAYLOAD,
+            'settings' => $settings,
+        ];
+    }
+
+    /**
      * Every string in a value, with its path.
      *
      * @return array<string, string>

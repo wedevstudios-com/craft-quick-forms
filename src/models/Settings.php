@@ -159,11 +159,18 @@ final class Settings extends Model
     /** How many people must have answered a field before its answers are summarized. */
     public int $aiSummaryMinimum = 10;
 
-    /** The settings only admins may change: they send data to services outside the site. */
+    /**
+     * The settings only admins may change: they send data to services outside the site, or name environment
+     * variables, whose values a key that's shown on the site's pages would give away.
+     */
     public const ADMIN_ONLY = [
         'aiEnabled', 'aiProvider', 'aiUrl', 'aiKey', 'aiModel', 'aiUserLimit', 'aiSiteLimit', 'aiSummaryMinimum',
-        'mcpWriteTools', 'mcpAnswers',
+        'mcpWriteTools', 'mcpAnswers', 'virusScanner', 'whenScannerFails', 'encryptionKey', 'previousEncryptionKeys',
+        ...self::KEYS,
     ];
+
+    /** Settings that are never taken from the settings screen, only from `config/quick-forms.php`. */
+    public const CONFIG_ONLY = ['allowPrivateWebhooks'];
 
     /** The settings that are keys, which the settings screen shows as environment variable fields. */
     public const KEYS = [

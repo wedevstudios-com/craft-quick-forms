@@ -107,7 +107,7 @@ final class Tools
      */
     #[McpTool(
         name: 'quick_forms_form_read',
-        description: 'Reads one form as its JSON document: pages with rows of fields, settings, notifications, integrations and conditions. The same document quick_forms_form_update takes back.',
+        description: 'Reads one form as its JSON document: pages with rows of fields, settings, notifications, integrations and conditions. The same document quick_forms_form_update takes back. Notifications and integrations are left out for people who may not edit forms.',
         annotations: new ToolAnnotations(title: 'Read a form', readOnlyHint: true),
     )]
     #[\craft\mcp\attributes\RequiresPermission(Permissions::VIEW_FORMS)]
@@ -118,8 +118,14 @@ final class Tools
     ): array {
         return $this->run(Permissions::VIEW_FORMS, function() use ($handle): array {
             $form = $this->form($handle);
+            $document = $form->document;
+            // Who gets emails and where answers go are shown to people who may edit forms, as in the control panel.
+            if (!Permissions::can(Permissions::EDIT_FORMS, $this->user())) {
+                $document['notifications'] = [];
+                $document['integrations'] = [];
+            }
 
-            return ['handle' => $form->handle, 'live' => $form->isEnabled(), 'version' => $form->version, 'document' => $form->document];
+            return ['handle' => $form->handle, 'live' => $form->isEnabled(), 'version' => $form->version, 'document' => $document];
         });
     }
 
@@ -352,7 +358,7 @@ final class Tools
             throw new ToolCallException('Only people who may change advanced form settings can change handles, hidden fields, payments, spam protection, privacy settings, redirects or who gets emails.');
         }
         if ($documents->adminChanges($old, $new) !== [] && !$this->user()->admin) {
-            throw new ToolCallException('Only admins can add, change or remove integrations that create entries or users.');
+            throw new ToolCallException('Only admins can add, change or remove integrations that create entries or users, or use environment variables in a notification’s sender.');
         }
     }
 

@@ -6,8 +6,9 @@
     <a class="btn" href="{{ cpUrl('quick-forms/exports/new') }}" data-qf-export-link>{{ 'Export'|t('quick-forms') }}</a>
   {%- endif %}
 {% endblock %}
-{% js at endBody %}
-window.QuickForms.inbox({{ {
+{# In the head: Craft 6 runs no script of the template's at the end of its index. #}
+{% js at head %}
+(window.QuickForms = window.QuickForms || {}).inboxWords = {{ {
   title: 'Submission'|t('quick-forms'),
   close: 'Close'|t('app'),
   loading: 'Loading…'|t('quick-forms'),
@@ -15,5 +16,5 @@ window.QuickForms.inbox({{ {
   openPage: 'Open it on its own page'|t('quick-forms'),
   saveError: 'That didn’t work. Try again, or open the submission on its own page.'|t('quick-forms'),
   formIds: formIds,
-}|json_encode|raw }});
+}|json_encode|raw }};
 {% endjs %}

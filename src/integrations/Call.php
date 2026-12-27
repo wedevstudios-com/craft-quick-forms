@@ -153,7 +153,8 @@ final class Call
     {
         foreach ($secrets as $secret) {
             if (strlen($secret) >= 4) {
-                $text = str_replace([$secret, rawurlencode($secret)], '[secret]', $text);
+                // Whatever its case: a provider may have lowercased it, as a host name is.
+                $text = str_ireplace([$secret, rawurlencode($secret)], '[secret]', $text);
             }
         }
 

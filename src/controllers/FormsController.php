@@ -353,7 +353,7 @@ final class FormsController extends BaseController
             return $this->asFailure(Craft::t('quick-forms', 'Choose a Quick Forms file of 2 MB at most.'));
         }
         try {
-            $outcome = Plugin::getInstance()->getFormFiles()->import($json, false, $this->user()->id, $this->user()->admin);
+            $outcome = Plugin::getInstance()->getFormFiles()->import($json, false, $this->user()->id, $this->user()->admin, Permissions::can(Permissions::DELETE_FORMS));
         } catch (InvalidFormException $e) {
             return $this->asFailure(Craft::t('quick-forms', 'The file wasn’t imported: {errors}', ['errors' => $e->getMessage()]));
         }

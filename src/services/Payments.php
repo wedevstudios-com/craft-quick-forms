@@ -18,6 +18,8 @@ use wedevstudios\quickforms\events\PaymentEvent;
 use wedevstudios\quickforms\fields\Payment;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\helpers\Money;
+use wedevstudios\quickforms\logic\Expression;
+use wedevstudios\quickforms\logic\ExpressionError;
 use wedevstudios\quickforms\models\Form;
 use wedevstudios\quickforms\payments\CheckoutRequest;
 use wedevstudios\quickforms\payments\Gateway;
@@ -63,6 +65,9 @@ class Payments extends Component
 
     /** How many payment pages one payment may start, against card testing. */
     public const MAX_ATTEMPTS = 5;
+
+    /** Notifications that prove nothing a payment may cause in an hour: each makes the site ask the provider. */
+    public const UNSIGNED_NOTICES_PER_HOUR = 20;
 
     /** How long a visitor's links to pay and to come back work, in days. */
     private const TOKEN_DAYS = 7;
@@ -201,6 +206,8 @@ class Payments extends Component
             $from = $fields[$settings['amountField']] ?? null;
             if ($from === null || !isset($paths[$from['uid']]) || !in_array($from['type'], Payment::AMOUNT_TYPES, true)) {
                 $errors["$path.settings.amountField"] = Craft::t('quick-forms', 'The amount must come from a number, a dropdown, radio buttons or a calculation in the form.');
+            } elseif ($from['type'] === 'calculation' && $this->readsHiddenField($document, $from)) {
+                $errors["$path.settings.amountField"] = Craft::t('quick-forms', 'The amount can’t be worked out from a hidden field: a visitor can change what it holds.');
             } elseif (in_array($from['type'], ['dropdown', 'radios'], true)) {
                 // Each choice's value is what it costs.
                 $digits = Money::isCurrency((string)$settings['currency']) ? Money::digits((string)$settings['currency']) : 2;
@@ -237,6 +244,9 @@ class Payments extends Component
                 $errors["settings.$name"] = $required;
             }
         }
+        if ($form['allowEditing']) {
+            $errors['settings.allowEditing'] = Craft::t('quick-forms', 'Forms that take payments can’t let people change their answers: the amount was worked out from them.');
+        }
         if ($form['acceptWithoutScript']) {
             $errors['settings.acceptWithoutScript'] = Craft::t('quick-forms', 'Forms that take payments need the script, which solves the proof of work, against card testing.');
         }
@@ -248,6 +258,34 @@ class Payments extends Component
         }
 
         return $errors;
+    }
+
+    /**
+     * Whether a calculation reads a hidden field, itself or through other calculations.
+     *
+     * @param array<string, mixed> $document
+     * @param array<string, mixed> $calculation
+     * @param array<string, true> $seen
+     */
+    private function readsHiddenField(array $document, array $calculation, array $seen = []): bool
+    {
+        $seen[$calculation['uid']] = true;
+        try {
+            $handles = Expression::references((string)($calculation['settings']['formula'] ?? ''));
+        } catch (ExpressionError) {
+            return false;
+        }
+        foreach ($handles as $handle) {
+            $field = Plugin::getInstance()->getDocuments()->fieldByHandle($document, explode('.', $handle)[0]);
+            if ($field === null || isset($seen[$field['uid']])) {
+                continue;
+            }
+            if ($field['type'] === 'hidden' || ($field['type'] === 'calculation' && $this->readsHiddenField($document, $field, $seen))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -386,8 +424,12 @@ class Payments extends Component
         try {
             $session = $this->open($payment);
         } catch (GatewayException $e) {
-            // The visitor and the submission's page both say why.
-            Db::update(Table::PAYMENTS, ['error' => mb_substr($e->getMessage(), 0, 1000)], ['id' => $payment['id']]);
+            // The visitor and the submission's page both say why. A provider's own answer to the site (a key it
+            // refused, say) isn't for visitors: it's in Craft's logs.
+            $error = $e->statusCode !== 0
+                ? Craft::t('quick-forms', '{provider} refused the request. Why is in Craft’s logs.', ['provider' => $this->label((string)$payment['gateway'])])
+                : $e->getMessage();
+            Db::update(Table::PAYMENTS, ['error' => mb_substr($error, 0, 1000)], ['id' => $payment['id']]);
 
             throw $e;
         }
@@ -594,6 +636,15 @@ class Payments extends Component
         }
         if ($notice->kind === WebhookNotice::IGNORE) {
             return 200;
+        }
+        // A notification that proves nothing (Mollie's classic ones) only makes the site ask the provider: a few
+        // an hour for one payment are plenty, so nobody can spend the site's API limit with their own payment's ID.
+        if ($notice->eventId === '') {
+            $key = 'payment-notice|' . $handle . '|' . hash('sha256', (string)$notice->objectId);
+            if (Compat::hits($key, 3600) >= self::UNSIGNED_NOTICES_PER_HOUR) {
+                return 200;
+            }
+            Compat::countHit($key, 3600);
         }
         $event = $notice->eventId !== '' ? $this->claimEvent($handle, $notice) : null;
         if ($event === false) {

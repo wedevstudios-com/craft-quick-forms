@@ -49,14 +49,20 @@ final class Submit extends Component
      */
     public const EVENT_AFTER_SUBMIT = 'afterSubmit';
 
+    /** Whether the post being sent is kept without the signed-in user. */
+    private bool $anonymous = false;
+
     /**
      * @param array<string, mixed> $input The posted body: answers by field handle, and the plugin's own `qf` values
      * @param bool $captchaForStamp Whether the form's captcha stands in for the start stamp, the time trap and the
      * proof of work (a headless submit without a start token): the post needs no stamp, and the captcha must answer
      * yes, so a captcha that can't be asked catches the post rather than letting it through
+     * @param bool $anonymous Whether the submission is kept without the signed-in user: headless posts, which other
+     * sites can send with the user's cookies, as they have no CSRF token
      */
-    public function submit(Form $form, array $input, Site $site, bool $captchaForStamp = false): SubmitResult
+    public function submit(Form $form, array $input, Site $site, bool $captchaForStamp = false, bool $anonymous = false): SubmitResult
     {
+        $this->anonymous = $anonymous;
         $plugin = Plugin::getInstance();
         $translations = $plugin->getTranslations();
         $document = $translations->apply($form->document, $translations->forSite($form->id, $site));
@@ -117,7 +123,9 @@ final class Submit extends Component
             switch ($do) {
                 case 'validate':
                     $page = is_string($qf['page'] ?? null) ? $qf['page'] : '';
-                    [, $errors] = $this->check($document, $this->answers($document, $plugin->getUploads()->withFiles($document, $input)), $page);
+                    // Only the tokens of files sent already: the script sends files one at a time, with the
+                    // form's stamp and within its limit, never with this.
+                    [, $errors] = $this->check($document, $this->answers($document, $input), $page);
                     if (($qf['edit'] ?? null) !== null && $plugin->getInbox()->submissionForEditToken($form, $qf['edit']) !== null) {
                         $errors = array_diff_key($errors, array_flip($this->keptUids($document)));
                     }
@@ -132,10 +140,14 @@ final class Submit extends Component
                     if (!$allowed || ($do === 'partial' && !(is_string($key) && preg_match(Drafts::TOKEN_PATTERN, $key) === 1))) {
                         return [400, ['success' => false, 'message' => Craft::t('quick-forms', 'This form can’t keep answers for later.')]];
                     }
-                    if ($plugin->getSpam()->rateLimited($form, $settings, $ip)) {
+                    $writes = 'draft|' . $form->uid . '|' . ($ip !== null ? $plugin->getTokens()->fingerprint($ip) : '');
+                    if ($plugin->getSpam()->rateLimited($form, $settings, $ip) || ($ip !== null && Compat::hits($writes, 3600) >= Drafts::WRITES_PER_HOUR)) {
                         return [429, ['success' => false, 'message' => Craft::t('quick-forms', 'This form has been sent from your connection many times in the last hour. Try again later.')]];
                     }
                     $plugin->getSpam()->count($form, $ip);
+                    if ($ip !== null) {
+                        Compat::countHit($writes, 3600);
+                    }
                     $pages = array_column($document['pages'], 'uid');
                     $page = in_array($qf['page'] ?? null, $pages, true) ? $qf['page'] : null;
                     $answers = $plugin->getUploads()->forDraft($form, $document, $this->answers($document, $input), $do === 'partial');
@@ -363,7 +375,7 @@ final class Submit extends Component
         if ($errors !== []) {
             // Files that passed their checks are kept for a while, so a visitor without the script needn't
             // choose them again once they've fixed the other answers.
-            return new SubmitResult(false, $plugin->getUploads()->keepChecked($form, $document, $values, $errors), $errors, (string)$settings['errorMessage']);
+            return new SubmitResult(false, $plugin->getUploads()->keepChecked($form, $document, $values, $errors, $ip), $errors, (string)$settings['errorMessage']);
         }
         if (!$logic['submit']) {
             return new SubmitResult(false, $values, formError: Craft::t('quick-forms', 'This form can’t be sent with these answers.'));
@@ -534,7 +546,7 @@ final class Submit extends Component
         $submission->fromSiteId = $site->id;
         $submission->language = $site->language;
         $submission->statusUid = $statusUid !== null && isset($statuses[$statusUid]) ? $statusUid : ($plugin->getStatuses()->default()['uid'] ?? null);
-        $submission->userId = Craft::$app->getUser()->getId();
+        $submission->userId = $this->anonymous ? null : Craft::$app->getUser()->getId();
         $submission->title = $this->summary($document, $values);
         $submission->paymentState = $paymentState;
         $submission->setAnswers($values);

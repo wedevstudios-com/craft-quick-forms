@@ -123,7 +123,8 @@ class AiController extends BaseController
         if ($document === null || $documents->check($document) !== []) {
             throw new BadRequestHttpException('The form isn’t one that can be saved.');
         }
-        $document = $documents->normalize($document);
+        // Always a new form: a document carrying another form's UID would otherwise replace that form.
+        $document = $documents->normalize($documents->withNewUids($document));
         $blank = $documents->blank($document['name'], $document['handle']);
         if ($documents->advancedChanges($blank, $document) !== []) {
             $this->requirePermission(Permissions::EDIT_ADVANCED);

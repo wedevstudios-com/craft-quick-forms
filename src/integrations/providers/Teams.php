@@ -6,6 +6,7 @@ use Craft;
 use wedevstudios\quickforms\integrations\Call;
 use wedevstudios\quickforms\integrations\Outcome;
 use wedevstudios\quickforms\integrations\Provider;
+use wedevstudios\quickforms\services\Placeholders;
 
 /**
  * A message in a Microsoft Teams channel, through a Workflows (Power Automate) webhook, as an Adaptive Card. The
@@ -62,6 +63,11 @@ final class Teams extends Provider
             ['key' => 'url', 'label' => Craft::t('quick-forms', 'Workflow address'), 'kind' => self::SECRET, 'required' => true, 'example' => '$TEAMS_WORKFLOW_URL', 'help' => Craft::t('quick-forms', 'The address of a “Post to a channel when a webhook request is received” workflow, in an environment variable: anyone with it can post to the channel.')],
             ['key' => 'message', 'label' => Craft::t('quick-forms', 'Message'), 'kind' => 'template', 'required' => true, 'default' => "{form.name}\n\n{allAnswers}\n\n{submission.url}"],
         ];
+    }
+
+    public function messageFormat(): string
+    {
+        return Placeholders::MARKDOWN;
     }
 
     public function send(Call $call): Outcome

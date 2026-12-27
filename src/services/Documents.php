@@ -340,18 +340,22 @@ class Documents extends Component
 
     /**
      * What a change from one document to another does that only admins may do: add, change or remove an
-     * integration that creates entries or users.
+     * integration that creates entries or users, or give a notification's sender an environment variable.
      *
      * @param array<string, mixed> $old
      * @param array<string, mixed> $new
-     * @return string[] `integrations.<uid>`
+     * @return string[] `integrations.<uid>` and `notifications.<uid>.from`
      */
     public function adminChanges(array $old, array $new): array
     {
         $old = $this->normalize($old);
         $new = $this->normalize($new);
+        $plugin = Plugin::getInstance();
 
-        return array_map(static fn(string $uid): string => "integrations.$uid", Plugin::getInstance()->getIntegrations()->adminChanges($old['integrations'], $new['integrations']));
+        return [
+            ...array_map(static fn(string $uid): string => "integrations.$uid", $plugin->getIntegrations()->adminChanges($old['integrations'], $new['integrations'])),
+            ...array_map(static fn(string $uid): string => "notifications.$uid.from", $plugin->getNotifications()->adminChanges($old['notifications'], $new['notifications'])),
+        ];
     }
 
     /**

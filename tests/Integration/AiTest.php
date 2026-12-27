@@ -16,6 +16,7 @@ use wedevstudios\quickforms\tests\Support\Calls;
 use wedevstudios\quickforms\tests\Support\FakeGenerator;
 use wedevstudios\quickforms\tests\Support\Forms;
 use wedevstudios\quickforms\tests\Support\Visitor;
+use wedevstudios\quickforms\tests\Support\Web;
 
 /*
  * AI: nothing goes to a provider until an admin turns it on, only the fields a form lists go, never encrypted ones,
@@ -206,6 +207,29 @@ it('drafts a form from a description and a picture, and saves nothing until itâ€
     // A PDF the provider can't read goes nowhere.
     expect(fn() => aiService()->draft('', ['type' => Generator::PDF, 'data' => '%PDF'], $user, 'Booking', 'booking'))->toThrow(AiException::class)
         ->and($fake->asked)->toHaveCount(1);
+});
+
+it('saves an accepted draft as a new form, never over one that has its UID', function() {
+    $this->withoutTransaction();
+    Forms::removeAll();
+    try {
+        $target = Forms::save('target');
+        asUser([Permissions::VIEW_FORMS, Permissions::CREATE_FORMS, Permissions::USE_AI], function(string $name) use ($target) {
+            $document = Plugin::getInstance()->getDocuments()->blank('Mine', 'mine');
+            $document['uid'] = $target->uid;
+            $response = Web::cp($name, 'actions/quick-forms/ai/create', form: ['document' => json_encode($document), 'retention' => '1'], headers: ['Accept' => 'application/json']);
+            $kept = Plugin::getInstance()->getForms()->getByUid($target->uid, true);
+            $mine = Plugin::getInstance()->getForms()->getByHandle('mine');
+
+            expect($response->getStatusCode())->toBe(200)
+                ->and($kept->version)->toBe($target->version)
+                ->and($kept->document['settings']['retentionDays'])->toBe($target->document['settings']['retentionDays'])
+                ->and($mine)->not->toBeNull()
+                ->and($mine->uid)->not->toBe($target->uid);
+        });
+    } finally {
+        Forms::removeAll();
+    }
 });
 
 it('changes a form as asked, keeping the fields it keeps, and says what changes', function() {

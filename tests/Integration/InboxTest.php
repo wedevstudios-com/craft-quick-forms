@@ -320,6 +320,11 @@ describe('changing answers', function() {
 
         $closed = inboxForm();
         expect(inbox()->submissionForEditToken($closed, inbox()->editToken(inboxSubmission($closed))))->toBeNull();
+
+        // Copies of emails that others read, in the log and in previews, keep the link but not its token.
+        $link = 'https://example.test/contact#qf-edit=' . substr($form->uid, 0, 8) . '.' . $token;
+        expect(Inbox::withoutEditTokens("Change them: $link."))->toBe('Change them: https://example.test/contact#qf-edit=….')
+            ->and(Inbox::withoutEditTokens("<a href=\"$link\">change</a>"))->not->toContain($token);
     });
 
     it('lets the person who sent the form change their answers by the link, without a new submission', function() {

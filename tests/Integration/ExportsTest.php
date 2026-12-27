@@ -13,6 +13,7 @@ use wedevstudios\quickforms\Plugin;
 use wedevstudios\quickforms\services\Exports;
 use wedevstudios\quickforms\tests\Support\Forms;
 use wedevstudios\quickforms\tests\Support\Visitor;
+use wedevstudios\quickforms\tests\Support\Web;
 
 /*
  * Exports: what goes in each format, that nothing in a cell runs as a formula, that an export that stopped carries
@@ -226,6 +227,32 @@ describe('who may download', function() {
         $scheduled = exportsService()->one(exportsService()->runProfile($profileId, null));
         expect(exportsService()->canDownload($scheduled, $recipient))->toBeTrue()
             ->and(exportsService()->canDownload($scheduled, $colleague))->toBeFalse();
+    });
+
+    it('lets only the person who made a profile, and admins, change, run or delete it, so nobody adds themselves to its recipients', function() {
+        $this->withoutTransaction();
+        Forms::removeAll();
+        $form = exportForm();
+        $permissions = [Permissions::VIEW_FORMS, Permissions::VIEW_SUBMISSIONS, Permissions::EXPORT_SUBMISSIONS];
+        try {
+            asUser($permissions, function(string $ownerName, User $owner) use ($form, $permissions) {
+                $profileId = exportsService()->saveProfile(['name' => 'Weekly', 'formId' => $form->id, 'format' => Exports::CSV, 'schedule' => 'weekly', 'recipients' => [$owner->id]], (int)$owner->id);
+                asUser($permissions, function(string $name, User $colleague) use ($form, $profileId) {
+                    $post = static fn(string $action, array $data): int => Web::cp($name, "actions/quick-forms/exports/$action", form: $data, headers: ['Accept' => 'application/json'])->getStatusCode();
+
+                    expect(Web::cp($name, "quick-forms/exports/new?profileId=$profileId")->getStatusCode())->toBe(403)
+                        ->and($post('start', ['profileId' => $profileId, 'formId' => $form->id, 'format' => Exports::CSV, 'name' => 'Weekly', 'schedule' => 'weekly', 'recipients' => [$colleague->id]]))->toBe(403)
+                        ->and($post('run-profile', ['profileId' => $profileId]))->toBe(403)
+                        ->and($post('delete-profile', ['profileId' => $profileId]))->toBe(403)
+                        ->and(exportsService()->profile($profileId)['recipients'])->not->toContain((int)$colleague->id)
+                        ->and((string)Web::cp($name, 'quick-forms/exports')->getBody())->not->toContain("profileId=$profileId");
+                });
+                expect(Web::cp($ownerName, "quick-forms/exports/new?profileId=$profileId")->getStatusCode())->toBe(200);
+            });
+        } finally {
+            Db::delete(Table::EXPORT_PROFILES, ['formId' => $form->id]);
+            Forms::removeAll();
+        }
     });
 });
 

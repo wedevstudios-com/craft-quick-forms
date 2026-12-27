@@ -4,7 +4,9 @@
 {% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
 {% import '_includes/forms.twig' as forms %}
 <div class="qf qf-screen qf-payments">
-  {% if readOnly %}
+  {% if not isAdmin %}
+    <p class="light">{{ 'Only admins can change payment providers, as they take money into an account.'|t('quick-forms') }}</p>
+  {% elseif readOnly %}
     <p class="warning has-icon">
       <span class="icon" aria-hidden="true"></span>
       <span>{{ 'Settings can’t be changed in this environment, because admin changes are turned off.'|t('quick-forms') }}</span>

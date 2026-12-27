@@ -58,6 +58,24 @@ function asUser(array $permissions, callable $callback): void
 }
 
 /**
+ * Runs a callback with a committed admin, for requests to the test web server, and deletes them afterwards. The
+ * callback gets the username and the user.
+ */
+function asAdmin(callable $callback): void
+{
+    $name = 'qf-admin-' . bin2hex(random_bytes(4));
+    $user = new User(['username' => $name, 'email' => "$name@example.test", 'active' => true, 'admin' => true]);
+    if (!Craft::$app->getElements()->saveElement($user, false)) {
+        throw new RuntimeException('User could not be saved: ' . json_encode(Compat::errors($user)));
+    }
+    try {
+        $callback($name, $user);
+    } finally {
+        Craft::$app->getElements()->deleteElement($user, true);
+    }
+}
+
+/**
  * Whether element search can find rows the test saved. Each test runs in a transaction, and MySQL's and
  * MariaDB's full-text indexes only see committed rows, so search terms are only checked on PostgreSQL.
  */

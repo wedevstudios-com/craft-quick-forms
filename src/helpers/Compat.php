@@ -76,6 +76,15 @@ final class Compat
 
     private static ?bool $craft6 = null;
 
+    /**
+     * Text for the `label` of Craft's form field macros (`forms.textField()` and the rest). Craft 5 prints it as
+     * HTML, so text from a form (a field's label) is encoded; Craft 6 encodes it itself.
+     */
+    public static function cpFieldLabel(string $text): string
+    {
+        return self::isCraft6() ? $text : \craft\helpers\Html::encode($text);
+    }
+
     public static function isCraft6(): bool
     {
         return self::$craft6 ??= class_exists(\CraftCms\Cms\Cms::class);

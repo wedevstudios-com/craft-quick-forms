@@ -96,7 +96,7 @@
 .qfb-count {
   display: inline-block;
   min-width: 1.5em;
-  margin-left: 4px;
+  margin-inline-start: 4px;
   padding: 0 6px;
   border-radius: 999px;
   background: var(--qfb-sunk);
@@ -111,14 +111,15 @@
   flex-basis: 100%;
   color: var(--qfb-light);
   font-size: 0.9em;
-  text-align: right;
+  text-align: end;
 }
 
 /* Messages */
 .qfb-notice {
   position: relative;
   margin: 0 0 14px;
-  padding: 10px 40px 10px 14px;
+  padding-block: 10px;
+  padding-inline: 14px 40px;
   border-radius: 6px;
   background: var(--qfb-sunk);
 }
@@ -134,7 +135,7 @@
 }
 .qfb-notice__list {
   margin: 6px 0 0;
-  padding-left: 20px;
+  padding-inline-start: 20px;
 }
 .qfb-notice__actions {
   display: flex;
@@ -144,7 +145,7 @@
 .qfb-notice__close {
   position: absolute;
   top: 4px;
-  right: 4px;
+  inset-inline-end: 4px;
   width: 32px;
   height: 32px;
   border: 0;
@@ -156,7 +157,8 @@
 }
 .qfb-form-errors {
   margin: 0 0 14px;
-  padding: 10px 14px 10px 30px;
+  padding-block: 10px;
+  padding-inline: 30px 14px;
   border-radius: 6px;
   background: var(--qfb-error-bg);
   color: var(--qfb-error);
@@ -214,7 +216,7 @@
   background: var(--qfb-bg);
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: grab;
 }
 .qfb-type:hover {
@@ -291,7 +293,8 @@
   flex: 1;
   gap: 8px;
   min-width: 0;
-  padding: 10px 6px 10px 8px;
+  padding-block: 10px;
+  padding-inline: 8px 6px;
   border: 1px solid var(--qfb-line);
   border-radius: 6px;
   background: var(--qfb-bg);
@@ -328,7 +331,7 @@
   color: inherit;
   font: inherit;
   font-weight: 600;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   overflow-wrap: anywhere;
 }
@@ -354,7 +357,7 @@
   min-height: 54px;
 }
 .qfb-sample--select::after {
-  float: right;
+  float: inline-end;
   content: "▾";
 }
 .qfb-sample--choices {
@@ -415,7 +418,7 @@
   position: absolute;
   z-index: 20;
   top: 34px;
-  right: 0;
+  inset-inline-end: 0;
   width: 250px;
   margin: 0;
   padding: 4px 0;
@@ -440,7 +443,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .qfb-menu__list button:hover:not(:disabled),
@@ -555,13 +558,15 @@
   border-collapse: collapse;
 }
 .qfb-options th {
-  padding: 0 4px 4px 0;
+  padding-block: 0 4px;
+  padding-inline: 0 4px;
   color: var(--qfb-light);
   font-size: 0.85em;
-  text-align: left;
+  text-align: start;
 }
 .qfb-options td {
-  padding: 0 4px 4px 0;
+  padding-block: 0 4px;
+  padding-inline: 0 4px;
   vertical-align: middle;
 }
 .qfb-options__check {
@@ -593,7 +598,7 @@
 .qfb-options__actions .btn {
   min-width: 28px;
   min-height: 28px;
-  margin-left: 2px;
+  margin-inline-start: 2px;
   justify-content: center;
 }
 .qfb-options.has-error table {
@@ -990,7 +995,8 @@
 }
 .qfb-n-map th,
 .qfb-n-map td {
-  padding: 4px 6px 4px 0;
+  padding-block: 4px;
+  padding-inline: 0 6px;
   text-align: start;
   vertical-align: top;
 }
@@ -1185,14 +1191,15 @@
   white-space: nowrap;
 }
 .qfb-i-actions .btn + .btn {
-  margin-left: 4px;
+  margin-inline-start: 4px;
 }
 
 /* Asking AI for a change */
 .qfb-ai {
   position: relative;
   margin: 0 0 14px;
-  padding: 14px 44px 14px 16px;
+  padding-block: 14px;
+  padding-inline: 16px 44px;
   border: 1px solid var(--qfb-hair);
   border-radius: 8px;
   background: var(--qfb-bg);
@@ -1211,9 +1218,9 @@
 }
 .qfb-ai__result ul {
   margin: 0 0 10px;
-  padding-left: 1.4em;
+  padding-inline-start: 1.4em;
   list-style: disc;
 }
 .qfb-ai__result .btn + .btn {
-  margin-left: 6px;
+  margin-inline-start: 6px;
 }

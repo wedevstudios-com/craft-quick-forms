@@ -47,7 +47,7 @@ class ExportsController extends BaseController
             ->selectedSubnavItem('exports')
             ->contentTemplate('quick-forms/_exports/index', [
                 'exports' => array_map(fn(array $export): array => $export + ['canDownload' => $exports->canDownload($export, $user)], $exports->recent($user->admin ? null : (int)$user->id)),
-                'profiles' => $exports->profiles(),
+                'profiles' => $exports->profiles(null, $user->admin ? null : (int)$user->id),
                 'formNames' => $this->formNames(),
                 'formats' => self::formatLabels(),
                 'schedules' => self::scheduleLabels(),
@@ -65,10 +65,7 @@ class ExportsController extends BaseController
     {
         $exports = Plugin::getInstance()->getExports();
         $profileId = (int)$this->request->getQueryParam('profileId');
-        $profile = $profileId > 0 ? $exports->profile($profileId) : null;
-        if ($profileId > 0 && $profile === null) {
-            throw new NotFoundHttpException(Craft::t('quick-forms', 'That export profile doesn’t exist.'));
-        }
+        $profile = $profileId > 0 ? $this->ownProfile($profileId) : null;
         $values = $posted ?? ($profile !== null ? [
             'profileId' => $profile['id'],
             'name' => $profile['name'],
@@ -124,6 +121,9 @@ class ExportsController extends BaseController
             if ($form === null) {
                 throw new InvalidFormException(['formId' => Craft::t('quick-forms', 'Choose a form.')]);
             }
+            if ($posted['profileId'] !== null) {
+                $this->ownProfile($posted['profileId']);
+            }
             if ($posted['save'] || $posted['profileId'] !== null) {
                 $profileId = $exports->saveProfile(['id' => $posted['profileId']] + $posted, (int)$user->id);
                 $id = $exports->runProfile($profileId, (int)$user->id);
@@ -174,7 +174,8 @@ class ExportsController extends BaseController
 
     public function actionRunProfile(): ?YiiResponse
     {
-        $id = Plugin::getInstance()->getExports()->runProfile((int)$this->request->getRequiredBodyParam('profileId'), (int)$this->user()->id);
+        $profile = $this->ownProfile((int)$this->request->getRequiredBodyParam('profileId'));
+        $id = Plugin::getInstance()->getExports()->runProfile((int)$profile['id'], (int)$this->user()->id);
         if ($id === null) {
             return $this->asFailure(Craft::t('quick-forms', 'That export profile or its form doesn’t exist.'));
         }
@@ -184,9 +185,29 @@ class ExportsController extends BaseController
 
     public function actionDeleteProfile(): ?YiiResponse
     {
-        Plugin::getInstance()->getExports()->deleteProfile((int)$this->request->getRequiredBodyParam('profileId'));
+        $profile = $this->ownProfile((int)$this->request->getRequiredBodyParam('profileId'));
+        Plugin::getInstance()->getExports()->deleteProfile((int)$profile['id']);
 
         return $this->asSuccess(Craft::t('quick-forms', 'Export profile deleted.'), [], 'quick-forms/exports');
+    }
+
+    /**
+     * A profile the user may change, run or delete: their own, or any for an admin.
+     *
+     * @return array<string, mixed>
+     */
+    private function ownProfile(int $id): array
+    {
+        $exports = Plugin::getInstance()->getExports();
+        $profile = $exports->profile($id);
+        if ($profile === null) {
+            throw new NotFoundHttpException(Craft::t('quick-forms', 'That export profile doesn’t exist.'));
+        }
+        if (!$exports->canChangeProfile($profile, $this->user())) {
+            throw new ForbiddenHttpException(Craft::t('quick-forms', 'Only the person who made an export profile, or an admin, can change, run or delete it.'));
+        }
+
+        return $profile;
     }
 
     /**

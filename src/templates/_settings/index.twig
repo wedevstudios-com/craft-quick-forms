@@ -95,7 +95,7 @@
     name: 'settings[virusScanner]',
     value: settings.virusScanner,
     suggestEnvVars: true,
-    disabled: readOnly,
+    disabled: readOnly or not isAdmin,
     errors: settings.getErrors('virusScanner'),
   }) }}
   {{ forms.selectField({
@@ -107,7 +107,7 @@
       {label: 'Keep the file unchecked'|t('quick-forms'), value: 'accept'},
     ],
     value: settings.whenScannerFails,
-    disabled: readOnly,
+    disabled: readOnly or not isAdmin,
     errors: settings.getErrors('whenScannerFails'),
   }) }}
 
@@ -395,6 +395,9 @@
   <hr>
   <h2>{{ 'Captchas and spam services'|t('quick-forms') }}</h2>
   <p>{{ 'Optional. A service is used only by forms that choose it, and only once its keys are here. Use environment variables for secret keys, so they stay out of project config.'|t('quick-forms') }}</p>
+  {% if not isAdmin %}
+    <p class="light">{{ 'Only admins can change keys and the virus scanner, as they name environment variables and send data to services outside the site.'|t('quick-forms') }}</p>
+  {% endif %}
   {{ forms.lightswitchField({
     label: 'Load captchas only after consent'|t('quick-forms'),
     instructions: 'Captchas wait until your site calls {code} (from your cookie banner, for example) before loading. Until then, forms with a captcha can’t be sent.'|t('quick-forms', {code: 'QuickForms.consent()'}),
@@ -414,7 +417,7 @@
           name: 'settings[' ~ key.name ~ ']',
           value: attribute(settings, key.name),
           suggestEnvVars: true,
-          disabled: readOnly,
+          disabled: readOnly or not isAdmin,
           errors: settings.getErrors(key.name),
         }) }}
       {% endfor %}

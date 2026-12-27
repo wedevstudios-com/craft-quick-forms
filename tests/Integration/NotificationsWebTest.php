@@ -2,6 +2,7 @@
 
 use craft\db\Query;
 use wedevstudios\quickforms\db\Table;
+use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\helpers\Permissions;
 use wedevstudios\quickforms\Plugin;
 use wedevstudios\quickforms\services\Emails;
@@ -135,6 +136,31 @@ it('lets only people who may change advanced settings change who gets emails', f
             $version = (int)(new Query())->select(['version'])->from(Table::FORMS)->where(['id' => $form->id])->scalar();
             [$status] = notifyPost($name, 'builder/save', ['formId' => $form->id, 'version' => $version, 'document' => $changed(['to' => 'me@example.com'])]);
             expect($status)->toBe(200);
+        });
+    });
+});
+
+it('lets only admins put an environment variable in a notification’s sender, in a save, preview, test or sender check', function() {
+    $this->withoutTransaction();
+    withNotifiedForm(function($form) {
+        // A secret the test site has: Craft 6 keeps its key in APP_KEY.
+        $variable = Compat::isCraft6() ? 'APP_KEY' : 'CRAFT_SECURITY_KEY';
+        $key = (string)getenv($variable);
+        expect(strlen($key))->toBeGreaterThan(20);
+        $document = $form->document;
+        $document['notifications'][0]['fromName'] = '$' . $variable;
+        $data = ['formId' => $form->id, 'version' => $form->version, 'document' => json_encode($document), 'notification' => $document['notifications'][0]['uid']];
+
+        asUser(NOTIFY_ADVANCED, function(string $name) use ($data, $key, $variable) {
+            foreach (['builder/notification-preview', 'builder/test-email', 'builder/save'] as $action) {
+                [$status, $answer] = notifyPost($name, $action, $data);
+                expect($status)->toBe(403)
+                    ->and(json_encode($answer))->not->toContain($key)
+                    ->and($answer['changes'] ?? [])->toContain('notifications.' . $data['notification'] . '.from');
+            }
+            [$status, $answer] = notifyPost($name, 'builder/sender-check', ['email' => '$' . $variable]);
+            expect($status)->toBe(200)
+                ->and(json_encode($answer))->not->toContain(substr($key, -12));
         });
     });
 });

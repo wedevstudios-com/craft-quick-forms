@@ -193,3 +193,17 @@
 - A console command for each scheduled task, such as `quick-forms/schedule/emails`.
 - Blitz support: pages that show a form are tagged and refreshed when the form changes, and a page that shows one
   visitor's answer or payment is never cached.
+- Right-to-left languages: forms, the builder and the control panel screens mirror, and the builder's arrow keys
+  move fields the way the screen shows. Text fields and answers take the direction of what's typed in them.
+- Published budgets for what a page loads per field type, the queries of a page and of a post, and a form with 500
+  fields, in `docs/performance.md`, checked by the tests.
+
+### Security
+- A security review of every action, endpoint, upload, outgoing request and payment step. AI drafts are always
+  saved as new forms; environment variables in a notification's sender, the virus scanner, keys and payment
+  providers are admin-only; files kept after a failed post count against the upload limit; product answers must be
+  ones the field sells; payment forms can't let people change their answers, nor work out an amount from a hidden
+  field; Teams messages escape Markdown; the address guard checks IPv4 addresses inside IPv6 ones; drafts and caught
+  spam are capped in size; headless posts are kept without the signed-in user; edit links lose their token in the
+  email log and previews; export profiles belong to whoever made them; and restoring a form by import needs the
+  Delete forms permission.

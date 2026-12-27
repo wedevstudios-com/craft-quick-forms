@@ -188,8 +188,11 @@ final class BuilderController extends BaseController
     public function actionSenderCheck(): YiiResponse
     {
         $email = trim((string)$this->request->getBodyParam('email', ''));
-        if ($email === '' || str_starts_with($email, '$')) {
-            $email = $email === '' ? Compat::mailFrom(null)['email'] : Compat::env($email);
+        if ($email === '') {
+            $email = Compat::mailFrom(null)['email'];
+        } elseif (str_starts_with($email, '$')) {
+            // Only admins may name environment variables: the answer shows part of the value.
+            $email = $this->user()->admin ? Compat::env($email) : '';
         }
         $result = Plugin::getInstance()->getSenderCheck()->check($email);
 
@@ -203,7 +206,7 @@ final class BuilderController extends BaseController
     public function actionSave(): YiiResponse
     {
         $form = $this->form((int)$this->request->getRequiredBodyParam('formId'));
-        $document = $this->document($form);
+        $document = $this->postedDocument($form);
         if ($document instanceof YiiResponse) {
             return $document;
         }
@@ -214,19 +217,9 @@ final class BuilderController extends BaseController
                 'version' => $form->version,
             ]);
         }
-        $changes = $plugin->getDocuments()->advancedChanges($form->document, $document);
-        if ($changes !== [] && !Permissions::can(Permissions::EDIT_ADVANCED)) {
-            return $this->answer(403, [
-                'message' => Craft::t('quick-forms', 'Only people who may change advanced form settings can change handles, hidden fields, payments, spam protection, privacy settings, redirects or who gets emails.'),
-                'changes' => $changes,
-            ]);
-        }
-        $adminChanges = $plugin->getDocuments()->adminChanges($form->document, $document);
-        if ($adminChanges !== [] && !$this->user()->admin) {
-            return $this->answer(403, [
-                'message' => Craft::t('quick-forms', 'Only admins can add, change or remove integrations that create entries or users.'),
-                'changes' => $adminChanges,
-            ]);
+        $refused = $this->refusedChanges($form, $document);
+        if ($refused !== null) {
+            return $refused;
         }
         try {
             $saved = $plugin->getForms()->save($document, Forms::SOURCE_CP, null, $this->user()->id);
@@ -247,7 +240,8 @@ final class BuilderController extends BaseController
     public function actionPreview(): YiiResponse
     {
         $form = $this->form((int)$this->request->getRequiredBodyParam('formId'));
-        $document = $this->document($form);
+        // The form as visitors see it shows nothing of its settings that a save would refuse.
+        $document = $this->postedDocument($form);
         if ($document instanceof YiiResponse) {
             return $document;
         }
@@ -288,6 +282,48 @@ final class BuilderController extends BaseController
      * @return array<string, mixed>|YiiResponse
      */
     private function document(Form $form): array|YiiResponse
+    {
+        $document = $this->postedDocument($form);
+        if ($document instanceof YiiResponse) {
+            return $document;
+        }
+
+        // A preview is held to what a save would be: it shows the sender and where answers go.
+        return $this->refusedChanges($form, $document) ?? $document;
+    }
+
+    /**
+     * A 403 answer when the builder's document changes what the user may not change, else null.
+     *
+     * @param array<string, mixed> $document
+     */
+    private function refusedChanges(Form $form, array $document): ?YiiResponse
+    {
+        $documents = Plugin::getInstance()->getDocuments();
+        $changes = $documents->advancedChanges($form->document, $document);
+        if ($changes !== [] && !Permissions::can(Permissions::EDIT_ADVANCED)) {
+            return $this->answer(403, [
+                'message' => Craft::t('quick-forms', 'Only people who may change advanced form settings can change handles, hidden fields, payments, spam protection, privacy settings, redirects or who gets emails.'),
+                'changes' => $changes,
+            ]);
+        }
+        $adminChanges = $documents->adminChanges($form->document, $document);
+        if ($adminChanges !== [] && !$this->user()->admin) {
+            return $this->answer(403, [
+                'message' => Craft::t('quick-forms', 'Only admins can add, change or remove integrations that create entries or users, or use environment variables in a notification’s sender.'),
+                'changes' => $adminChanges,
+            ]);
+        }
+
+        return null;
+    }
+
+    /**
+     * The document the builder posted, checked.
+     *
+     * @return array<string, mixed>|YiiResponse
+     */
+    private function postedDocument(Form $form): array|YiiResponse
     {
         $documents = Plugin::getInstance()->getDocuments();
         $document = $documents->decode((string)$this->request->getRequiredBodyParam('document'));

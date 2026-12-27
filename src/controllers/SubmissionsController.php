@@ -122,7 +122,8 @@ class SubmissionsController extends BaseController
                     $kind = $type::valueKind();
                     $fields[] = [
                         'handle' => $field['handle'],
-                        'label' => $type->label(),
+                        // Craft's field macros print a label as HTML on Craft 5.
+                        'label' => Compat::cpFieldLabel($type->label()),
                         'type' => $field['type'],
                         'kind' => $kind,
                         'kept' => !Inbox::editableInCp($field),

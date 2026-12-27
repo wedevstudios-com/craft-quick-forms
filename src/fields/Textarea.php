@@ -54,6 +54,7 @@ class Textarea extends FieldType
             'rows' => $this->setting('rows'),
             'placeholder' => $this->setting('placeholder') ?: null,
             'maxlength' => $this->setting('maxLength'),
+            'dir' => 'auto',
         ];
     }
 

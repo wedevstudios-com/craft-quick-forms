@@ -1,5 +1,6 @@
 <?php
 
+use craft\elements\User;
 use craft\helpers\StringHelper;
 use craft\models\GqlSchema;
 use GuzzleHttp\Exception\ConnectException;
@@ -158,6 +159,20 @@ it('refuses a submit without a start token or a captcha, and takes one with a to
     $headless->submit($form, headlessAnswers(), $token, $site);
     expect((int)Submission::find()->formId($form->id)->count())->toBe(1)
         ->and((new craft\db\Query())->from(Table::SPAM)->where(['formId' => $form->id])->count())->toEqual(1);
+});
+
+it('keeps a headless submission without the signed-in user, as another site could send it with their cookies', function() {
+    $form = headlessForm();
+    $user = User::find()->admin()->one() ?? new User(['id' => 1]);
+    Craft::$app->getUser()->setIdentity($user);
+    try {
+        [$status] = Plugin::getInstance()->getHeadless()->submit($form, headlessAnswers(), headlessToken($form), Craft::$app->getSites()->getPrimarySite());
+    } finally {
+        Craft::$app->getUser()->setIdentity(null);
+    }
+
+    expect($status)->toBe(200)
+        ->and(Submission::find()->formId($form->id)->one()->userId)->toBeNull();
 });
 
 it('takes a captcha’s answer in place of a start token, only when the captcha says yes', function() {
