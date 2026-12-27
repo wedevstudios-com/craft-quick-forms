@@ -1,0 +1,126 @@
+{#
+  Moving over from another form plugin: its forms, a check of what an import would do, and the last import's report.
+#}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% set formatter = craft.app.formatter %}
+
+{% macro report(reports, dryRun) %}
+  <table class="data fullwidth qf-import-report">
+    <caption class="visually-hidden">{{ (dryRun ? 'What an import would do' : 'What the import did')|t('quick-forms') }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ 'Form'|t('quick-forms') }}</th>
+        <th scope="col">{{ 'Form in Quick Forms'|t('quick-forms') }}</th>
+        <th scope="col">{{ 'Notifications'|t('quick-forms') }}</th>
+        <th scope="col">{{ 'Submissions'|t('quick-forms') }}</th>
+        <th scope="col">{{ 'Files'|t('quick-forms') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for report in reports %}
+        {% set s = report.submissions %}
+        <tr>
+          <th scope="row">{{ report.name }}</th>
+          <td>
+            {% if report.action == 'failed' %}
+              <span class="error">{{ 'Can’t be imported'|t('quick-forms') }}</span>
+            {% elseif report.action == 'exists' %}
+              {{ 'Imported before as {handle}'|t('quick-forms', {handle: report.handle}) }}
+            {% elseif dryRun %}
+              {{ 'Will be made as {handle}'|t('quick-forms', {handle: report.handle}) }}
+            {% elseif report.formId %}
+              <a href="{{ cpUrl('quick-forms/forms/' ~ report.formId) }}">{{ 'Made as {handle}'|t('quick-forms', {handle: report.handle}) }}</a>
+            {% endif %}
+          </td>
+          <td>{{ report.action != 'failed' ? report.notifications|number : '' }}</td>
+          <td>
+            {% if report.action != 'failed' %}
+              {{ (dryRun ? '{num, number} to import' : '{num, number} imported')|t('quick-forms', {num: s.imported}) }}
+              {%- if s.already %}<br>{{ '{num, number} imported before'|t('quick-forms', {num: s.already}) }}{% endif %}
+              {%- if s.failed %}<br><span class="error">{{ '{num, number} failed'|t('quick-forms', {num: s.failed}) }}</span>{% endif %}
+              {%- if s.spam or s.incomplete or s.trashed %}<br><span class="light">{{ 'Left out: {spam, number} spam, {incomplete, number} unfinished, {trashed, number} in the trash'|t('quick-forms', {spam: s.spam, incomplete: s.incomplete, trashed: s.trashed}) }}</span>{% endif %}
+            {% endif %}
+          </td>
+          <td>
+            {% if report.action != 'failed' %}
+              {{ (dryRun ? '{num, number} to copy' : '{num, number} copied')|t('quick-forms', {num: report.files.copied}) }}
+              {%- if report.files.left %}<br>{{ '{num, number} left out'|t('quick-forms', {num: report.files.left}) }}{% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        {% if report.notes is not empty %}
+          <tr class="qf-import-notes">
+            <td colspan="5">
+              <ul class="qf-list">
+                {% for note in report.notes %}<li>{{ note }}</li>{% endfor %}
+              </ul>
+            </td>
+          </tr>
+        {% endif %}
+      {% endfor %}
+    </tbody>
+  </table>
+{% endmacro %}
+
+<div class="qf qf-screen">
+  <p class="qf-intro">{{ 'Bring forms, their notifications, submissions and files over from Formie, Freeform, Wheel Form or Contact Form. The import reads the other plugin’s tables, so do it before you uninstall that plugin. Running it again brings only what’s new.'|t('quick-forms') }}</p>
+  <p>{{ 'Spam, unfinished and deleted submissions stay behind. Texts the other plugin filled in with Twig keep what a placeholder can say; anything else is plain text, and the report lists it.'|t('quick-forms') }}</p>
+  {% if not hasVolume %}
+    <p class="warning has-icon"><span class="icon" aria-hidden="true"></span><span class="visually-hidden">{{ 'Warning'|t('quick-forms') }}: </span>{{ 'No volume for uploads is chosen, so forms with file upload fields can’t be imported, and files aren’t copied.'|t('quick-forms') }} <a href="{{ cpUrl('quick-forms/settings') }}#uploadVolume-field">{{ 'Choose one in the settings'|t('quick-forms') }}</a></p>
+  {% endif %}
+
+  {% if importers is empty %}
+    <p>{{ 'There’s nothing to import: none of the plugins Quick Forms imports from has tables on this site.'|t('quick-forms') }}</p>
+  {% endif %}
+
+  {% for importer in importers %}
+    <section aria-labelledby="qf-import-{{ importer.handle }}">
+      <hr>
+      <h2 id="qf-import-{{ importer.handle }}">{{ importer.name }}</h2>
+      {% if importer.forms is empty %}
+        <p>{{ 'It has no forms.'|t('quick-forms') }}</p>
+      {% else %}
+        <form method="post" accept-charset="UTF-8" action="{{ cpUrl('quick-forms/settings/import') }}">
+          {{ csrfInput() }}
+          {{ hiddenInput('importer', importer.handle) }}
+          <fieldset>
+            <legend class="visually-hidden">{{ 'Forms to import from {name}'|t('quick-forms', {name: importer.name}) }}</legend>
+            <ul class="qf-checklist">
+              {% for form in importer.forms %}
+                <li>
+                  <input type="checkbox" class="checkbox" id="qf-import-{{ importer.handle }}-{{ loop.index }}" name="forms[]" value="{{ form.key }}" checked>
+                  <label for="qf-import-{{ importer.handle }}-{{ loop.index }}">
+                    {{ form.name }} <code>{{ form.handle }}</code>
+                    <span class="light">{{ '{num, plural, =1{one submission} other{# submissions}}'|t('quick-forms', {num: form.submissions}) }}</span>
+                  </label>
+                </li>
+              {% endfor %}
+            </ul>
+          </fieldset>
+          <div class="buttons">
+            <button type="submit" class="btn" name="action" value="quick-forms/import/check">{{ 'Check what it would do'|t('quick-forms') }}</button>
+            <button type="submit" class="btn submit" name="action" value="quick-forms/import/run">{{ 'Import'|t('quick-forms') }}</button>
+          </div>
+        </form>
+      {% endif %}
+
+      {% if importer.checked is not null %}
+        <h3>{{ 'What an import would do'|t('quick-forms') }}</h3>
+        <div role="status">{{ _self.report(importer.checked, true) }}</div>
+      {% endif %}
+
+      {% set last = importer.last %}
+      {% if last %}
+        <h3>{{ 'The last import'|t('quick-forms') }}</h3>
+        {% if last.state == 'queued' %}
+          <p>{{ 'It started {date} and is running in the background. Reload this screen to see its report.'|t('quick-forms', {date: formatter.asRelativeTime(last.date)}) }}</p>
+        {% elseif last.state == 'failed' %}
+          <p class="error">{{ 'It stopped {date}: {error}'|t('quick-forms', {date: formatter.asRelativeTime(last.date), error: last.error}) }}</p>
+        {% else %}
+          <p class="light">{{ 'It finished {date}.'|t('quick-forms', {date: formatter.asRelativeTime(last.date)}) }}</p>
+          {{ _self.report(last.reports, false) }}
+        {% endif %}
+      {% endif %}
+    </section>
+  {% endfor %}
+</div>

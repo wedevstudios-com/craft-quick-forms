@@ -9,6 +9,9 @@ parameters:
         # Craft 6 code, analysed by phpstan.craft6.neon
         - src/compat/craft6
         - src/elements/db/craft6
+    scanFiles:
+        # Blitz isn't a dependency; src/cache/Blitz.php uses it only when it's installed
+        - tests/phpstan/blitz.php
     bootstrapFiles:
         # Defines the version-specific element query base class alias
         - src/elements/db/ElementQueryBase.php

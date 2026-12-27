@@ -1,0 +1,81 @@
+{
+  "quickForms": 1,
+  "status": "enabled",
+  "group": "Website",
+  "form": {
+    "schema": 1,
+    "uid": "5b2ad349-d8ba-4401-ac4a-341c8b7d7454",
+    "handle": "fixtureTickets",
+    "name": "Tickets (fixture)",
+    "settings": {
+      "submitLabel": "Add to my order",
+      "successMessage": "Thank you. The ticket is in your cart.",
+      "acceptWithoutScript": true,
+      "rateLimit": 1000,
+      "minSeconds": 0,
+      "proofOfWork": false
+    },
+    "pages": [
+      {
+        "uid": "fefad0d3-51d4-4ec2-afda-ced26f4766d8",
+        "label": "Tickets",
+        "rows": [
+          {
+            "uid": "a7a70a59-ceb2-4d77-9a94-28311455e6ff",
+            "fields": [
+              {
+                "uid": "97de3794-91d1-4a15-872d-349f797d3ac5",
+                "type": "text",
+                "handle": "fullName",
+                "label": "Your name",
+                "instructions": "",
+                "required": true,
+                "hideLabel": false,
+                "settings": {
+                  "autocomplete": "name"
+                }
+              }
+            ]
+          },
+          {
+            "uid": "e6be34e6-791e-4cc5-af9d-16d2fdd8e8d6",
+            "fields": [
+              {
+                "uid": "f34c0ed3-ed3c-4949-bf9c-fafebf59600b",
+                "type": "product",
+                "handle": "ticket",
+                "label": "Ticket",
+                "instructions": "",
+                "required": true,
+                "hideLabel": false,
+                "settings": {
+                  "productType": "",
+                  "placeholder": "Choose a ticket",
+                  "quantity": true,
+                  "maxQuantity": 4
+                }
+              }
+            ]
+          },
+          {
+            "uid": "c06b7b84-2775-4191-9b8f-ed2f813916fd",
+            "fields": [
+              {
+                "uid": "cae2f7c5-5afd-4af1-886f-714582c5f967",
+                "type": "textarea",
+                "handle": "requests",
+                "label": "Anything we should know?",
+                "instructions": "",
+                "required": false,
+                "hideLabel": false,
+                "settings": {}
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "rules": []
+  },
+  "translations": []
+}

@@ -16,7 +16,7 @@ const ICONS = {
 export function Palette({ config, onAdd }) {
   const [query, setQuery] = useState('');
   const needle = query.trim().toLowerCase();
-  const types = Object.entries(config.types).filter(([type, definition]) => (config.advanced || !config.advancedTypes.includes(type))
+  const types = Object.entries(config.types).filter(([type, definition]) => definition.offered && (config.advanced || !config.advancedTypes.includes(type))
     && (needle === '' || definition.name.toLowerCase().includes(needle) || type.includes(needle)));
 
   return (

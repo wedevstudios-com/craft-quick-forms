@@ -19,6 +19,7 @@ use craft\services\ProjectConfig;
 use craft\services\UserPermissions;
 use craft\web\twig\variables\CraftVariable;
 use craft\web\UrlManager;
+use wedevstudios\quickforms\commerce\Cart;
 use wedevstudios\quickforms\db\Table;
 use wedevstudios\quickforms\elements\Submission;
 use wedevstudios\quickforms\helpers\ClassEvents;
@@ -42,6 +43,7 @@ use wedevstudios\quickforms\services\Forms;
 use wedevstudios\quickforms\services\Funnel;
 use wedevstudios\quickforms\services\Headless;
 use wedevstudios\quickforms\services\Health;
+use wedevstudios\quickforms\services\Importers;
 use wedevstudios\quickforms\services\Inbox;
 use wedevstudios\quickforms\services\Integrations;
 use wedevstudios\quickforms\services\Logic;
@@ -121,6 +123,8 @@ class Plugin extends BasePlugin
                 'headless' => Headless::class,
                 'ai' => Ai::class,
                 'health' => Health::class,
+                'importers' => Importers::class,
+                'cart' => Cart::class,
                 'overview' => Overview::class,
                 'translationFiles' => TranslationFiles::class,
                 'scanner' => Scanner::class,
@@ -165,39 +169,81 @@ class Plugin extends BasePlugin
     }
 
     /**
-     * The work that runs every five minutes: emails whose job was lost go again, stuck ones are marked, the
-     * day's digest goes, and what has expired is cleaned up (Craft's garbage collection does that too, but only now
-     * and then).
+     * The work that runs every five minutes, by task, each with its own console command
+     * (`php craft quick-forms/schedule/<task>`), in the order the scheduler runs them.
+     *
+     * @return array<string, string> Descriptions, by task
+     */
+    public function scheduledTasks(): array
+    {
+        return [
+            'emails' => 'Sends emails whose job was lost, marks stuck ones as failed, and deletes old ones that belong to no submission.',
+            'deliveries' => 'Sends integration deliveries whose job was lost, marks stuck ones as failed, and deletes old finished ones.',
+            'payments' => 'Asks payment providers about payments that are still waiting.',
+            'exports' => 'Runs scheduled exports, queues lost export jobs again, and deletes old exports with their files.',
+            'digest' => 'Sends yesterday’s digest of new submissions, once a day, when the digest is on.',
+            'retention' => 'Deletes submissions older than their form keeps them.',
+            'cleanup' => 'Deletes expired spam, saved drafts, abandoned uploads and old AI usage counts.',
+            'health' => 'Checks the plugin’s health and opens incidents for problems.',
+        ];
+    }
+
+    /**
+     * Runs one scheduled task now.
+     *
+     * @return array<string, int> What it did, as counts
+     * @throws \InvalidArgumentException For a task that isn't one of {@see scheduledTasks()}
+     */
+    public function runScheduledTask(string $task): array
+    {
+        switch ($task) {
+            case 'emails':
+                $swept = $this->getEmails()->sweep();
+
+                return ['emailsRequeued' => $swept['requeued'], 'emailsStuck' => $swept['stuck'], 'emailsDeleted' => $swept['deleted']];
+            case 'deliveries':
+                $swept = $this->getDeliveries()->sweep();
+
+                return ['deliveriesRequeued' => $swept['requeued'], 'deliveriesStuck' => $swept['stuck'], 'deliveriesDeleted' => $swept['deleted']];
+            case 'payments':
+                $payments = $this->getPayments()->reconcile();
+
+                return ['paymentsChecked' => $payments['checked'], 'paymentsPaid' => $payments['paid'], 'paymentsClosed' => $payments['closed']];
+            case 'exports':
+                return $this->getExports()->sweep() + ['exportsScheduled' => $this->getExports()->runScheduled()];
+            case 'digest':
+                return ['digest' => $this->getAlerts()->digest() !== null ? 1 : 0];
+            case 'retention':
+                return ['retentionDeleted' => $this->getPrivacy()->sweep()['submissions']];
+            case 'cleanup':
+                return [
+                    'spam' => $this->getSpam()->deleteExpired(),
+                    'drafts' => $this->getDrafts()->deleteExpired(),
+                    'uploads' => $this->getUploads()->deleteAbandoned(),
+                    'aiUsage' => $this->getAi()->purge(),
+                ];
+            case 'health':
+                return ['incidentsOpened' => count($this->getHealth()->check())];
+        }
+
+        throw new \InvalidArgumentException("There's no scheduled task called “{$task}”.");
+    }
+
+    /**
+     * Every scheduled task, in order: health last, so it sees what the rest did. The health screen counts this run
+     * as the scheduler's, so a single task from the command line doesn't hide a scheduler that stopped.
      *
      * @return array<string, int>
      */
     public function runScheduled(): array
     {
         $this->getHealth()->schedulerRan();
-        $emails = $this->getEmails()->sweep();
-        $digest = $this->getAlerts()->digest();
+        $counts = [];
+        foreach (array_keys($this->scheduledTasks()) as $task) {
+            $counts += $this->runScheduledTask($task);
+        }
 
-        $deliveries = $this->getDeliveries()->sweep();
-        $payments = $this->getPayments()->reconcile();
-        $retention = $this->getPrivacy()->sweep();
-
-        return $emails + $this->getExports()->sweep() + [
-            'paymentsChecked' => $payments['checked'],
-            'paymentsPaid' => $payments['paid'],
-            'paymentsClosed' => $payments['closed'],
-            'retentionDeleted' => $retention['submissions'],
-            'deliveriesRequeued' => $deliveries['requeued'],
-            'deliveriesStuck' => $deliveries['stuck'],
-            'deliveriesDeleted' => $deliveries['deleted'],
-            'exportsScheduled' => $this->getExports()->runScheduled(),
-            'digest' => $digest !== null ? 1 : 0,
-            'spam' => $this->getSpam()->deleteExpired(),
-            'drafts' => $this->getDrafts()->deleteExpired(),
-            'uploads' => $this->getUploads()->deleteAbandoned(),
-            'aiUsage' => $this->getAi()->purge(),
-            // Last, so it sees what the rest did.
-            'incidentsOpened' => count($this->getHealth()->check()),
-        ];
+        return $counts;
     }
 
     public function getAlerts(): Alerts
@@ -248,6 +294,17 @@ class Plugin extends BasePlugin
     public function getHealth(): Health
     {
         return $this->get('health');
+    }
+
+    public function getImporters(): Importers
+    {
+        return $this->get('importers');
+    }
+
+    /** Craft Commerce, for the add-to-cart field. */
+    public function getCart(): Cart
+    {
+        return $this->get('cart');
     }
 
     public function getOverview(): Overview
@@ -514,6 +571,7 @@ class Plugin extends BasePlugin
                 $event->rules['quick-forms/settings/layouts'] = 'quick-forms/settings/layouts';
                 $event->rules['quick-forms/settings/statuses'] = 'quick-forms/settings/statuses';
                 $event->rules['quick-forms/settings/payments'] = 'quick-forms/settings/payments';
+                $event->rules['quick-forms/settings/import'] = 'quick-forms/import/index';
                 $event->rules['quick-forms/submissions'] = 'quick-forms/submissions/index';
                 $event->rules['quick-forms/uploads/<uid:[0-9a-f-]{36}>'] = 'quick-forms/uploads/download';
                 $event->rules['quick-forms/submissions/<submissionId:\\d+>/pdf'] = 'quick-forms/submissions/pdf';

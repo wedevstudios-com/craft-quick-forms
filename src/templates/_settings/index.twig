@@ -115,6 +115,10 @@
   <h2>{{ 'Submissions'|t('quick-forms') }}</h2>
   <p>{{ 'Statuses sort the inbox. A status can need its own permission to move submissions into or out of it, and can let its submissions show on the site.'|t('quick-forms') }}</p>
   <p><a href="{{ cpUrl('quick-forms/settings/statuses') }}">{{ 'Submission statuses'|t('quick-forms') }}</a></p>
+  {% if isAdmin %}
+    <p>{{ 'Moving over from Formie, Freeform, Wheel Form or Contact Form? Bring their forms and submissions with you.'|t('quick-forms') }}</p>
+    <p><a href="{{ cpUrl('quick-forms/settings/import') }}">{{ 'Import from another plugin'|t('quick-forms') }}</a></p>
+  {% endif %}
 
   <hr>
   <h2>{{ 'Payments'|t('quick-forms') }}</h2>

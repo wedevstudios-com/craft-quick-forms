@@ -29,6 +29,7 @@ final class Table
     public const ALERTS = '{{%quickforms_alerts}}';
     public const STATE = '{{%quickforms_state}}';
     public const AI_USAGE = '{{%quickforms_aiusage}}';
+    public const IMPORTS = '{{%quickforms_imports}}';
 
     /**
      * Every table the plugin makes, in the order they can be dropped.
@@ -38,6 +39,7 @@ final class Table
     public static function all(): array
     {
         return [
+            self::IMPORTS,
             self::AI_USAGE,
             self::STATE,
             self::ALERTS,

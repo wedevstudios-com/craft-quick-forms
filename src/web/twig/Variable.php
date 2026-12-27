@@ -32,6 +32,16 @@ final class Variable
     }
 
     /**
+     * The forms that are on, as the control panel lists them, for templates that list them.
+     *
+     * @return list<Form>
+     */
+    public function forms(): array
+    {
+        return array_values(array_filter(Plugin::getInstance()->getForms()->all(), static fn(Form $form): bool => $form->isEnabled()));
+    }
+
+    /**
      * A form's submissions that may show on the site, newest first: for a form whose settings allow it, those with a
      * public status, each as `id`, `date` and `answers` (text, by field handle) of only the fields the form lists.
      *

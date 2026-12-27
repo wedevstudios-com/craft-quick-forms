@@ -1,0 +1,152 @@
+{
+    "tables": {
+        "contactform_submissions": [
+            {
+                "id": 89,
+                "form": "quote",
+                "subject": "Question about pricing",
+                "fromName": "Ann Becker",
+                "fromEmail": "ann.becker@example.test",
+                "message": "{\"formName\":\"quote\",\"Company\":\"Becker Ltd\",\"Budget\":\"1000\",\"body\":\"Hello,\\nCould you send me your price list?\\nThanks\"}",
+                "isSpam": false,
+                "dateCreated": "2026-12-23 06:00:43",
+                "dateUpdated": "2026-12-26 06:00:43",
+                "uid": "25440c4f-e4d6-440d-8e48-53c85003294e"
+            },
+            {
+                "id": 90,
+                "form": "contact",
+                "subject": "Order problem",
+                "fromName": "Bob Okafor",
+                "fromEmail": "bob@example.test",
+                "message": "{\"message\":\"Our order #1042 hasn\\u2019t arrived yet.\"}",
+                "isSpam": false,
+                "dateCreated": "2026-12-19 06:00:43",
+                "dateUpdated": "2026-12-26 06:00:43",
+                "uid": "8f1d4822-1fbd-4378-8a7d-9e430c1adb55"
+            },
+            {
+                "id": 91,
+                "form": "quote",
+                "subject": "Hello",
+                "fromName": "Zoë O’Neil",
+                "fromEmail": "zoe.oneil@example.test",
+                "message": "{\"formName\":\"quote\",\"Company\":\"O\\u2019Neil Ltd\",\"Budget\":\"3000\",\"body\":\"I\\u2019d like to talk about a partnership. <b>Not bold<\\/b> & \\u201cquotes\\u201d.\"}",
+                "isSpam": false,
+                "dateCreated": "2026-12-15 06:00:43",
+                "dateUpdated": "2026-12-26 06:00:43",
+                "uid": "b13e6bbe-42a8-4012-8d37-4748197481d3"
+            },
+            {
+                "id": 92,
+                "form": "contact",
+                "subject": "Question about pricing",
+                "fromName": "Kenji Watanabe",
+                "fromEmail": "kenji@example.test",
+                "message": "{\"message\":\"Short.\"}",
+                "isSpam": false,
+                "dateCreated": "2026-12-11 06:00:43",
+                "dateUpdated": "2026-12-26 06:00:43",
+                "uid": "ed4848a7-2ce5-47e5-9443-e59ee2f893c1"
+            },
+            {
+                "id": 93,
+                "form": "quote",
+                "subject": "Order problem",
+                "fromName": "María José García",
+                "fromEmail": "mj.garcia@example.test",
+                "message": "{\"formName\":\"quote\",\"Company\":\"Garc\\u00eda Ltd\",\"Budget\":\"5000\",\"body\":\"A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. \"}",
+                "isSpam": false,
+                "dateCreated": "2026-12-07 06:00:43",
+                "dateUpdated": "2026-12-26 06:00:43",
+                "uid": "8f3aea59-0ee5-4526-9104-b26ebe791a27"
+            },
+            {
+                "id": 94,
+                "form": "contact",
+                "subject": "Hello",
+                "fromName": "Priya Natarajan",
+                "fromEmail": "priya@example.test",
+                "message": "{\"message\":\"Emoji test \\ud83c\\udf89 and right-to-left: \\u0645\\u0631\\u062d\\u0628\\u0627\"}",
+                "isSpam": false,
+                "dateCreated": "2026-12-03 06:00:43",
+                "dateUpdated": "2026-12-26 06:00:43",
+                "uid": "cd5d32fe-4909-4262-8d08-5fa0bd897736"
+            },
+            {
+                "id": 95,
+                "form": "quote",
+                "subject": "Question about pricing",
+                "fromName": "Lars Øvergaard",
+                "fromEmail": "lars@example.test",
+                "message": "{\"formName\":\"quote\",\"Company\":\"\\u00d8vergaard Ltd\",\"Budget\":\"7000\",\"body\":\"Hello,\\nCould you send me your price list?\\nThanks\"}",
+                "isSpam": false,
+                "dateCreated": "2026-11-29 06:00:43",
+                "dateUpdated": "2026-12-26 06:00:43",
+                "uid": "f6e15918-7ef9-4db5-8420-b10a87459fa4"
+            },
+            {
+                "id": 96,
+                "form": "contact",
+                "subject": "Order problem",
+                "fromName": "Fatima Al-Sayed",
+                "fromEmail": "fatima@example.test",
+                "message": "{\"message\":\"Our order #1042 hasn\\u2019t arrived yet.\"}",
+                "isSpam": false,
+                "dateCreated": "2026-11-25 06:00:43",
+                "dateUpdated": "2026-12-26 06:00:43",
+                "uid": "dd27c3da-2c87-4f43-a2d1-6bb0a35f8168"
+            },
+            {
+                "id": 97,
+                "form": "quote",
+                "subject": "Hello",
+                "fromName": "Ann Becker",
+                "fromEmail": "ann.becker@example.test",
+                "message": "{\"formName\":\"quote\",\"Company\":\"Becker Ltd\",\"Budget\":\"9000\",\"body\":\"I\\u2019d like to talk about a partnership. <b>Not bold<\\/b> & \\u201cquotes\\u201d.\"}",
+                "isSpam": false,
+                "dateCreated": "2026-11-21 06:00:43",
+                "dateUpdated": "2026-12-26 06:00:43",
+                "uid": "a648b99c-2b98-49e9-b774-463b436a53f7"
+            },
+            {
+                "id": 98,
+                "form": "contact",
+                "subject": "Question about pricing",
+                "fromName": "Bob Okafor",
+                "fromEmail": "bob@example.test",
+                "message": "{\"message\":\"Short.\"}",
+                "isSpam": false,
+                "dateCreated": "2026-11-17 06:00:43",
+                "dateUpdated": "2026-12-26 06:00:43",
+                "uid": "6dcfbf49-b6ae-4c2d-9c15-69419e25376b"
+            },
+            {
+                "id": 99,
+                "form": "quote",
+                "subject": "Order problem",
+                "fromName": "Zoë O’Neil",
+                "fromEmail": "zoe.oneil@example.test",
+                "message": "{\"formName\":\"quote\",\"Company\":\"O\\u2019Neil Ltd\",\"Budget\":\"11000\",\"body\":\"A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. A long message that goes on. \"}",
+                "isSpam": true,
+                "dateCreated": "2026-11-13 06:00:43",
+                "dateUpdated": "2026-12-26 06:00:43",
+                "uid": "c4634eba-a535-411e-a314-782f2de2db83"
+            },
+            {
+                "id": 100,
+                "form": "contact",
+                "subject": "Hello",
+                "fromName": "Kenji Watanabe",
+                "fromEmail": "kenji@example.test",
+                "message": "{\"message\":\"Emoji test \\ud83c\\udf89 and right-to-left: \\u0645\\u0631\\u062d\\u0628\\u0627\"}",
+                "isSpam": true,
+                "dateCreated": "2026-11-09 06:00:43",
+                "dateUpdated": "2026-12-26 06:00:43",
+                "uid": "d06aced5-8c7c-47ea-b6ff-9bee25b74827"
+            }
+        ],
+        "projectconfig": []
+    },
+    "files": []
+}

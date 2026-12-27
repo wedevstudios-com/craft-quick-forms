@@ -10,6 +10,7 @@ use craft\models\Site;
 use Throwable;
 use Twig\Markup;
 use wedevstudios\quickforms\elements\Submission;
+use wedevstudios\quickforms\events\NotifyEvent;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\models\Form;
 use wedevstudios\quickforms\Plugin;
@@ -30,6 +31,13 @@ use wedevstudios\quickforms\Plugin;
  */
 class Notifications extends Component
 {
+    /**
+     * A notification's email, put together and about to be queued: change it, or send nothing.
+     *
+     * @see NotifyEvent
+     */
+    public const EVENT_BEFORE_NOTIFY = 'beforeNotify';
+
     public const MAX_NOTIFICATIONS = 20;
 
     public const MAX_RECIPIENTS = 20;
@@ -319,6 +327,15 @@ class Notifications extends Component
                     'error' => Craft::t('quick-forms', 'The email couldn’t be put together: {message}', ['message' => $e->getMessage()]),
                 ]);
                 continue;
+            }
+            if ($this->hasEventHandlers(self::EVENT_BEFORE_NOTIFY)) {
+                $event = new NotifyEvent(['form' => $form, 'submission' => $submission, 'notification' => $notification, 'email' => $email]);
+                $this->trigger(self::EVENT_BEFORE_NOTIFY, $event);
+                if (!$event->isValid) {
+                    continue;
+                }
+                $email = $event->email;
+                $email['recipients'] = array_values(array_filter($email['recipients'], static fn($recipient): bool => is_array($recipient) && filter_var($recipient['email'] ?? '', FILTER_VALIDATE_EMAIL) !== false));
             }
             [$recipients, $note] = $this->capped($email['recipients'], $ip);
             $attachments = $submission !== null ? array_values(array_filter([

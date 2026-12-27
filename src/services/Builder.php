@@ -388,6 +388,7 @@ class Builder extends Component
             $types[$type] = [
                 'name' => $class::displayName(),
                 'group' => $class::group(),
+                'offered' => $class::isAvailable(),
                 'hasValue' => $class::hasValue(),
                 'kind' => $class::hasValue() ? $class::valueKind() : 'none',
                 'computed' => $class::isComputed(),
@@ -502,6 +503,8 @@ class Builder extends Component
                 $described[$name]['fieldOf'] = Payment::AMOUNT_TYPES;
             } elseif ($type === 'payment' && $name === 'emailField') {
                 $described[$name]['fieldOf'] = ['email'];
+            } elseif ("$type.$name" === 'product.productType') {
+                $described[$name]['choices'] = ['' => Craft::t('quick-forms', 'Any product type')] + Plugin::getInstance()->getCart()->productTypes();
             } elseif ("$type.$name" === 'scale.style') {
                 $described[$name]['choices'] = [
                     'numbers' => Craft::t('quick-forms', 'Numbers'),
@@ -593,6 +596,11 @@ class Builder extends Component
             'payment.description' => [$t('What the payment is for'), Craft::t('quick-forms', 'Shown on the provider’s page and on the receipt. Placeholders such as {example} work.', ['example' => '{field:name}']), self::TAB_GENERAL],
             'repeats' => [$t('How often'), $t('Payments that repeat are subscriptions, and only Stripe takes them.'), self::TAB_GENERAL],
             'emailField' => [$t('Email of the payer'), $t('Optional. The provider’s page starts with this address, and sends its receipt there.'), self::TAB_GENERAL],
+            'product.label' => [$t('Label'), $t('Such as “Ticket” or “Choose a product”.'), self::TAB_GENERAL],
+            'productType' => [$t('Products'), $t('The variants of these products that are on sale show, with their price. Once the form is sent, the chosen one goes into the visitor’s cart, with the other answers as its options.'), self::TAB_GENERAL],
+            'product.placeholder' => [$t('Empty choice'), $t('Such as “Choose a ticket”.'), self::TAB_LOOK],
+            'quantity' => [$t('Let people choose how many'), '', self::TAB_GENERAL],
+            'maxQuantity' => [$t('Most at once'), '', self::TAB_CHECKS],
             'signature.allowDrawing' => [$t('Let people draw their signature'), $t('Off: people type their full name. Typing is always possible, for people who can’t draw.'), self::TAB_GENERAL],
             'signature.statement' => [$t('What people sign'), $t('Such as “I confirm these details are true.”'), self::TAB_GENERAL],
             'scale.from' => [$t('From'), '', self::TAB_GENERAL],

@@ -8,8 +8,10 @@ use craft\db\Query;
 use craft\helpers\DateTimeHelper;
 use craft\helpers\Db;
 use DateTime;
+use wedevstudios\quickforms\cache\Blitz;
 use wedevstudios\quickforms\db\Table;
 use wedevstudios\quickforms\errors\InvalidFormException;
+use wedevstudios\quickforms\events\FormEvent;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\models\Form;
 use wedevstudios\quickforms\Plugin;
@@ -32,6 +34,20 @@ class Forms extends Component
     public const SOURCE_AI = 'ai';
 
     public const STATUSES = ['enabled', 'disabled'];
+
+    /**
+     * A form that was saved, from any source: the builder, the command line, an import, a restore.
+     *
+     * @see FormEvent
+     */
+    public const EVENT_AFTER_SAVE_FORM = 'afterSaveForm';
+
+    /**
+     * A form moved to the trash.
+     *
+     * @see FormEvent
+     */
+    public const EVENT_AFTER_DELETE_FORM = 'afterDeleteForm';
 
     /** @var array<int, Form|null> */
     private array $byId = [];
@@ -158,8 +174,12 @@ class Forms extends Component
             throw $e;
         }
         $this->changed($formId);
+        $form = $this->getById($formId) ?? throw new \RuntimeException('The form wasn’t saved.');
+        if ($this->hasEventHandlers(self::EVENT_AFTER_SAVE_FORM)) {
+            $this->trigger(self::EVENT_AFTER_SAVE_FORM, new FormEvent(['form' => $form, 'isNew' => $existing === null]));
+        }
 
-        return $this->getById($formId) ?? throw new \RuntimeException('The form wasn’t saved.');
+        return $form;
     }
 
     /**
@@ -204,6 +224,9 @@ class Forms extends Component
     {
         Db::update(Table::FORMS, ['dateDeleted' => Db::prepareDateForDb(new DateTime())], ['id' => $form->id], [], false);
         $this->changed($form->id);
+        if ($this->hasEventHandlers(self::EVENT_AFTER_DELETE_FORM)) {
+            $this->trigger(self::EVENT_AFTER_DELETE_FORM, new FormEvent(['form' => $form]));
+        }
     }
 
     /**
@@ -366,5 +389,6 @@ class Forms extends Component
         unset($this->byId[$formId]);
         Compat::invalidateTags([self::CACHE_TAG, self::CACHE_TAG . ':' . $formId]);
         Craft::$app->getGql()->invalidateCaches();
+        Blitz::refreshForm($formId);
     }
 }

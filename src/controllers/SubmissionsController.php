@@ -335,6 +335,12 @@ class SubmissionsController extends BaseController
                 'sender' => $submission->userId !== null ? ($inbox->userNames([$submission->userId])[$submission->userId] ?? null) : null,
                 'notSpam' => isset($meta['notSpam']),
                 'agent' => ($meta['agent'] ?? false) === true,
+                'cart' => isset($meta['cart']) ? [
+                    'number' => isset($meta['cart']['number']) ? substr((string)$meta['cart']['number'], 0, 7) : null,
+                    'url' => isset($meta['cart']['orderId']) ? Plugin::getInstance()->getCart()->orderUrl((int)$meta['cart']['orderId']) : null,
+                    'failed' => $meta['cart']['failed'] ?? [],
+                ] : null,
+                'importedFrom' => isset($meta['importedFrom']) ? (Plugin::getInstance()->getImporters()->get((string)$meta['importedFrom'])?->name() ?? (string)$meta['importedFrom']) : null,
             ], static fn($value) => $value !== null && $value !== false && $value !== []),
         ];
     }

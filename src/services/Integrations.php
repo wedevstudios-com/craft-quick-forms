@@ -13,6 +13,7 @@ use DateTime;
 use Throwable;
 use wedevstudios\quickforms\db\Table;
 use wedevstudios\quickforms\elements\Submission;
+use wedevstudios\quickforms\events\RegisterIntegrationsEvent;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\integrations\Provider;
 use wedevstudios\quickforms\integrations\providers;
@@ -28,6 +29,13 @@ use wedevstudios\quickforms\Plugin;
  */
 final class Integrations extends Component
 {
+    /**
+     * Lets modules and plugins add integrations of their own.
+     *
+     * @see RegisterIntegrationsEvent
+     */
+    public const EVENT_REGISTER_INTEGRATIONS = 'registerIntegrations';
+
     public const MAX_INTEGRATIONS = 20;
     public const MAX_MAPPING = 100;
     public const MAX_TEMPLATE = 4000;
@@ -50,16 +58,26 @@ final class Integrations extends Component
     {
         if ($this->providers === null) {
             $this->providers = [];
-            foreach ([
+            $types = [
                 providers\Webhook::class, providers\Zapier::class, providers\Make::class, providers\N8n::class,
                 providers\CreateEntry::class, providers\RegisterUser::class,
                 providers\HubSpot::class, providers\Salesforce::class, providers\Pipedrive::class, providers\ZohoCrm::class, providers\Dynamics365::class,
                 providers\Mailchimp::class, providers\Brevo::class, providers\ActiveCampaign::class, providers\Klaviyo::class, providers\CampaignMonitor::class,
                 providers\ConstantContact::class, providers\MailerLite::class, providers\Kit::class,
                 providers\GoogleSheets::class, providers\Airtable::class, providers\Notion::class, providers\Slack::class, providers\Teams::class,
-            ] as $class) {
+            ];
+            if ($this->hasEventHandlers(self::EVENT_REGISTER_INTEGRATIONS)) {
+                $event = new RegisterIntegrationsEvent(['types' => $types]);
+                $this->trigger(self::EVENT_REGISTER_INTEGRATIONS, $event);
+                $types = $event->types;
+            }
+            foreach ($types as $class) {
+                if (!is_string($class) || !is_subclass_of($class, Provider::class)) {
+                    continue;
+                }
                 $provider = new $class();
-                $this->providers[$provider->handle()] = $provider;
+                // The built-in ones come first and keep their handles.
+                $this->providers[$provider->handle()] ??= $provider;
             }
         }
 

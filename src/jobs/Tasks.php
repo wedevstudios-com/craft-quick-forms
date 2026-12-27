@@ -20,6 +20,11 @@ final class Tasks
             'sendEmail' => Plugin::getInstance()->getEmails()->send((int)$args['id']),
             'exportStep' => Plugin::getInstance()->getExports()->step((int)$args['id']),
             'deliver' => Plugin::getInstance()->getDeliveries()->send((int)$args['id']),
+            'import' => Plugin::getInstance()->getImporters()->runAndKeep(
+                (string)$args['importer'],
+                isset($args['keys']) && $args['keys'] !== '' ? explode(',', (string)$args['keys']) : null,
+                isset($args['userId']) ? (int)$args['userId'] : null,
+            ),
             default => throw new InvalidArgumentException("Unknown task: $task"),
         };
     }

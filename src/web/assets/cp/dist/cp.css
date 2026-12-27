@@ -644,6 +644,29 @@ html.qf-panel-open {
   list-style: disc;
 }
 
+/* Importing from another plugin. */
+.qf-checklist {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.qf-checklist li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin: 0 0 6px;
+}
+.qf-checklist label .light {
+  margin-inline-start: 4px;
+}
+.qf .qf-import-report {
+  margin-bottom: 16px;
+}
+.qf .qf-import-notes td {
+  padding-top: 0;
+  border-top: 0;
+}
+
 /* The spam folder. */
 .qf .qf-spam__preview {
   font-weight: normal;

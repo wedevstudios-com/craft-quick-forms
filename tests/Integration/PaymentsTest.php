@@ -6,6 +6,7 @@ use craft\helpers\StringHelper;
 use Psr\Http\Message\RequestInterface;
 use wedevstudios\quickforms\db\Table;
 use wedevstudios\quickforms\elements\Submission;
+use wedevstudios\quickforms\events\PaymentEvent;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\models\Form;
 use wedevstudios\quickforms\models\SubmitResult;
@@ -327,6 +328,7 @@ beforeEach(function() {
 
 afterEach(function() {
     FakeProvider::uninstall();
+    Plugin::getInstance()->getPayments()->off(Payments::EVENT_AFTER_PAID);
     [$this->settings->gateways, $this->settings->paymentsPerIp, $this->settings->paymentsPerForm] = $this->saved;
     Plugin::getInstance()->getPayments()->reset();
 });
@@ -370,9 +372,15 @@ it('takes a payment on the provider’s page and counts it only when the provide
     expect($this->payments->sync($payment)['state'])->toBe(Payments::PENDING)
         ->and(pfDeliveries($form))->toBe(0);
 
+    // Other plugins hear of it once.
+    $paidEvents = [];
+    $this->payments->on(Payments::EVENT_AFTER_PAID, static function(PaymentEvent $event) use (&$paidEvents): void {
+        $paidEvents[] = [$event->form->handle, $event->submission->id, $event->payment['state']];
+    });
     ($this->providerSays)($payment, 'paid');
     expect($this->payments->handleWebhook($handle, ($scenario['notify'])($this->fake, $payment, 'evt_paid_1', true)))->toBe(200);
     $payment = ($this->reload)($payment);
+    expect($paidEvents)->toBe([[$form->handle, $result->submission->id, Payments::PAID]]);
     expect($payment['state'])->toBe(Payments::PAID)
         ->and($payment['datePaid'])->not->toBeNull()
         ->and($payment['providerPaymentId'])->not->toBeNull()
@@ -383,6 +391,7 @@ it('takes a payment on the provider’s page and counts it only when the provide
     expect($this->payments->handleWebhook($handle, ($scenario['notify'])($this->fake, $payment, 'evt_paid_1', true)))->toBe(200);
     $this->payments->sync($payment);
     expect(pfDeliveries($form))->toBe(1)
+        ->and($paidEvents)->toHaveCount(1)
         ->and((new Query())->from(Table::ACTIVITY)->where(['submissionId' => $result->submission->id, 'action' => 'paid'])->count())->toEqual(1);
     if ($handle !== 'mollie') {
         expect((new Query())->from(Table::PAYMENT_EVENTS)->where(['gateway' => $handle, 'eventId' => 'evt_paid_1'])->select(['status'])->column())->toBe(['processed']);

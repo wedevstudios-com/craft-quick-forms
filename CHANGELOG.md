@@ -179,4 +179,17 @@
   and sort them into categories in a hidden field. Nothing is saved until someone accepts it. Only fields on a
   form's list for AI are sent, never encrypted fields, files, signatures or payments, and there are limits per
   user per day and per site per month. A "Use AI" permission.
-
+- Importers for Formie, Freeform, Wheel Form and Contact Form: forms, notifications, submissions with their dates and
+  statuses, and files, with a dry run that reports what would happen first. Running an import again brings only
+  what's new. Values the other plugin filled in with Twig become placeholders where they can, and plain text with a
+  note otherwise.
+- An "Add to cart" field for Craft Commerce: the variants on sale with their price, and how many. Once the form is
+  sent, the chosen product goes into the visitor's cart with the other answers as its options, and the submission
+  shows the order.
+- Events for developers: validating a post, after a post is accepted, before a notification is sent, after a payment
+  is paid, before a form is drawn, after a form is saved or moved to the trash, and for registering integrations of
+  their own. They're listed in `docs/developers.md`, with the Twig API and the console commands.
+- `craft.quickForms.forms()`, which lists the forms that are on.
+- A console command for each scheduled task, such as `quick-forms/schedule/emails`.
+- Blitz support: pages that show a form are tagged and refreshed when the form changes, and a page that shows one
+  visitor's answer or payment is never cached.

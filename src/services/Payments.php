@@ -14,6 +14,7 @@ use DateTimeZone;
 use Throwable;
 use wedevstudios\quickforms\db\Table;
 use wedevstudios\quickforms\elements\Submission;
+use wedevstudios\quickforms\events\PaymentEvent;
 use wedevstudios\quickforms\fields\Payment;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\helpers\Money;
@@ -43,6 +44,13 @@ use wedevstudios\quickforms\Plugin;
  */
 class Payments extends Component
 {
+    /**
+     * A payment the provider says is paid, before the form's emails and integrations go.
+     *
+     * @see PaymentEvent
+     */
+    public const EVENT_AFTER_PAID = 'afterPaid';
+
     public const NEW = 'new';
     public const PENDING = 'pending';
     public const PAID = 'paid';
@@ -536,6 +544,9 @@ class Payments extends Component
         $form = $payment['formId'] !== null ? $plugin->getForms()->getById((int)$payment['formId'], true) : null;
         if (!$submission instanceof Submission || $form === null) {
             return;
+        }
+        if ($this->hasEventHandlers(self::EVENT_AFTER_PAID)) {
+            $this->trigger(self::EVENT_AFTER_PAID, new PaymentEvent(['form' => $form, 'submission' => $submission, 'payment' => $payment]));
         }
         $documents = $plugin->getDocuments();
         $site = ($submission->fromSiteId !== null ? Craft::$app->getSites()->getSiteById($submission->fromSiteId) : null) ?? Craft::$app->getSites()->getPrimarySite();

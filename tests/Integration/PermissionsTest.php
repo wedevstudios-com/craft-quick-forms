@@ -99,6 +99,14 @@ it('lets people in with the permissions, and changes nothing by following a link
                 continue;
             }
             $status = Web::cp($name, "actions/quick-forms/$route")->getStatusCode();
+            // Admin-only actions stay closed to everyone else, whatever they hold (a link to one that changes
+            // something is refused before that).
+            if ($access->admin) {
+                if (!in_array($status, $access->post ? [403, 405] : [403], true)) {
+                    $followed[$route] = $status;
+                }
+                continue;
+            }
             if (!$access->post && $status === 403) {
                 $closed[] = $route;
             }

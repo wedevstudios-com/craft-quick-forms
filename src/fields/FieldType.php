@@ -46,6 +46,12 @@ abstract class FieldType
         return 'basic';
     }
 
+    /** Whether the builder offers it: a type that needs another plugin is offered only where that plugin is. */
+    public static function isAvailable(): bool
+    {
+        return true;
+    }
+
     /** Whether people answer it. Headings and text blocks don't. */
     public static function hasValue(): bool
     {

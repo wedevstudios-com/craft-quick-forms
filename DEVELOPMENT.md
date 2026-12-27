@@ -48,6 +48,8 @@ Notes for working on the plugin. Not shipped (see `.gitattributes`).
 | The survey one question at a time, by keyboard alone: Enter and Next, a required question, Back, a rule adding a question, the count across pages, the score and the poll's results, with axe on each step | `node tests/browser/conversation-check.mjs http://localhost:8080` |
 | AI in the control panel, with AI's answers made up in the browser: the builder's "Ask AI" panel (apply, one Undo, discard, an answer to a form that changed meanwhile), a translation's empty boxes filled and undone, a summary, with axe; asks no provider and saves nothing | `QF_DEV_PASSWORD=… node tests/browser/ai-check.mjs http://localhost:8080 qf-admin [formId]` |
 | A front end in one page, with only the JavaScript client, draws `fixtureHeadless` from the public GraphQL schema alone and sends it: a submit without a token refused, errors by field, the wait and the proof of work | `node tests/browser/headless-check.mjs http://localhost:8080` (Craft 6: port 8081) |
+| The "Add to cart" field with Commerce (Craft 5): the variants with their price, how many, a variant not on sale refused beside the field, the form sent with the script, and the cart's line item with the answers as its options, with axe | `CART_DB=craft_dev node tests/browser/cart-check.mjs http://localhost:8080` |
+| The import screen on the lab site: each plugin's forms listed, a dry run of one form and its report, the import in the background and its report, with axe on both | `QF_DEV_PASSWORD=… node tests/browser/import-check.mjs http://localhost:8087 qf-admin` |
 | The index and exports with 100,000 submissions, against their budgets (skipped without the variable) | `QF_BENCH=1 vendor/bin/pest tests/Bench`, and the same with `php tests/pest-craft6` |
 | Real delivery over SMTP into Mailpit, through each way a site sends (skipped without the variable) | `QF_MAILPIT=127.0.0.1:1126:8126 vendor/bin/pest --filter=MailDelivery`, and the same with `php tests/pest-craft6` |
 
@@ -60,7 +62,8 @@ for `spam-check.mjs`; `fixtureOrder` (`tests/fixtures/forms/order.json`), a form
 `uploads-check.mjs`; `fixtureSurvey` (`tests/fixtures/forms/survey.json`), one question at a time with ratings, a
 quiz and public results, for `conversation-check.mjs`; and `fixtureHeadless`, another copy of the contact fixture,
 which it lets the public GraphQL schema describe and send, on every site, for `headless-check.mjs` (it turns
-GraphQL on for Craft 6, where it's off by default). It also makes the private `qfUploads` volume (`qf-uploads` beside the site's web folder) and
+GraphQL on for Craft 6, where it's off by default). Where Commerce is installed, it adds `fixtureTickets`
+(`tests/fixtures/forms/tickets.json`), with an "Add to cart" field for any product, for `cart-check.mjs`. It also makes the private `qfUploads` volume (`qf-uploads` beside the site's web folder) and
 chooses it for uploads. It keeps the plugin's rows when it makes the tables again, decoding JSON columns first: their
 text, inserted as it is, would be stored as a JSON string.
 
@@ -766,6 +769,43 @@ Tested in `tests/Integration/MailDeliveryTest.php`, against a Mailpit container
   provider with recorded HTTP.
 - `cp.js` starts the inbox at once and listens on the document for the AI buttons, as Craft 6 puts a bridged
   screen's HTML in the page after the script has run.
+
+## Importers, Commerce and the developer platform (phase 14)
+
+- **Importers.** `importers\Importer` is the base of the four importers (`Formie`, `Freeform`, `WheelForm`,
+  `ContactForm`); each reads the other plugin's tables through an `importers\Source` (`DatabaseSource` on a site,
+  `tests\Support\FixtureSource` in tests) and gives `ImportedForm`s: a checked document, notes, the statuses the
+  submissions had, and a closure that yields the submissions in batches. `services\Importers::run()` makes the forms
+  (a taken handle gets a number), adds missing statuses, and keeps each submission in its own transaction through
+  `Submit::import()`, which keeps the source's dates and sends nothing. `quickforms_imports` remembers what was
+  imported by source key, so a second run brings only what's new, and a form deleted since is made again. A dry run
+  does all the checks and keeps nothing. Twig the source evaluated becomes a placeholder where one says the same, and
+  plain text with a note otherwise; Twig never runs on imported text. The CP screen
+  (`controllers\ImportController`, admins only) queues the import as the `import` task; the console command runs it
+  at once.
+- **Fixtures.** `tests/fixtures/importers/*.json` are the lab's tables, captured by
+  `php tests/fixtures/importers/capture.php ~/craft/qf-lab` (the lab has Formie, Freeform, Wheel Form and Contact Form
+  with sample forms and submissions; see the lab's README). `ImportersTest` imports each and checks the counts
+  against the source.
+- **Commerce.** `commerce\Cart` is the only class that touches Commerce: the product types, the variants on sale
+  with their price, and `add()`, which puts a variant into the visitor's cart under Commerce's order mutex.
+  `fields\Product` ("Add to cart", offered only with Commerce) keeps the variant, how many, and its name, SKU and
+  price as they were. Its value kind is `none`, so conditions and calculations don't see it. After a submission is
+  kept, `Submit::addToCart()` adds each chosen product, with the other answers (not files, signatures, consents,
+  hidden, payment or encrypted fields) as the line item's options and the form's name as its note, and keeps the
+  order's number in `meta.cart`. `CartTest` runs where Commerce is installed (Craft 5); PHPStan for Craft 6 ignores
+  Commerce's classes, as Commerce has no Craft 6 release yet, and `phpstan.neon` checks them.
+- **Events and Twig.** The events, the Twig API and the console commands are listed for developers in
+  `docs/developers.md`. Each event is fired only when something listens. `EventsTest` and `TwigApiTest` cover them;
+  the Twig API is tested on a page of the test site (`tests/_craft/templates/qf/twig-api.twig`).
+- **Scheduler.** `Plugin::scheduledTasks()` names each task; `runScheduledTask()` runs one, which each
+  `quick-forms/schedule/<task>` command does, and `runScheduled()` runs them all in order and counts as the
+  scheduler's run on the health screen.
+- **Blitz.** `cache\Blitz` is the only class that knows Blitz's API, and does nothing when it isn't installed. The
+  renderer tags each page with `quick-forms` and `quick-forms:<form ID>` and turns caching off for a page that shows a
+  post's answer or a payment's outcome; `Forms::changed()` refreshes the form's tag. PHPStan reads
+  `tests/phpstan/blitz.php` for the few Blitz classes it calls. Checked on the lab: the order page is tagged, and
+  saving the form makes the page again with the change.
 
 ## Repository
 

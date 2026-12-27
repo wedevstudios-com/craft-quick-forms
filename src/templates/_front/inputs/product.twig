@@ -1,0 +1,10 @@
+{#- A product for the cart: the variants on sale, with their price, and how many when the field asks. -#}
+<select{{ field.attributes|raw }}>
+  {%- for option in field.options %}
+  <option value="{{ option.value }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>
+  {%- endfor %}
+</select>
+{%- if field.quantity ?? false %}
+<label class="{{ classes.label }}" for="{{ field.quantity.id }}">{{ field.quantity.label }}</label>
+<input{{ field.quantity.attributes|raw }}>
+{%- endif %}

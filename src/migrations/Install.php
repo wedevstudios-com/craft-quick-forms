@@ -543,6 +543,17 @@ class Install extends Migration
         ]);
         $this->createIndex(null, Table::AI_USAGE, ['day', 'userId', 'siteId', 'feature'], true);
 
+        // What was imported from other form plugins, by where it came from, so an import run again brings only what's new.
+        $this->createTable(Table::IMPORTS, [
+            'id' => $this->primaryKey(),
+            'source' => $this->string(50)->notNull(),
+            'kind' => $this->string(20)->notNull(),
+            'sourceKey' => $this->string(100)->notNull(),
+            'targetId' => $this->integer()->notNull(),
+            'dateCreated' => $this->dateTime()->notNull(),
+        ]);
+        $this->createIndex(null, Table::IMPORTS, ['source', 'kind', 'sourceKey'], true);
+
         Plugin::getInstance()->getStatuses()->installDefaults();
 
         return true;

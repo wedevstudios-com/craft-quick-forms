@@ -7,9 +7,12 @@ use craft\base\Component;
 use craft\helpers\Html;
 use craft\helpers\Json;
 use Twig\Markup;
+use wedevstudios\quickforms\cache\Blitz;
+use wedevstudios\quickforms\events\RenderEvent;
 use wedevstudios\quickforms\fields\Composite;
 use wedevstudios\quickforms\fields\FileUpload;
 use wedevstudios\quickforms\fields\Payment;
+use wedevstudios\quickforms\fields\Product;
 use wedevstudios\quickforms\fields\Scale;
 use wedevstudios\quickforms\fields\Signature;
 use wedevstudios\quickforms\helpers\Compat;
@@ -34,6 +37,13 @@ use wedevstudios\quickforms\web\assets\front\PlainThemeAsset;
  */
 final class Renderer extends Component
 {
+    /**
+     * A form about to be drawn on a page: change its options.
+     *
+     * @see RenderEvent
+     */
+    public const EVENT_BEFORE_RENDER = 'beforeRender';
+
     /** The template root of the form templates. */
     public const TEMPLATE_ROOT = '_quick-forms';
 
@@ -67,6 +77,11 @@ final class Renderer extends Component
         }
         if ($form === null || !$form->isEnabled() || $form->isTrashed()) {
             return new Markup('', 'UTF-8');
+        }
+        if ($this->hasEventHandlers(self::EVENT_BEFORE_RENDER)) {
+            $event = new RenderEvent(['form' => $form, 'options' => $options]);
+            $this->trigger(self::EVENT_BEFORE_RENDER, $event);
+            $options = $event->options;
         }
 
         return new Markup($this->html($form, $options), 'UTF-8');
@@ -108,6 +123,11 @@ final class Renderer extends Component
             'templates' => ['field' => $template('field'), 'results' => $template('results')],
         ];
 
+        // Pages that show the form are refreshed when it changes; a page with one visitor's own state isn't cached.
+        Blitz::tagPage((int)$form->id);
+        if ($result !== null) {
+            Blitz::dontCachePage();
+        }
         if ($result !== null && $result->success) {
             return Compat::renderSiteTemplate($template('success'), $common + [
                 'paragraphs' => self::paragraphs((string)$result->message),
@@ -118,6 +138,8 @@ final class Renderer extends Component
         // Back from paying: how the payment went, from the signed link the visitor came back with.
         $paid = $result === null ? $plugin->getPayments()->shownAfterPaying($form, Payments::tokenInRequest()) : null;
         if ($paid !== null) {
+            Blitz::dontCachePage();
+
             return Compat::renderSiteTemplate($template('success'), $common + [
                 'paragraphs' => self::paragraphs($paid['message']),
                 'link' => $paid['link'],
@@ -412,6 +434,38 @@ final class Renderer extends Component
             }
             foreach ($field['settings']['options'] as $option) {
                 $options[] = ['label' => (string)$option['label'], 'value' => (string)$option['value'], 'selected' => (string)$option['value'] === $chosen];
+            }
+        } elseif ($type instanceof Product) {
+            // Variants on sale now, with their price, and how many when the field asks.
+            $chosen = is_array($value) ? (string)($value['variant'] ?? '') : '';
+            $attributes = Html::renderTagAttributes([
+                'id' => $id,
+                'name' => "{$name}[variant]",
+                'class' => trim($classes['select'] . ($errors !== [] ? " {$classes['inputInvalid']}" : '')) ?: null,
+                'required' => $required,
+                'aria-describedby' => $describedBy,
+            ] + $control);
+            $options[] = ['label' => (string)($field['settings']['placeholder'] ?? ''), 'value' => '', 'selected' => $chosen === ''];
+            foreach ($type->variants((int)Craft::$app->getSites()->getCurrentSite()->id) as $variant) {
+                $options[] = ['label' => $variant['label'], 'value' => (string)$variant['id'], 'selected' => (string)$variant['id'] === $chosen];
+            }
+            if ($field['settings']['quantity'] ?? false) {
+                $extra['quantity'] = [
+                    'id' => "$id-qty",
+                    'label' => Craft::t('quick-forms', 'How many'),
+                    'attributes' => Html::renderTagAttributes([
+                        'type' => 'number',
+                        'id' => "$id-qty",
+                        'name' => "{$name}[qty]",
+                        'value' => is_array($value) && isset($value['qty']) ? (string)$value['qty'] : '1',
+                        'min' => 1,
+                        'max' => (int)($field['settings']['maxQuantity'] ?? 10),
+                        'step' => 1,
+                        'inputmode' => 'numeric',
+                        'class' => $classes['input'] ?: null,
+                        'required' => true,
+                    ]),
+                ];
             }
         } elseif ($type instanceof FileUpload) {
             // The files sent already, which stay unless the visitor unticks them (the script shows Remove buttons).

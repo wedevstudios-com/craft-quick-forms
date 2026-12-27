@@ -1,0 +1,12 @@
+{#- The Twig API, as JSON, for TwigApiTest: /qf/twig-api?form=contact -#}
+{%- set handle = craft.app.request.getQueryParam('form') ?? 'contact' -%}
+{%- set form = craft.quickForms.form(handle) -%}
+{{ {
+  forms: craft.quickForms.forms()|map(f => f.handle),
+  form: form ? form.name : null,
+  missing: craft.quickForms.form('nope'),
+  rendered: craft.quickForms.render(handle, {includeCss: false})|length > 0,
+  function: quickForms(handle, {theme: 'tailwind'})|length > 0,
+  public: craft.quickForms.publicSubmissions(handle),
+  publicCount: craft.quickForms.publicSubmissionCount(handle),
+}|json_encode|raw }}

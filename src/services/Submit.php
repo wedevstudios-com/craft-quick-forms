@@ -7,7 +7,10 @@ use craft\base\Component;
 use craft\elements\Entry;
 use craft\models\Site;
 use Throwable;
+use wedevstudios\quickforms\db\Table;
 use wedevstudios\quickforms\elements\Submission;
+use wedevstudios\quickforms\events\SubmitEvent;
+use wedevstudios\quickforms\events\ValidateEvent;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\models\Form;
 use wedevstudios\quickforms\models\SubmitResult;
@@ -31,6 +34,21 @@ use wedevstudios\quickforms\Plugin;
  */
 final class Submit extends Component
 {
+    /**
+     * After the form's own rules and validation of a post, before the spam checks that ask a service: add errors
+     * beside fields.
+     *
+     * @see ValidateEvent
+     */
+    public const EVENT_VALIDATE = 'validate';
+
+    /**
+     * A post the form accepted and kept, before its payment, emails and integrations.
+     *
+     * @see SubmitEvent
+     */
+    public const EVENT_AFTER_SUBMIT = 'afterSubmit';
+
     /**
      * @param array<string, mixed> $input The posted body: answers by field handle, and the plugin's own `qf` values
      * @param bool $captchaForStamp Whether the form's captcha stands in for the start stamp, the time trap and the
@@ -327,6 +345,17 @@ final class Submit extends Component
 
         // 3 and 4. The rules and calculations, then validation of what shows, against the form as it is now.
         [$logic, $errors] = $this->check($document, $values);
+        if ($this->hasEventHandlers(self::EVENT_VALIDATE)) {
+            $uids = [];
+            foreach ($plugin->getDocuments()->fieldsOf($document) as $uid => $field) {
+                if (($logic['fields'][$uid] ?? true) && array_key_exists($uid, $logic['values'])) {
+                    $uids[$field['handle']] = $uid;
+                }
+            }
+            $event = new ValidateEvent(['form' => $form, 'document' => $document, 'values' => $logic['values'], 'errors' => $errors, 'uids' => $uids]);
+            $this->trigger(self::EVENT_VALIDATE, $event);
+            $errors = array_filter(array_map(static fn($messages): array => array_values(array_filter(array_map('strval', (array)$messages), static fn(string $message): bool => $message !== '')), $event->errors));
+        }
         if ($editing !== null) {
             // Files and signatures keep what was sent first.
             $errors = array_diff_key($errors, array_flip($this->keptUids($document)));
@@ -411,6 +440,13 @@ final class Submit extends Component
         }
         $plugin->getDrafts()->forget($form, Drafts::RESUME, $qf['resume'] ?? null);
         $plugin->getDrafts()->forget($form, Drafts::PARTIAL, $qf['partial'] ?? null);
+
+        // Products into the visitor's Commerce cart, with the other answers as their options.
+        $this->addToCart($form, $document, $values, $submission);
+
+        if ($this->hasEventHandlers(self::EVENT_AFTER_SUBMIT)) {
+            $this->trigger(self::EVENT_AFTER_SUBMIT, new SubmitEvent(['form' => $form, 'submission' => $submission, 'values' => $values, 'site' => $site]));
+        }
 
         // A payment: its row, then the provider's page. Notifications and integrations wait until it's paid.
         if ($plan !== null && $submission !== null) {
@@ -506,6 +542,88 @@ final class Submit extends Component
         if (!Craft::$app->getElements()->saveElement($submission)) {
             throw new \RuntimeException('Couldn’t save a submission: ' . implode(' ', array_merge(...array_values(Compat::errors($submission)))));
         }
+
+        return $submission;
+    }
+
+    /**
+     * Puts the products the visitor chose into their Commerce cart, with the other answers as each line item's
+     * options, and keeps the order's number with the submission. A product Commerce turns down (out of stock since
+     * the form showed) is noted there, and logged; the answers are kept all the same.
+     *
+     * @param array<string, mixed> $document
+     * @param array<string, mixed> $values
+     */
+    private function addToCart(Form $form, array $document, array $values, ?Submission $submission): void
+    {
+        $plugin = Plugin::getInstance();
+        $fields = $plugin->getDocuments()->fieldsOf($document);
+        $chosen = array_filter($fields, static fn(array $field): bool => $field['type'] === 'product' && isset($values[$field['uid']]['name']));
+        if ($chosen === [] || !$plugin->getCart()->isAvailable()) {
+            return;
+        }
+        // Answers people can read in the cart: not files, signatures, consents, hidden or encrypted ones.
+        $options = [];
+        foreach ($fields as $uid => $field) {
+            $type = $plugin->getFieldTypes()->of($field);
+            if (!$type::hasValue() || in_array($field['type'], ['product', 'file', 'signature', 'consent', 'hidden', 'payment'], true) || ($field['settings']['encrypt'] ?? false)) {
+                continue;
+            }
+            $text = mb_substr(trim($type->valueAsText($values[$uid] ?? null)), 0, 1000);
+            if ($text !== '') {
+                $label = $type->label();
+                $options[isset($options[$label]) ? "$label ({$field['handle']})" : $label] = $text;
+            }
+        }
+        $cart = null;
+        $failed = [];
+        foreach ($chosen as $uid => $field) {
+            $added = $plugin->getCart()->add((int)$values[$uid]['variant'], (int)$values[$uid]['qty'], $options, (string)$form->name);
+            if ($added === null) {
+                $failed[] = $field['handle'];
+                Craft::warning("Form {$form->handle}: Commerce didn’t take the product in {$field['handle']}.", __METHOD__);
+            } else {
+                $cart = $added;
+            }
+        }
+        if ($submission !== null) {
+            $meta = $submission->getMeta();
+            $meta['cart'] = array_filter(['orderId' => $cart['orderId'] ?? null, 'number' => $cart['number'] ?? null, 'failed' => $failed], static fn($value): bool => $value !== null && $value !== []);
+            $submission->setMeta($meta);
+            \craft\helpers\Db::update(Table::SUBMISSIONS, ['meta' => Compat::json($meta)], ['id' => $submission->id], [], false);
+        }
+    }
+
+    /**
+     * Keeps a submission imported from another plugin, as it was sent then: its answers, site, status and date.
+     * Nothing is sent, and no integration runs.
+     *
+     * @param array<string, mixed> $values Answers by field UID, as {@see answersFrom()} gives them
+     * @param array<string, mixed> $meta
+     */
+    public function import(Form $form, array $values, array $meta, Site $site, ?string $statusUid, ?int $userId, \DateTime $date): Submission
+    {
+        $plugin = Plugin::getInstance();
+        $statuses = $plugin->getStatuses()->all();
+        $submission = new Submission();
+        $submission->formId = $form->id;
+        $submission->formVersion = $form->version;
+        $submission->fromSiteId = $site->id;
+        $submission->language = $site->language;
+        $submission->statusUid = $statusUid !== null && isset($statuses[$statusUid]) ? $statusUid : ($plugin->getStatuses()->default()['uid'] ?? null);
+        $submission->userId = $userId;
+        $submission->title = $this->summary($form->document, $values);
+        $submission->setAnswers($values);
+        $submission->setMeta($meta);
+        if (!Craft::$app->getElements()->saveElement($submission)) {
+            throw new \RuntimeException('Couldn’t save a submission: ' . implode(' ', array_merge(...array_values(Compat::errors($submission)))));
+        }
+        // Its date is the one it was sent on, there and in the element's rows.
+        $when = \craft\helpers\Db::prepareDateForDb($date);
+        foreach ([Table::SUBMISSIONS => 'id', \craft\db\Table::ELEMENTS => 'id', \craft\db\Table::ELEMENTS_SITES => 'elementId'] as $table => $column) {
+            \craft\helpers\Db::update($table, ['dateCreated' => $when, 'dateUpdated' => $when], [$column => $submission->id], [], false);
+        }
+        $submission->dateCreated = $date;
 
         return $submission;
     }

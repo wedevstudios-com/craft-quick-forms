@@ -8,6 +8,9 @@ parameters:
         # Craft 5 code, analysed by phpstan.neon
         - src/compat/craft5
         - src/elements/db/craft5
+    scanFiles:
+        # Blitz isn't a dependency; src/cache/Blitz.php uses it only when it's installed
+        - tests/phpstan/blitz.php
     bootstrapFiles:
         - tests/phpstan/craft6-bootstrap.php
     tmpDir: .phpstan-cache-craft6

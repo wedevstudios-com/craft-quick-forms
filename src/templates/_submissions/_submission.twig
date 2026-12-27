@@ -214,6 +214,14 @@
           <dd><ul class="qf-sub__params">{% for name, value in details.parameters %}<li><code>{{ name }}</code> {{ value }}</li>{% endfor %}</ul></dd>
         {% endif %}
         {% if details.notSpam is defined %}<dt>{{ 'Spam folder'|t('quick-forms') }}</dt><dd>{{ 'Let out of the spam folder'|t('quick-forms') }}</dd>{% endif %}
+        {% if details.cart is defined %}
+          <dt>{{ 'Commerce cart'|t('quick-forms') }}</dt>
+          <dd>
+            {%- if details.cart.number %}{% if details.cart.url %}<a href="{{ details.cart.url }}">{{ 'Order {number}'|t('quick-forms', {number: details.cart.number}) }}</a>{% else %}{{ 'Order {number}'|t('quick-forms', {number: details.cart.number}) }}{% endif %}{% endif %}
+            {%- if details.cart.failed is not empty %}{% if details.cart.number %}<br>{% endif %}{{ 'Commerce didn’t take the product in: {fields}'|t('quick-forms', {fields: details.cart.failed|join(', ')}) }}{% endif -%}
+          </dd>
+        {% endif %}
+        {% if details.importedFrom is defined %}<dt>{{ 'Imported from'|t('quick-forms') }}</dt><dd>{{ details.importedFrom }}</dd>{% endif %}
         {% if details.agent is defined %}<dt>{{ 'Filled in by'|t('quick-forms') }}</dt><dd>{{ 'An AI agent in the visitor’s browser, as the browser reported'|t('quick-forms') }}</dd>{% endif %}
         <dt>{{ 'ID'|t('app') }}</dt><dd>{{ submission.id }}</dd>
       </dl>

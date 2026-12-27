@@ -41,6 +41,7 @@ class FieldTypes extends Component
                 fields\Hidden::class,
                 fields\Calculation::class,
                 fields\Payment::class,
+                fields\Product::class,
                 fields\Group::class,
                 fields\Repeater::class,
                 fields\Table::class,

@@ -66,6 +66,9 @@ abstract class BaseController extends Controller
         foreach ($access->permissions as $permission) {
             $this->requirePermission($permission);
         }
+        if ($access->admin) {
+            $this->requireAdmin(false);
+        }
 
         return true;
     }

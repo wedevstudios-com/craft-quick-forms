@@ -17,6 +17,7 @@ final class Access
      * @param bool $post Whether it only answers POST requests, because it changes something
      * @param bool $cp Whether it only answers control panel requests
      * @param string $reason Why visitors may use it; required for every public action
+     * @param bool $admin Whether only admins may use it, whatever permissions others hold
      */
     private function __construct(
         public readonly array $permissions,
@@ -24,7 +25,16 @@ final class Access
         public readonly bool $post,
         public readonly bool $cp,
         public readonly string $reason,
+        public readonly bool $admin = false,
     ) {
+    }
+
+    /**
+     * The same, for admins only: for actions that make what only admins may (forms, statuses and assets at once).
+     */
+    public function forAdmins(): self
+    {
+        return new self($this->permissions, false, $this->post, $this->cp, $this->reason, true);
     }
 
     /**

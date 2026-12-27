@@ -147,6 +147,10 @@ function importFixtures(string $pluginRoot): void
     \wedevstudios\quickforms\Plugin::getInstance()->getFormFiles()->import((string)file_get_contents("$pluginRoot/tests/fixtures/forms/fields.json"));
     // One question at a time, with ratings, a quiz and a poll's results, for conversation-check.mjs and front-axe.mjs.
     \wedevstudios\quickforms\Plugin::getInstance()->getFormFiles()->import((string)file_get_contents("$pluginRoot/tests/fixtures/forms/survey.json"));
+    // A ticket for the Commerce cart, for cart-check.mjs, where Commerce is installed.
+    if (class_exists(\craft\commerce\Plugin::class) && \craft\commerce\Plugin::getInstance() !== null) {
+        \wedevstudios\quickforms\Plugin::getInstance()->getFormFiles()->import((string)file_get_contents("$pluginRoot/tests/fixtures/forms/tickets.json"));
+    }
 }
 
 /**
