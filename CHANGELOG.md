@@ -1,6 +1,6 @@
 # Release Notes for Quick Forms
 
-## Unreleased
+## 1.0.0 - 2026-12-27
 
 ### Added
 - A drag-and-drop form builder that also works with the keyboard alone, with field settings beside the form, a
