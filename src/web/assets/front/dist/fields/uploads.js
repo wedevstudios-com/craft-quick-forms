@@ -185,6 +185,11 @@ function enhance(form, api, input) {
     }
     update();
   });
+
+  // Files chosen before this script took the field over, on a slow connection: send them now, or they're lost.
+  if (input.files?.length) {
+    input.dispatchEvent(new Event('change'));
+  }
 }
 
 /**

@@ -4,7 +4,7 @@
  * says is refused by the server, Remove takes a file back and moves focus, the most files is kept to, a signature
  * is drawn and cleared, and the form is sent with its files. Without the script: the files go with the post, a
  * post with errors keeps the files that passed as ticked boxes, and the next post sends them. Runs axe on each
- * state. Works on Craft 5 and Craft 6.
+ * state. A file chosen before the upload script has loaded is sent once it has. Works on Craft 5 and Craft 6.
  *
  *   node tests/browser/uploads-check.mjs <siteUrl>
  *
@@ -72,6 +72,21 @@ async function draw(page) {
   await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.3, { steps: 8 });
   await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.7, { steps: 8 });
   await page.mouse.up();
+}
+
+// A file chosen before the upload script has loaded, as on a slow connection, is sent once it has.
+{
+  const early = await browser.newContext({ locale: 'en-GB' });
+  const slow = await early.newPage();
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await slow.route('**/fields/uploads.js*', async (route) => { await held; await route.continue(); });
+  await slow.goto(url);
+  await slow.setInputFiles(receipts, pdf('Early'));
+  release();
+  await slow.waitForSelector('[data-qf-field="receipts"] [data-qf-file]', { timeout: 15000 }).catch(() => null);
+  report('a file chosen before the script loaded is sent', JSON.stringify(await fileNames(slow)) === '["Early.pdf"]', JSON.stringify(await fileNames(slow)));
+  await early.close();
 }
 
 // With the script.

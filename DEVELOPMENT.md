@@ -876,6 +876,15 @@ Tested in `tests/Integration/MailDeliveryTest.php`, against a Mailpit container
 - **Docs.** `docs/README.md` is the index the store links to. Each page was checked against the code: bold
   interface terms, backticked names, console commands and permission names exist, and setting defaults match
   `models\Settings`.
+- **Fresh sites.** A copy of the lab site with Quick Forms uninstalled moved from Formie by the docs alone: install,
+  the setup's five steps (a test email reached the mail catcher), a dry run and an import from the import screen,
+  the form on a page by `{{ quickForms() }}`, a visitor's post with a file and its notification, then Formie
+  uninstalled. A Craft 6 site from the dev site's code, with an empty database and without the adapter, took the
+  README's three commands, and `pages-check.mjs` passed on a saved HTML copy of a page with `fixtureOrder`. Only
+  `composer require` from Packagist couldn't be followed as written: the package came from the local path repository.
+- **Files chosen early.** The upload module takes the file input's name away when it loads, so a file chosen before
+  then (a slow connection, or a test that's quick) was neither posted nor uploaded. `enhance()` now sends what the
+  input already holds; `uploads-check.mjs` holds the module back while it chooses a file.
 
 ## Repository
 
