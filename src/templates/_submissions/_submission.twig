@@ -87,6 +87,33 @@
         </section>
       {% endif %}
 
+      {% if payment %}
+        <section aria-labelledby="{{ id }}-payment" class="qf-sub__payment">
+          <{{ hx }} id="{{ id }}-payment">{{ 'Payment'|t('quick-forms') }}</{{ hx }}>
+          <dl class="qf-sub__details">
+            <dt>{{ 'Status'|t('quick-forms') }}</dt>
+            <dd><span class="status {{ payment.color }}" aria-hidden="true"></span>{{ payment.label }}</dd>
+            <dt>{{ 'Amount'|t('quick-forms') }}</dt>
+            <dd>{{ payment.amount }}{% if payment.refunded %} · {{ 'Refunded: {amount}'|t('quick-forms', {amount: payment.refunded}) }}{% endif %}</dd>
+            <dt>{{ 'Provider'|t('quick-forms') }}</dt>
+            <dd>{{ payment.provider }}</dd>
+            {% if payment.reference %}<dt>{{ 'Reference'|t('quick-forms') }}</dt><dd><code>{{ payment.reference }}</code></dd>{% endif %}
+            {% if payment.subscription %}<dt>{{ 'Subscription'|t('quick-forms') }}</dt><dd><code>{{ payment.subscription }}</code>{% if payment.subscriptionStatus %} · {{ payment.subscriptionStatus }}{% endif %}</dd>{% endif %}
+            {% if payment.payer %}<dt>{{ 'Payer'|t('quick-forms') }}</dt><dd>{{ payment.payer }}</dd>{% endif %}
+            {% if payment.datePaid %}<dt>{{ 'Paid on'|t('quick-forms') }}</dt><dd>{{ payment.datePaid|datetime('short') }}</dd>{% endif %}
+            {% if payment.error %}<dt>{{ 'Problem'|t('quick-forms') }}</dt><dd>{{ payment.error }}</dd>{% endif %}
+          </dl>
+          {% if payment.canCheck %}
+            <form method="post" accept-charset="UTF-8" class="qf-sub__form">
+              {{ actionInput('quick-forms/payments/check') }}
+              {{ csrfInput() }}
+              {{ hiddenInput('paymentId', payment.id) }}
+              <button type="submit" class="btn">{{ 'Check with {provider}'|t('quick-forms', {provider: payment.provider}) }}</button>
+            </form>
+          {% endif %}
+        </section>
+      {% endif %}
+
       <section aria-labelledby="{{ id }}-notes">
         <{{ hx }} id="{{ id }}-notes">{{ 'Notes and replies'|t('quick-forms') }}</{{ hx }}>
         <p class="light">{{ 'Notes are for your team only. Replies go to the person who sent the form.'|t('quick-forms') }}</p>

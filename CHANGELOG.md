@@ -108,4 +108,19 @@
   addresses.
 - In the builder: an Integrations tab. In the control panel: an Integration status screen with each service's API
   version and last good call, each form's integrations, and the calls.
+- Payments: a payment field takes a fixed amount, or what a number, a choice or a calculation comes to (a donation
+  with a least and a most, for example), once or every week, month or year, on Stripe's, PayPal's, Mollie's or
+  Square's own page with the site's own account. The amount is always worked out on the server from the form and
+  the answers it accepted, never taken from the browser.
+- A submission whose payment is waiting is kept, but its notifications and integrations go only once the provider
+  confirms the payment, through a signed notification, the visitor coming back or a check every five minutes. A
+  notification only says which payment to ask about, so one that comes twice, late or out of order changes nothing,
+  and a paid payment is never made unpaid again. Refunds made at the provider show on the submission.
+- Against card testing: forms that take payments keep the honeypot, time check and proof of work on, take at most
+  20 posts an hour from a connection, and limit the payments a connection can start and the payment pages a form
+  can open in an hour. A payment can be started five times at most.
+- The payment's state, amount and reference on the submission, in the index, in exports and in receipts
+  (`{payment.amount}`, `{payment.status}`, `{payment.provider}`, `{payment.reference}`), with a "Check with
+  {provider}" button. Payment providers are set up under Settings → Payments, with their keys in environment
+  variables and the address each provider's notifications go to.
 

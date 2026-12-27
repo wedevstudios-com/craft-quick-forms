@@ -39,6 +39,7 @@ use wedevstudios\quickforms\compat\craft6\Mail as Craft6Mail;
 use wedevstudios\quickforms\compat\craft6\Migrations;
 use wedevstudios\quickforms\compat\craft6\Ordering;
 use wedevstudios\quickforms\compat\craft6\QueueJob;
+use wedevstudios\quickforms\compat\craft6\Routing;
 use wedevstudios\quickforms\compat\craft6\Scheduling;
 use wedevstudios\quickforms\compat\craft6\SitePosts;
 use wedevstudios\quickforms\compat\craft6\TemplateRoots;
@@ -582,6 +583,17 @@ final class Compat
         if (self::isCraft6()) {
             Scheduling::everyFiveMinutes($name, $task);
         }
+    }
+
+    /**
+     * The path segment that starts a site action's URL (`actions` unless the site changes it). Craft 6 renamed the
+     * setting to `routing.actionTrigger` and logs a deprecation for the old name.
+     */
+    public static function actionTrigger(): string
+    {
+        $trigger = self::isCraft6() ? Routing::actionTrigger() : Craft::$app->getConfig()->getGeneral()->actionTrigger;
+
+        return trim((string)$trigger, '/');
     }
 
     /**

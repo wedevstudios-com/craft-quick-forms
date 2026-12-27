@@ -1,0 +1,96 @@
+{#
+  Payment providers, kept in project config with the plugin's settings. Secrets are environment variable references.
+#}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% import '_includes/forms.twig' as forms %}
+<div class="qf qf-screen qf-payments">
+  {% if readOnly %}
+    <p class="warning has-icon">
+      <span class="icon" aria-hidden="true"></span>
+      <span>{{ 'Settings can’t be changed in this environment, because admin changes are turned off.'|t('quick-forms') }}</span>
+    </p>
+  {% endif %}
+  <p class="qf-intro">{{ 'A form with a payment field sends the visitor to the provider’s own page once its answers are kept. The payment counts when the provider confirms it; then the form’s notifications and integrations go. Each provider uses your own account and keys: nothing goes through WeDevStudios, and there’s no fee of ours.'|t('quick-forms') }}</p>
+
+  {% for gateway in gateways %}
+    <fieldset class="qf-service">
+      <legend>{{ gateway.name }}</legend>
+      <p class="light">
+        {{ 'API version: {version}'|t('quick-forms', {version: gateway.apiVersion}) }}
+        {%- if gateway.subscriptions %} · {{ 'Takes payments that repeat'|t('quick-forms') }}{% endif %}
+        {%- if gateway.enabled %} · {{ gateway.ready ? 'Ready'|t('quick-forms') : 'Settings or environment variables missing'|t('quick-forms') }}{% endif %}
+      </p>
+      {{ forms.lightswitchField({
+        label: 'Take payments with {provider}'|t('quick-forms', {provider: gateway.name}),
+        id: 'gateway-' ~ gateway.handle ~ '-enabled',
+        name: 'gateways[' ~ gateway.handle ~ '][enabled]',
+        on: gateway.enabled,
+        disabled: readOnly,
+      }) }}
+      {% for name, field in gateway.fields %}
+        {% set id = 'gateway-' ~ gateway.handle ~ '-' ~ name %}
+        {% set errors = settings.getErrors('gateways.' ~ gateway.handle ~ '.' ~ name) %}
+        {% if (field.type ?? 'text') == 'lightswitch' %}
+          {{ forms.lightswitchField({
+            label: field.label,
+            instructions: (field.instructions ?? '')|replace({'_': '\\_'}),
+            id: id,
+            name: 'gateways[' ~ gateway.handle ~ '][' ~ name ~ ']',
+            on: gateway.config[name] ?? false,
+            disabled: readOnly,
+          }) }}
+        {% else %}
+          {{ forms.autosuggestField({
+            label: field.label,
+            instructions: (field.instructions ?? '')|replace({'_': '\\_'}),
+            id: id,
+            name: 'gateways[' ~ gateway.handle ~ '][' ~ name ~ ']',
+            value: gateway.config[name] ?? '',
+            suggestEnvVars: true,
+            required: field.required ?? true,
+            disabled: readOnly,
+            errors: errors,
+          }) }}
+        {% endif %}
+      {% endfor %}
+      {{ forms.textField({
+        label: 'Webhook URL'|t('quick-forms'),
+        instructions: 'Add this URL in {provider}’s dashboard, so payments are confirmed even when a visitor doesn’t come back.'|t('quick-forms', {provider: gateway.name}),
+        id: 'gateway-' ~ gateway.handle ~ '-webhook',
+        value: gateway.webhookUrl,
+        readonly: true,
+        code: true,
+      }) }}
+    </fieldset>
+  {% endfor %}
+
+  <hr>
+  <h2>{{ 'Against card testing'|t('quick-forms') }}</h2>
+  <p>{{ 'Card testers send payment forms over and over to try stolen cards. Forms that take payments always keep the honeypot, the time check and the proof of work on, and take at most 20 posts an hour from one connection. These limits come on top.'|t('quick-forms') }}</p>
+  {{ forms.textField({
+    label: 'Payments from one connection'|t('quick-forms'),
+    instructions: 'At most this many an hour, from one IP address. The address is only counted, never kept.'|t('quick-forms'),
+    id: 'paymentsPerIp',
+    name: 'paymentsPerIp',
+    type: 'number',
+    min: 1,
+    max: 100,
+    size: 6,
+    value: settings.paymentsPerIp,
+    disabled: readOnly,
+    errors: settings.getErrors('paymentsPerIp'),
+  }) }}
+  {{ forms.textField({
+    label: 'Payment pages for one form'|t('quick-forms'),
+    instructions: 'At most this many an hour, from everyone. More wait until the next hour, and the log says so.'|t('quick-forms'),
+    id: 'paymentsPerForm',
+    name: 'paymentsPerForm',
+    type: 'number',
+    min: 1,
+    max: 100000,
+    size: 6,
+    value: settings.paymentsPerForm,
+    disabled: readOnly,
+    errors: settings.getErrors('paymentsPerForm'),
+  }) }}
+</div>

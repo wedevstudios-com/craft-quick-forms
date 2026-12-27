@@ -50,7 +50,7 @@ class Documents extends Component
      * Field types that only people with "Change advanced form settings" may add, change or remove: a hidden field
      * carries a value nobody sees, which notifications and integrations may send on.
      */
-    public const ADVANCED_TYPES = ['hidden'];
+    public const ADVANCED_TYPES = ['hidden', 'payment'];
 
     public const HANDLE_PATTERN = '/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/';
 
@@ -251,6 +251,7 @@ class Documents extends Component
         $errors += Plugin::getInstance()->getLogic()->check($normalized, is_array($document['rules'] ?? null) ? $document['rules'] : []);
         $errors += Plugin::getInstance()->getNotifications()->check($normalized, $document['notifications'] ?? null);
         $errors += Plugin::getInstance()->getIntegrations()->check($normalized, $document['integrations'] ?? null);
+        $errors += Plugin::getInstance()->getPayments()->check($normalized);
         $unknown = Plugin::getInstance()->getPlaceholders()->unknown($settings['redirectUrl'] . ' ' . $settings['successMessage'], $normalized);
         if ($unknown !== []) {
             $errors['settings.successMessage'] ??= Craft::t('quick-forms', 'These placeholders don’t exist: {names}', ['names' => implode(', ', $unknown)]);

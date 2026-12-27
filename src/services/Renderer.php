@@ -9,6 +9,7 @@ use craft\helpers\Json;
 use Twig\Markup;
 use wedevstudios\quickforms\fields\Composite;
 use wedevstudios\quickforms\fields\FileUpload;
+use wedevstudios\quickforms\fields\Payment;
 use wedevstudios\quickforms\fields\Signature;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\models\Form;
@@ -40,6 +41,9 @@ final class Renderer extends Component
 
     /** @var array<string, int> How often each form has been rendered in this request, by UID */
     private array $counts = [];
+
+    /** @var array<string, mixed> The document of the form being rendered */
+    private array $document = [];
 
     /**
      * Keeps the result of a post without JavaScript, for the page it re-renders.
@@ -76,6 +80,7 @@ final class Renderer extends Component
         $site = Craft::$app->getSites()->getCurrentSite();
         $translations = $plugin->getTranslations();
         $document = $translations->apply($form->document, $translations->forSite($form->id, $site));
+        $this->document = $document;
 
         $themes = $plugin->getThemes();
         $theme = is_string($options['theme'] ?? null) && in_array($options['theme'], $themes->names(), true) ? $options['theme'] : $settings->theme;
@@ -104,6 +109,15 @@ final class Renderer extends Component
         if ($result !== null && $result->success) {
             return Compat::renderSiteTemplate($template('success'), $common + [
                 'paragraphs' => self::paragraphs((string)$result->message),
+                'link' => null,
+            ]);
+        }
+        // Back from paying: how the payment went, from the signed link the visitor came back with.
+        $paid = $result === null ? $plugin->getPayments()->shownAfterPaying($form, Payments::tokenInRequest()) : null;
+        if ($paid !== null) {
+            return Compat::renderSiteTemplate($template('success'), $common + [
+                'paragraphs' => self::paragraphs($paid['message']),
+                'link' => $paid['link'],
             ]);
         }
 
@@ -294,7 +308,7 @@ final class Renderer extends Component
 
         $options = [];
         $parts = [];
-        $extra = [];
+        $extra = $type instanceof Payment ? ['payment' => $type->describe($this->document)] : [];
         $attributes = null;
         $focusId = $id;
         $input = $type::inputTemplate();

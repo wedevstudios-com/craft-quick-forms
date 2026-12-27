@@ -23,6 +23,7 @@ use wedevstudios\quickforms\helpers\Permissions;
 use wedevstudios\quickforms\models\Form;
 use wedevstudios\quickforms\Plugin;
 use wedevstudios\quickforms\services\Inbox;
+use wedevstudios\quickforms\services\Payments;
 
 /**
  * One set of answers sent to a form.
@@ -62,6 +63,12 @@ class Submission extends Element
 
     /** The pending step, from 0. */
     public ?int $approvalStep = null;
+
+    /**
+     * Where the form's payment is: `new`, `pending`, `paid`, `failed`, `cancelled` or `refunded`; null for a form
+     * that takes none. Only the payments service changes it ({@see \wedevstudios\quickforms\services\Payments}).
+     */
+    public ?string $paymentState = null;
 
     /** The signed-in user who sent it, if any. */
     public ?int $userId = null;
@@ -320,6 +327,7 @@ class Submission extends Element
             'submissionStatus' => ['label' => Craft::t('quick-forms', 'Status')],
             'assignee' => ['label' => Craft::t('quick-forms', 'Assigned to')],
             'approval' => ['label' => Craft::t('quick-forms', 'Approval')],
+            'payment' => ['label' => Craft::t('quick-forms', 'Payment')],
             'fromSite' => ['label' => Craft::t('quick-forms', 'Site')],
             'language' => ['label' => Craft::t('quick-forms', 'Language')],
             'dateCreated' => ['label' => Craft::t('app', 'Date Created')],
@@ -405,6 +413,14 @@ class Submission extends Element
                 default => '',
             }
             ),
+            'payment' => $this->paymentState !== null
+                ? Html::tag('span', '', ['class' => ['status', match ($this->paymentState) {
+                    Payments::PAID => 'green',
+                    Payments::PENDING, Payments::NEW => 'orange',
+                    Payments::REFUNDED => 'grey',
+                    default => 'red',
+                }], 'aria-hidden' => 'true']) . Html::encode(Payments::stateLabels()[$this->paymentState] ?? $this->paymentState)
+                : '',
             'fromSite' => Html::encode($this->fromSiteId !== null ? (string)Craft::$app->getSites()->getSiteById($this->fromSiteId)?->getName() : ''),
             'language' => Html::encode($this->language),
             default => parent::attributeHtml($attribute),
@@ -481,7 +497,9 @@ class Submission extends Element
                 'meta' => Compat::json($this->meta),
             ];
             if ($isNew) {
-                Db::insert(Table::SUBMISSIONS, ['id' => $this->id, 'uid' => $this->uid] + $row);
+                // A payment's state is set here once, then only by the payments service: a save of an older copy
+                // mustn't undo what a provider confirmed meanwhile.
+                Db::insert(Table::SUBMISSIONS, ['id' => $this->id, 'uid' => $this->uid, 'paymentState' => $this->paymentState] + $row);
             } else {
                 Db::update(Table::SUBMISSIONS, $row, ['id' => $this->id]);
             }

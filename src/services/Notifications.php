@@ -420,10 +420,21 @@ class Notifications extends Component
                 . '<td style="vertical-align:top;padding:6px 0;">' . nl2br(self::escape($text), false) . '</td></tr>';
         }
 
+        // A payment's amount and state, for receipts.
+        $payment = $plugin->getPayments()->placeholders($submission?->id);
+        if ($payment !== []) {
+            $label = Craft::t('quick-forms', 'Payment');
+            $text = $payment['amount'] . ' (' . $payment['status'] . ')';
+            $lines[] = "$label: $text";
+            $rows .= '<tr><th style="text-align:left;vertical-align:top;padding:6px 12px 6px 0;">' . self::escape($label) . '</th>'
+                . '<td style="vertical-align:top;padding:6px 0;">' . self::escape($text) . '</td></tr>';
+        }
+
         return [
             'document' => $document,
             'values' => $values,
             'site' => $site,
+            'payment' => $payment,
             'submission' => $submission !== null ? array_filter([
                 'id' => $submission->id,
                 'uid' => $submission->uid,

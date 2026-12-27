@@ -313,6 +313,22 @@ final class Submit extends Component
         }
         $values = $logic['values'];
 
+        // A payment, worked out from the form and the answers it accepted: never from what the browser sends.
+        $payments = $plugin->getPayments();
+        $due = $editing === null ? $payments->due($document, $logic, $site) : null;
+        if (isset($due['errors'])) {
+            return new SubmitResult(false, $values, $due['errors'], (string)$settings['errorMessage']);
+        }
+        if (isset($due['formError'])) {
+            return new SubmitResult(false, $values, formError: $due['formError']);
+        }
+        $plan = $due['plan'] ?? null;
+        if ($plan !== null && (!$settings['storeData'] || $payments->tooMany($ip))) {
+            return new SubmitResult(false, $values, formError: $settings['storeData']
+                ? Craft::t('quick-forms', 'Several payments have been started from your connection in the last hour. Try again later.')
+                : Craft::t('quick-forms', 'This form can’t take payments at the moment.'));
+        }
+
         // The checks on valid answers, which may ask a service. A stamp is used up here, so a visitor can fix
         // errors and send the form again, but a post can't be sent twice.
         $reasons = $spam->late($form, $document, $values, $input, $site, $ip);
@@ -337,7 +353,7 @@ final class Submit extends Component
         $submission = null;
         if ($settings['storeData']) {
             [$values, $uploads] = $plugin->getUploads()->prepare($form, $document, $values);
-            $submission = $this->store($form, $document, $values, $site, $logic['status'], $this->parameters($settings, $qf));
+            $submission = $this->store($form, $document, $values, $site, $logic['status'], $this->parameters($settings, $qf), $plan !== null ? Payments::NEW : null);
             $plugin->getUploads()->attach($uploads, (int)$submission->id);
             try {
                 $plugin->getInbox()->startApproval($submission);
@@ -347,6 +363,14 @@ final class Submit extends Component
         }
         $plugin->getDrafts()->forget($form, Drafts::RESUME, $qf['resume'] ?? null);
         $plugin->getDrafts()->forget($form, Drafts::PARTIAL, $qf['partial'] ?? null);
+
+        // A payment: its row, then the provider's page. Notifications and integrations wait until it's paid.
+        if ($plan !== null && $submission !== null) {
+            $request = Craft::$app->getRequest();
+            $payment = $payments->create($form, $submission, $plan, $site, $request instanceof \craft\web\Request ? $request->getAbsoluteUrl() : '', $ip);
+
+            return new SubmitResult(true, $values, redirect: $payments->payUrl($payment), submission: $submission);
+        }
 
         // 6. Notifications: rows now, sent in the background. A problem here never costs the visitor their answers.
         try {
@@ -362,7 +386,7 @@ final class Submit extends Component
             Craft::$app->getErrorHandler()->logException($e);
         }
 
-        [$message, $redirect] = $this->next($document, $values, $site, $submission, $logic['redirect']);
+        [$message, $redirect] = $this->destination($document, $values, $site, $submission, $logic['redirect']);
 
         return new SubmitResult(true, $values, message: $message, redirect: $redirect, submission: $submission);
     }
@@ -384,7 +408,7 @@ final class Submit extends Component
         if ($settings['spamResponse'] === 'message') {
             return new SubmitResult(false, formError: (string)$settings['spamMessage'], spamReasons: $reasons);
         }
-        [$message, $redirect] = $this->next($document, $values, $site, null);
+        [$message, $redirect] = $this->destination($document, $values, $site, null);
 
         return new SubmitResult(true, message: $message, redirect: $redirect, spamReasons: $reasons);
     }
@@ -396,7 +420,7 @@ final class Submit extends Component
     /**
      * @param array<string, string> $parameters URL parameters to keep with it
      */
-    private function store(Form $form, array $document, array $values, Site $site, ?string $statusUid, array $parameters): Submission
+    private function store(Form $form, array $document, array $values, Site $site, ?string $statusUid, array $parameters, ?string $paymentState = null): Submission
     {
         $plugin = Plugin::getInstance();
         $request = Craft::$app->getRequest();
@@ -420,6 +444,7 @@ final class Submit extends Component
         $submission->statusUid = $statusUid !== null && isset($statuses[$statusUid]) ? $statusUid : ($plugin->getStatuses()->default()['uid'] ?? null);
         $submission->userId = Craft::$app->getUser()->getId();
         $submission->title = $this->summary($document, $values);
+        $submission->paymentState = $paymentState;
         $submission->setAnswers($values);
         $submission->setMeta($meta);
         if (!Craft::$app->getElements()->saveElement($submission)) {
@@ -571,13 +596,14 @@ final class Submit extends Component
      * @param array<string, mixed> $values
      * @return array{0: string|null, 1: string|null}
      */
-    private function next(array $document, array $values, Site $site, ?Submission $submission, ?string $ruleUrl = null): array
+    public function destination(array $document, array $values, Site $site, ?Submission $submission, ?string $ruleUrl = null): array
     {
         $settings = $document['settings'];
         $context = [
             'document' => $document,
             'values' => $values,
             'site' => $site,
+            'payment' => Plugin::getInstance()->getPayments()->placeholders($submission?->id),
             'submission' => $submission !== null ? array_filter([
                 'id' => $submission->id,
                 'uid' => $submission->uid,

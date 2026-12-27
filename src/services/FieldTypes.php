@@ -39,6 +39,7 @@ class FieldTypes extends Component
                 fields\Consent::class,
                 fields\Hidden::class,
                 fields\Calculation::class,
+                fields\Payment::class,
                 fields\Group::class,
                 fields\Repeater::class,
                 fields\Table::class,

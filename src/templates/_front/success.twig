@@ -1,8 +1,12 @@
-{#- Quick Forms: what replaces a form once it's sent, when the form shows a message. -#}
+{#- Quick Forms: what replaces a form once it's sent, when the form shows a message, and after paying. `link` is
+    null, or a way to pay that's still open: `url` and `label`. -#}
 <div id="{{ id }}" class="{{ classes.root }}" data-qf-root>
   <div class="{{ classes.success }}" tabindex="-1" data-qf-success>
     {%- for lines in paragraphs %}
     <p>{% for line in lines %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
     {%- endfor %}
+    {%- if link ?? null %}
+    <p><a href="{{ link.url }}">{{ link.label }}</a></p>
+    {%- endif %}
   </div>
 </div>

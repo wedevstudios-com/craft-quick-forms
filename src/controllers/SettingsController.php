@@ -33,6 +33,8 @@ final class SettingsController extends BaseController
             'save-status' => Access::change(Permissions::MANAGE_SETTINGS),
             'delete-status' => Access::change(Permissions::MANAGE_SETTINGS),
             'reorder-statuses' => Access::change(Permissions::MANAGE_SETTINGS),
+            'payments' => Access::view(Permissions::MANAGE_SETTINGS),
+            'save-payments' => Access::change(Permissions::MANAGE_SETTINGS),
         ];
     }
 
@@ -244,6 +246,79 @@ final class SettingsController extends BaseController
         }
 
         return $this->asSuccess(Craft::t('quick-forms', 'Statuses reordered.'), [], 'quick-forms/settings/statuses');
+    }
+
+    /**
+     * Payment providers: each one's account, the URL for its notifications, and the limits against card testing.
+     *
+     * @param Settings|null $settings Settings that didn't save, with their errors
+     */
+    public function actionPayments(?Settings $settings = null): Response
+    {
+        $plugin = Plugin::getInstance();
+        $payments = $plugin->getPayments();
+        $settings ??= $plugin->getSettings();
+        $gateways = [];
+        foreach ($payments->types() as $handle => $class) {
+            $config = is_array($settings->gateways[$handle] ?? null) ? $settings->gateways[$handle] : [];
+            $gateways[] = [
+                'handle' => $handle,
+                'name' => $class::displayName(),
+                'apiVersion' => $class::apiVersion(),
+                'subscriptions' => $class::supportsSubscriptions(),
+                'enabled' => !empty($config['enabled']),
+                'ready' => (new $class($config))->isConfigured(),
+                'config' => $config,
+                'fields' => $class::settingFields(),
+                'webhookUrl' => $payments->webhookUrl($handle),
+            ];
+        }
+        $readOnly = !$this->allowsAdminChanges();
+        $screen = $this->asCpScreen()
+            ->title(Craft::t('quick-forms', 'Payments'))
+            ->selectedSubnavItem('settings')
+            ->addCrumb(Craft::t('quick-forms', 'Settings'), 'quick-forms/settings')
+            ->contentTemplate('quick-forms/_settings/payments', [
+                'settings' => $settings,
+                'gateways' => $gateways,
+                'readOnly' => $readOnly,
+            ]);
+        if (!$readOnly) {
+            $screen->action('quick-forms/settings/save-payments');
+        }
+
+        return $screen;
+    }
+
+    public function actionSavePayments(): ?YiiResponse
+    {
+        $this->requireAdminChanges();
+        $plugin = Plugin::getInstance();
+        $posted = (array)$this->request->getBodyParam('gateways', []);
+        $gateways = [];
+        foreach ($plugin->getPayments()->types() as $handle => $class) {
+            $values = is_array($posted[$handle] ?? null) ? $posted[$handle] : [];
+            $config = ['enabled' => !empty($values['enabled'])];
+            foreach ($class::settingFields() as $name => $field) {
+                $value = $values[$name] ?? '';
+                $config[$name] = ($field['type'] ?? 'text') === 'lightswitch' ? !empty($value) : (is_string($value) ? trim($value) : '');
+            }
+            $gateways[$handle] = $config;
+        }
+        $settings = $plugin->getSettings()->getAttributes();
+        $settings['gateways'] = $gateways;
+        foreach (['paymentsPerIp', 'paymentsPerForm'] as $name) {
+            $value = $this->request->getBodyParam($name);
+            $settings[$name] = is_numeric($value) ? (int)$value : -1;
+        }
+        $model = clone $plugin->getSettings();
+        $model->setAttributes($settings, false);
+        if (!$model->validate() || !Craft::$app->getPlugins()->savePluginSettings($plugin, $settings)) {
+            return $this->asModelFailure($model, Craft::t('quick-forms', 'Couldn’t save the settings.'), 'settings');
+        }
+        $plugin->getPayments()->reset();
+
+        return $this->asSuccess(Craft::t('quick-forms', 'Settings saved.'));
     }
 
     private function requireAdminChanges(): void

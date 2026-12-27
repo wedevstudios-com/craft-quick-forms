@@ -11,6 +11,7 @@ use craft\helpers\UrlHelper;
 use wedevstudios\quickforms\db\Table;
 use wedevstudios\quickforms\elements\Submission;
 use wedevstudios\quickforms\fields\FieldType;
+use wedevstudios\quickforms\fields\Payment;
 use wedevstudios\quickforms\fields\TextLike;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\helpers\Permissions;
@@ -457,6 +458,30 @@ class Builder extends Component
                     'percent' => Craft::t('quick-forms', 'A percentage (0.25 shows as 25%)'),
                     'text' => Craft::t('quick-forms', 'Text, as it is'),
                 ];
+            } elseif ($type === 'payment' && $name === 'gateway') {
+                $payments = Plugin::getInstance()->getPayments();
+                $described[$name]['choices'] = [];
+                foreach ($payments->types() as $handle => $class) {
+                    $described[$name]['choices'][$handle] = $payments->isEnabled($handle)
+                        ? $class::displayName()
+                        : Craft::t('quick-forms', '{provider} (not set up yet)', ['provider' => $class::displayName()]);
+                }
+            } elseif ($type === 'payment' && $name === 'amountFrom') {
+                $described[$name]['choices'] = [
+                    'fixed' => Craft::t('quick-forms', 'A fixed amount'),
+                    'field' => Craft::t('quick-forms', 'What a field comes to'),
+                ];
+            } elseif ($type === 'payment' && $name === 'repeats') {
+                $described[$name]['choices'] = [
+                    '' => Craft::t('quick-forms', 'Once'),
+                    'week' => Craft::t('quick-forms', 'Every week'),
+                    'month' => Craft::t('quick-forms', 'Every month'),
+                    'year' => Craft::t('quick-forms', 'Every year'),
+                ];
+            } elseif ($type === 'payment' && $name === 'amountField') {
+                $described[$name]['fieldOf'] = Payment::AMOUNT_TYPES;
+            } elseif ($type === 'payment' && $name === 'emailField') {
+                $described[$name]['fieldOf'] = ['email'];
             } elseif ("$type.$name" === 'heading.level') {
                 $described[$name]['choices'] = [
                     2 => Craft::t('quick-forms', 'Level 2 (largest)'),
@@ -526,6 +551,17 @@ class Builder extends Component
             'extensions' => [$t('Kinds of file'), $t('Extensions separated by commas, such as pdf, jpg, png. Craft’s allowedFileExtensions setting must allow each one.'), self::TAB_CHECKS],
             'maxSize' => [$t('Largest file, in MB'), Craft::t('quick-forms', 'This site takes files up to {max}.', ['max' => Uploads::size(Compat::maxUploadBytes())]), self::TAB_CHECKS],
             'maxFiles' => [$t('Most files'), '', self::TAB_CHECKS],
+            'payment.label' => [$t('Label'), $t('Such as “Payment” or “Your donation”.'), self::TAB_GENERAL],
+            'gateway' => [$t('Payment provider'), $t('Providers are set up under Settings → Payments, with your own account.'), self::TAB_GENERAL],
+            'payment.currency' => [$t('Currency'), $t('A three-letter code, such as EUR. Each provider takes its own list of currencies.'), self::TAB_GENERAL],
+            'amountFrom' => [$t('Amount'), '', self::TAB_GENERAL],
+            'payment.amount' => [$t('Fixed amount'), $t('Such as 25 or 19.99.'), self::TAB_GENERAL],
+            'amountField' => [$t('Field with the amount'), $t('A number people type, such as a donation, a dropdown or radio buttons whose values are amounts, or a calculation. The amount is worked out again when the form is sent.'), self::TAB_GENERAL],
+            'minAmount' => [$t('Least that can be paid'), $t('Empty for no limit.'), self::TAB_CHECKS],
+            'maxAmount' => [$t('Most that can be paid'), $t('Empty for no limit.'), self::TAB_CHECKS],
+            'payment.description' => [$t('What the payment is for'), Craft::t('quick-forms', 'Shown on the provider’s page and on the receipt. Placeholders such as {example} work.', ['example' => '{field:name}']), self::TAB_GENERAL],
+            'repeats' => [$t('How often'), $t('Payments that repeat are subscriptions, and only Stripe takes them.'), self::TAB_GENERAL],
+            'emailField' => [$t('Email of the payer'), $t('Optional. The provider’s page starts with this address, and sends its receipt there.'), self::TAB_GENERAL],
             'signature.allowDrawing' => [$t('Let people draw their signature'), $t('Off: people type their full name. Typing is always possible, for people who can’t draw.'), self::TAB_GENERAL],
             'signature.statement' => [$t('What people sign'), $t('Such as “I confirm these details are true.”'), self::TAB_GENERAL],
         ];
@@ -648,6 +684,7 @@ class Builder extends Component
         $t('Checking the sender’s domain…');
         $t('Checks');
         $t('Choice {num} is chosen at first');
+        $t('Choose a field');
         $t('Choose a field to change its settings, or a page to rename it.');
         $t('Choose a notification, or add one.');
         $t('Choose a type to add it after the selected field, or drag it onto the form.');
@@ -761,6 +798,7 @@ class Builder extends Component
         $t('No integrations yet. Add one to send the answers to a CRM, a mailing list, a sheet, a chat or your own webhook.');
         $t('No notifications yet. Add one to email the team, or the person who filled the form in, when it’s sent.');
         $t('No one: the answers gave no address.');
+        $t('None of this form’s fields can be used');
         $t('None yet. Calls show here once the form is sent.');
         $t('None yet. Emails show here once the form is sent.');
         $t('Not called yet');
@@ -780,6 +818,7 @@ class Builder extends Component
         $t('Only admins can add integrations that create entries or users.');
         $t('Only admins can change integrations that create entries or users.');
         $t('Only people who may change advanced form settings can change hidden fields.');
+        $t('Only people who may change advanced form settings can change payments.');
         $t('Only people who may change advanced form settings can change these.');
         $t('Only people who may change advanced form settings can change where the answers go.');
         $t('Only people who may change advanced form settings can change who gets emails.');

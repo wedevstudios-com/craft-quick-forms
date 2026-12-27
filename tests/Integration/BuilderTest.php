@@ -278,7 +278,7 @@ it('opens the builder with the form and every text it needs', function() {
 
             expect($config['document'])->toEqual($form->document)
                 ->and($config['advanced'])->toBeFalse()
-                ->and($config['advancedTypes'])->toBe(['hidden'])
+                ->and($config['advancedTypes'])->toBe(['hidden', 'payment'])
                 ->and(array_keys($config['types']))->toContain('text', 'hidden', 'heading')
                 ->and($config['messages'])->toHaveKey('Accessibility check')
                 ->and($config['reserved'])->toContain('action', 'craft_csrf_token');

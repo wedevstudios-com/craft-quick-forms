@@ -29,6 +29,7 @@ class SubmissionQuery extends ElementQueryBase
     public mixed $assigneeId = null;
     public mixed $userId = null;
     public mixed $approvalState = null;
+    public mixed $paymentState = null;
 
     /**
      * @var list<array{0: string, 1: string, 2: mixed}> Filters on answers: a field's UID, an operator of
@@ -77,6 +78,14 @@ class SubmissionQuery extends ElementQueryBase
     public function approvalState(mixed $value): static
     {
         $this->approvalState = $value;
+
+        return $this;
+    }
+
+    /** Only submissions whose payment is in a state: `pending`, `paid`, and so on. */
+    public function paymentState(mixed $value): static
+    {
+        $this->paymentState = $value;
 
         return $this;
     }
@@ -152,7 +161,7 @@ class SubmissionQuery extends ElementQueryBase
 
     protected function declaredColumns(): array
     {
-        $columns = ['formId', 'formVersion', 'fromSiteId', 'language', 'statusUid', 'assigneeId', 'approvalState', 'approvalStep', 'userId', 'answers', 'meta'];
+        $columns = ['formId', 'formVersion', 'fromSiteId', 'language', 'statusUid', 'assigneeId', 'approvalState', 'approvalStep', 'paymentState', 'userId', 'answers', 'meta'];
 
         return array_combine($columns, $columns);
     }
@@ -168,6 +177,7 @@ class SubmissionQuery extends ElementQueryBase
             ['numeric', "$t.assigneeId", $this->assigneeId],
             ['numeric', "$t.userId", $this->userId],
             ['param', "$t.approvalState", $this->approvalState],
+            ['param', "$t.paymentState", $this->paymentState],
         ];
     }
 

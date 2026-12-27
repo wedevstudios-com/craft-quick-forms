@@ -103,6 +103,21 @@ final class Settings extends Model
      */
     public bool $allowPrivateWebhooks = false;
 
+    /**
+     * Payment providers, by handle (`stripe`, `paypal`, `mollie`, `square`): `enabled`, and each provider's settings
+     * ({@see \wedevstudios\quickforms\payments\Gateway::settingFields()}), whose secrets are environment variable
+     * references.
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    public array $gateways = [];
+
+    /** Against card testing: payments one connection can start in an hour. */
+    public int $paymentsPerIp = 5;
+
+    /** And payment pages one form can open in an hour, from everyone. */
+    public int $paymentsPerForm = 100;
+
     /** The settings that are keys, which the settings screen shows as environment variable fields. */
     public const KEYS = [
         'turnstileSiteKey', 'turnstileSecretKey', 'recaptchaSiteKey', 'recaptchaSecretKey', 'hcaptchaSiteKey',
@@ -123,6 +138,9 @@ final class Settings extends Model
             [['storeIpAddresses', 'includeCss', 'detectGibberish', 'captchaAfterConsent', 'allowSvgUploads'], 'boolean'],
             [['pendingUploadHours'], 'integer', 'min' => 1, 'max' => 720],
             [['confirmationsPerAddress', 'confirmationsPerIp'], 'integer', 'min' => 1, 'max' => 1000],
+            [['paymentsPerIp'], 'integer', 'min' => 1, 'max' => 100],
+            [['paymentsPerForm'], 'integer', 'min' => 1, 'max' => 100000],
+            [['gateways'], 'validateGateways'],
             [['attachmentLimit'], 'number', 'min' => 0.1, 'max' => 50],
             [['sendDigest'], 'boolean'],
             [['alertRecipients'], 'string', 'max' => 1000],
@@ -137,6 +155,27 @@ final class Settings extends Model
             [self::KEYS, 'string', 'max' => 500],
             [self::KEYS, 'validateKey'],
         ];
+    }
+
+    /**
+     * Each provider's settings are text, a lightswitch's a boolean, and its secrets environment variable references,
+     * so no key is kept in project config.
+     */
+    public function validateGateways(string $attribute): void
+    {
+        foreach ($this->gateways as $handle => $config) {
+            $class = \wedevstudios\quickforms\Plugin::getInstance()?->getPayments()->types()[$handle] ?? null;
+            if ($class === null || !is_array($config)) {
+                $this->addError($attribute, \Craft::t('quick-forms', 'There’s no payment provider “{handle}”.', ['handle' => (string)$handle]));
+                continue;
+            }
+            foreach ($class::settingFields() as $name => $field) {
+                $value = $config[$name] ?? '';
+                if (($field['secret'] ?? false) && is_string($value) && $value !== '' && preg_match('/^\$[A-Z_][A-Z0-9_]*$/', $value) !== 1) {
+                    $this->addError("gateways.$handle.$name", \Craft::t('quick-forms', 'Use an environment variable, such as {example}, so the secret isn’t stored in project config.', ['example' => '$' . strtoupper($handle) . '_' . strtoupper(preg_replace('/(?<!^)[A-Z]/', '_$0', $name) ?? $name)]));
+                }
+            }
+        }
     }
 
     /**

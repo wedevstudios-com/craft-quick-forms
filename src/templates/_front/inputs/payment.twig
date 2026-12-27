@@ -1,0 +1,5 @@
+{#- A payment the form takes once it's sent: what it comes to, and where it's paid. Visitors answer nothing here. -#}
+<p class="{{ classes.label }}" id="{{ field.id }}">{{ field.label }}</p>
+{%- if field.instructions %}<p class="{{ classes.help }}">{{ field.instructions|nl2br }}</p>{% endif %}
+<p class="{{ classes.output }}">{{ field.payment.amount }}</p>
+<p class="{{ classes.help }}">{{ field.payment.note }}</p>

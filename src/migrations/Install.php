@@ -90,6 +90,9 @@ class Install extends Migration
             // The form's approval steps: `pending` (at step `approvalStep`, from 0), `approved` or `rejected`.
             'approvalState' => $this->string(10),
             'approvalStep' => $this->smallInteger(),
+            // The form's payment, if it takes one: `pending`, `paid`, `failed`, `cancelled` or `refunded`; the
+            // details are in the payments table.
+            'paymentState' => $this->string(10),
             'dateCreated' => $this->dateTime()->notNull(),
             'dateUpdated' => $this->dateTime()->notNull(),
             'uid' => $this->uid(),
@@ -368,6 +371,72 @@ class Install extends Migration
         ]);
         $this->createIndex(null, Table::INTEGRATION_STATE, ['formId', 'integrationUid'], true);
         $this->addForeignKey(null, Table::INTEGRATION_STATE, ['formId'], Table::FORMS, ['id'], 'CASCADE');
+
+        // Each payment a submission started: the amount the server worked out, and where the provider has it. The
+        // submission's own `paymentState` follows `state`. A payment outlives a submission deleted for good, as a
+        // record of the money.
+        $this->createTable(Table::PAYMENTS, [
+            'id' => $this->primaryKey(),
+            'formId' => $this->integer(),
+            'submissionId' => $this->integer(),
+            'siteId' => $this->integer(),
+            'fieldUid' => $this->string(36)->notNull(),
+            // `stripe`, `paypal`, `mollie` or `square`.
+            'gateway' => $this->string(20)->notNull(),
+            // `week`, `month` or `year` for a subscription; null for one payment.
+            'repeats' => $this->string(5),
+            'amount' => $this->bigInteger()->notNull(),
+            'currency' => $this->string(3)->notNull(),
+            'description' => $this->string(255)->notNull(),
+            // `new` (no page yet), `pending`, `paid`, `failed`, `cancelled` or `refunded`.
+            'state' => $this->string(10)->notNull(),
+            // The provider's checkout, session or order, and the money taken.
+            'providerId' => $this->string(255),
+            'providerPaymentId' => $this->string(255),
+            'checkoutUrl' => $this->text(),
+            'subscriptionId' => $this->string(255),
+            'subscriptionStatus' => $this->string(30),
+            // How many payment pages were started for it.
+            'attempts' => $this->smallInteger()->notNull()->defaultValue(0),
+            'refunded' => $this->bigInteger()->notNull()->defaultValue(0),
+            'payerName' => $this->string(255),
+            'payerEmail' => $this->string(255),
+            'error' => $this->text(),
+            // The page the form was on, to come back to.
+            'pageUrl' => $this->text(),
+            'datePaid' => $this->dateTime(),
+            'dateChecked' => $this->dateTime(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createIndex(null, Table::PAYMENTS, ['gateway', 'providerId']);
+        $this->createIndex(null, Table::PAYMENTS, ['gateway', 'providerPaymentId']);
+        $this->createIndex(null, Table::PAYMENTS, ['gateway', 'subscriptionId']);
+        $this->createIndex(null, Table::PAYMENTS, ['state', 'dateCreated']);
+        $this->createIndex(null, Table::PAYMENTS, ['submissionId']);
+        $this->createIndex(null, Table::PAYMENTS, ['formId', 'dateCreated']);
+        $this->addForeignKey(null, Table::PAYMENTS, ['formId'], Table::FORMS, ['id'], 'SET NULL');
+        $this->addForeignKey(null, Table::PAYMENTS, ['submissionId'], Table::SUBMISSIONS, ['id'], 'SET NULL');
+        $this->addForeignKey(null, Table::PAYMENTS, ['siteId'], CraftTable::SITES, ['id'], 'SET NULL');
+
+        // Providers' notifications, so one that comes twice is handled once.
+        $this->createTable(Table::PAYMENT_EVENTS, [
+            'id' => $this->primaryKey(),
+            'gateway' => $this->string(20)->notNull(),
+            'eventId' => $this->string(255)->notNull(),
+            'eventType' => $this->string(100),
+            // `received`, `processed`, `unmatched` (not one of ours) or `failed` (to be sent again).
+            'status' => $this->string(10)->notNull(),
+            'attempts' => $this->smallInteger()->notNull()->defaultValue(1),
+            'error' => $this->text(),
+            'dateProcessed' => $this->dateTime(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createIndex(null, Table::PAYMENT_EVENTS, ['gateway', 'eventId'], true);
+        $this->createIndex(null, Table::PAYMENT_EVENTS, ['dateCreated']);
 
         // How far visitors get, counted per form and day without cookies: `view`, `start`, `page:<uid>`, `submit`.
         $this->createTable(Table::FUNNEL, [

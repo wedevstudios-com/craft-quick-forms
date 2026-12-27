@@ -161,6 +161,8 @@ function Sample({ field }) {
       return null;
     case 'calculation':
       return <span class="qfb-sample qfb-sample--code">= {String(settings.formula ?? '').slice(0, 80)}</span>;
+    case 'payment':
+      return <span class="qfb-sample qfb-sample--code">¤ {settings.amountFrom === 'fixed' ? `${settings.amount ?? ''} ` : ''}{settings.currency ?? ''}</span>;
     case 'group':
     case 'repeater':
     case 'table':

@@ -217,7 +217,7 @@ final class BuilderController extends BaseController
         $changes = $plugin->getDocuments()->advancedChanges($form->document, $document);
         if ($changes !== [] && !Permissions::can(Permissions::EDIT_ADVANCED)) {
             return $this->answer(403, [
-                'message' => Craft::t('quick-forms', 'Only people who may change advanced form settings can change handles, hidden fields, spam protection, privacy settings, redirects or who gets emails.'),
+                'message' => Craft::t('quick-forms', 'Only people who may change advanced form settings can change handles, hidden fields, payments, spam protection, privacy settings, redirects or who gets emails.'),
                 'changes' => $changes,
             ]);
         }

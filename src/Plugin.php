@@ -40,6 +40,7 @@ use wedevstudios\quickforms\services\Inbox;
 use wedevstudios\quickforms\services\Integrations;
 use wedevstudios\quickforms\services\Logic;
 use wedevstudios\quickforms\services\Notifications;
+use wedevstudios\quickforms\services\Payments;
 use wedevstudios\quickforms\services\Pdfs;
 use wedevstudios\quickforms\services\Placeholders;
 use wedevstudios\quickforms\services\Renderer;
@@ -99,6 +100,7 @@ class Plugin extends BasePlugin
                 'deliveries' => Deliveries::class,
                 'logic' => Logic::class,
                 'notifications' => Notifications::class,
+                'payments' => Payments::class,
                 'pdfs' => Pdfs::class,
                 'placeholders' => Placeholders::class,
                 'renderer' => Renderer::class,
@@ -150,8 +152,12 @@ class Plugin extends BasePlugin
         $digest = $this->getAlerts()->digest();
 
         $deliveries = $this->getDeliveries()->sweep();
+        $payments = $this->getPayments()->reconcile();
 
         return $emails + $this->getExports()->sweep() + [
+            'paymentsChecked' => $payments['checked'],
+            'paymentsPaid' => $payments['paid'],
+            'paymentsClosed' => $payments['closed'],
             'deliveriesRequeued' => $deliveries['requeued'],
             'deliveriesStuck' => $deliveries['stuck'],
             'deliveriesDeleted' => $deliveries['deleted'],
@@ -181,6 +187,11 @@ class Plugin extends BasePlugin
     public function getDeliveries(): Deliveries
     {
         return $this->get('deliveries');
+    }
+
+    public function getPayments(): Payments
+    {
+        return $this->get('payments');
     }
 
     public function getBuilder(): Builder
@@ -418,6 +429,7 @@ class Plugin extends BasePlugin
                 $event->rules['quick-forms/emails/<emailId:\\d+>'] = 'quick-forms/emails/view';
                 $event->rules['quick-forms/settings/layouts'] = 'quick-forms/settings/layouts';
                 $event->rules['quick-forms/settings/statuses'] = 'quick-forms/settings/statuses';
+                $event->rules['quick-forms/settings/payments'] = 'quick-forms/settings/payments';
                 $event->rules['quick-forms/submissions'] = 'quick-forms/submissions/index';
                 $event->rules['quick-forms/uploads/<uid:[0-9a-f-]{36}>'] = 'quick-forms/uploads/download';
                 $event->rules['quick-forms/submissions/<submissionId:\\d+>/pdf'] = 'quick-forms/submissions/pdf';

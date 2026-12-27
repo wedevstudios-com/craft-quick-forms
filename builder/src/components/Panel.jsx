@@ -83,7 +83,9 @@ function FieldSettings({ config, doc, field, parent = null, errors, savedUids, o
     .filter((name) => name !== 'required' || type.canBeRequired)
     .filter((name) => name !== 'hideLabel' || (type.hasValue && field.type !== 'hidden'))
     .filter((name) => name !== 'instructions' || type.hasValue)
-    .filter((name) => name !== 'prefill' || (!parent && type.hasValue && !type.computed && type.subFieldTypes.length === 0));
+    .filter((name) => name !== 'prefill' || (!parent && type.hasValue && !type.computed && type.subFieldTypes.length === 0))
+    // A payment's amount is fixed, or comes from a field, with limits.
+    .filter((name) => field.type !== 'payment' || (field.settings.amountFrom === 'field' ? name !== 'amount' : !['amountField', 'minAmount', 'maxAmount'].includes(name)));
   const onTab = (name) => names.filter((setting) => (rules[setting].tab ?? 'general') === name);
   const tabNames = { general: t('General'), checks: t('Checks'), look: t('Look'), logic: t('Logic') };
   // Fields inside a group, repeater or table show with it: their conditions are the group's.
@@ -121,7 +123,7 @@ function FieldSettings({ config, doc, field, parent = null, errors, savedUids, o
       )}
       <h2 id="qfb-panel-title" class="qfb-heading">{field.label || field.handle}</h2>
       <p class="qfb-hint">{parent ? t('{type} inside “{label}”', { type: type.name, label: parent.label || parent.handle }) : type.name}</p>
-      {locked && <p class="qfb-locked">{t('Only people who may change advanced form settings can change hidden fields.')}</p>}
+      {locked && <p class="qfb-locked">{field.type === 'payment' ? t('Only people who may change advanced form settings can change payments.') : t('Only people who may change advanced form settings can change hidden fields.')}</p>}
       <div class="qfb-tabs" role="tablist" aria-label={t('Settings')}>
         {tabs.map((name) => (
           <button key={name} type="button" role="tab" id={`qfb-tab-${name}`} aria-selected={tab === name ? 'true' : 'false'} aria-controls="qfb-tabpanel"
@@ -139,6 +141,10 @@ function FieldSettings({ config, doc, field, parent = null, errors, savedUids, o
         {onTab(tab).map((name, i) => name === 'formula' ? (
           <FormulaSetting key={name} id={id(name)} rules={rules[name]} doc={doc} field={field} first={i === 0}
             error={errors[`${field.uid}.settings.formula`]} onChange={(value) => onChange(field.uid, { settings: { formula: value } }, 'settings.formula')} />
+        ) : rules[name].fieldOf ? (
+          <FieldChoice key={name} id={id(name)} rules={rules[name]} config={config} doc={doc} field={field} first={i === 0}
+            error={errors[`${field.uid}.settings.${name}`]} value={field.settings[name]}
+            onChange={(value) => onChange(field.uid, { settings: { [name]: value } }, `settings.${name}`)} />
         ) : name === 'fields' ? (
           <InnerFields key={name} id={id(name)} rules={rules[name]} config={config} field={field} errors={errors}
             onEdit={setEditing} onInner={onInner} />
@@ -210,6 +216,27 @@ function FormulaSetting({ id, rules, doc, field, first, error, onChange }) {
         <summary>{t('What a calculation can use')}</summary>
         <p class="qfb-hint">{t('Numbers, + - * / % ^, brackets, comparisons such as > and ==, and the functions abs, round, floor, ceil, min, max, sum, avg, count, if, length, contains, number, today, year, month, day, weekday, days, addDays and age. For a group’s or repeater’s field, write {example}.').replace('{example}', '{people.age}')}</p>
       </details>
+    </div>
+  );
+}
+
+/** A choice of another field of the form, of the types the setting takes: a payment's amount, or its payer's email. */
+function FieldChoice({ id, rules, config, doc, field, first, value, error, onChange }) {
+  const usable = fieldsOf(doc).map((item) => item.field).filter((item) => item.uid !== field.uid && rules.fieldOf.includes(item.type));
+  const describedBy = [rules.instructions ? `${id}-text` : null, error ? `${id}-error` : null].filter(Boolean).join(' ') || undefined;
+  return (
+    <div class="qfb-field">
+      <label for={id}>{rules.label}</label>
+      {rules.instructions && <p class="qfb-instructions" id={`${id}-text`}>{rules.instructions}</p>}
+      <div class="select fullwidth">
+        <select id={id} aria-describedby={describedBy} aria-invalid={error ? 'true' : undefined} data-autofocus={first ? '' : undefined}
+          value={value ?? ''} onChange={(event) => onChange(event.currentTarget.value || null)}>
+          <option value="">{usable.length > 0 ? t('Choose a field') : t('None of this form’s fields can be used')}</option>
+          {usable.map((item) => <option key={item.uid} value={item.uid}>{`${item.label || item.handle} (${config.types[item.type]?.name ?? item.type})`}</option>)}
+          {value && !usable.some((item) => item.uid === value) && <option value={value}>{t('A field that’s gone')}</option>}
+        </select>
+      </div>
+      {error && <p class="qfb-error" id={`${id}-error`}>{error}</p>}
     </div>
   );
 }

@@ -43,6 +43,7 @@ Notes for working on the plugin. Not shipped (see `.gitattributes`).
 | A form's notifications in a browser: the insert menus, formatting, the sender check, the preview, saving and a mistake, with axe; sends no email | `QF_DEV_PASSWORD=… node tests/browser/notifications-check.mjs http://localhost:8080 qf-admin` |
 | The inbox in a browser: the slide-out by Enter and double-click, a note, a status, the focus on closing, the submission and edit pages, an export downloaded, with axe | `QF_DEV_PASSWORD=… node tests/browser/inbox-check.mjs http://localhost:8080 qf-admin` |
 | A form's integrations in a browser: HubSpot added and mapped, the "where the data goes" line, saving and a mistake, a real call (which fails before any request), the status and Constant Contact screens, with axe | `QF_DEV_PASSWORD=… node tests/browser/integrations-check.mjs http://localhost:8080 qf-admin` |
+| Payments in a browser: the settings screen (a key typed in refused, the webhook URL), a payment added in the builder (the providers not set up, a choice that isn't an amount, a fixed amount), the form's amount, a payment that can't start and the message where the form was, the submission's payment, with axe | `QF_DEV_PASSWORD=… node tests/browser/payments-check.mjs http://localhost:8080 qf-admin` |
 | The index and exports with 100,000 submissions, against their budgets (skipped without the variable) | `QF_BENCH=1 vendor/bin/pest tests/Bench`, and the same with `php tests/pest-craft6` |
 | Real delivery over SMTP into Mailpit, through each way a site sends (skipped without the variable) | `QF_MAILPIT=127.0.0.1:1126:8126 vendor/bin/pest --filter=MailDelivery`, and the same with `php tests/pest-craft6` |
 
@@ -576,6 +577,59 @@ Tested in `tests/Integration/MailDeliveryTest.php`, against a Mailpit container
   maps it, saves, makes a real submission whose call fails before any request (its variable isn't set), and opens
   the call, the status screen and the Constant Contact screen, with axe on each (`SCREENSHOTS=<folder>` keeps a
   picture of each).
+
+## Payments (phase 10)
+
+- **Where the amount comes from.** A form has one payment field at most (`fields\Payment`, type `payment`, at the
+  top level), with the provider, the currency, a fixed amount or the field it comes from (a number, dropdown, radio
+  buttons or calculation: never a hidden field, which a visitor can change; a choice's values must be amounts,
+  checked on save), limits, how often it repeats (Stripe
+  only), the payer's email field and a description with placeholders. `Payments::due()` works the amount out in the
+  visitor's request after `Logic::resolve()`, from the answers that count: a choice's value must be one of its
+  options, and a calculation is worked out again on the server, so a changed post can't change the amount. Amounts
+  are integers in the currency's smallest unit (`helpers\Money`, ISO digits from moneyphp's list, no floats).
+- **The flow.** `Submit` keeps the submission with `paymentState` `new`, writes a `quickforms_payments` row and sends
+  the visitor (or the script, as `redirect`) to `quick-forms/payments/pay?t=…`; notifications and integrations wait.
+  `pay` reuses the payment page that's open (after asking the provider about it), else calls the gateway's
+  `createCheckout()` with an idempotency key of the payment's UID and attempt (Square takes a hash of it). The
+  provider sends the visitor to `return`, which asks the provider and then goes to the form's redirect, or back to the
+  page the form was on with `?qf-payment=…`, where the form shows how the payment went (`Payments::shownAfterPaying()`,
+  `success.twig` with a link to pay again). Visitors' links are `uid.expires.hmac` tokens, valid for a week.
+- **What counts.** Only what the provider says when asked (`Gateway::fetchPayment()`) changes a payment, through
+  `Payments::apply()`, whose every move is one conditional `UPDATE`: to `paid` only from `new`, `pending`, `failed`
+  or `cancelled`, and only when the provider took at least the amount, in the currency; to `refunded` only from
+  `paid`, once all of it is refunded; to `failed` or `cancelled` only from `new` or `pending`. The request whose update
+  moved the row to `paid` queues the notifications and integrations, with the form as the visitor saw it
+  (`Forms::versionDocument()`), and logs `paid` on the submission. The submission's `paymentState` follows, and is
+  written only by the payments service (`Submission::afterSave()` sets it on insert only).
+- **Notifications.** `quick-forms/payments/webhook?gateway=…` turns Craft's token check off for itself from
+  `beforeAction()`, which Craft 6's `LegacyAwarePreventRequestForgery` honours too. The gateway checks the
+  signature (Stripe and Square HMAC, Mollie's signed events or a classic `id=tr_…` that is then fetched, PayPal's
+  verify-webhook-signature) and returns a `WebhookNotice` naming a payment, a subscription or nothing. Each event is
+  claimed once in `quickforms_paymentevents` (unique on gateway and event ID); a failed one can be sent again by the
+  provider (503). The answer is 200, 400 (not genuine), 404 (provider off) or 503.
+- **The scheduler.** `Plugin::runScheduled()` calls `Payments::reconcile()`: payments still waiting from the last 30
+  days are asked about, and pages never paid are cancelled after 72 hours.
+- **Card testing.** `Payments::check()` refuses to save a payment form without stored submissions, the honeypot,
+  the time check (at least a second), the proof of work, a rate limit of 1–20 an hour, or with posts accepted
+  without the script. `paymentsPerIp` (5 an hour) counts payments a connection starts, `paymentsPerForm` (100 an
+  hour) the pages a form opens, and `Payments::MAX_ATTEMPTS` (5) the pages one payment opens.
+- **Settings.** `Settings::$gateways` holds each provider's settings by handle in project config; a secret must be
+  an environment variable reference (`Settings::validateGateways()`). The screen is `quick-forms/settings/payments`
+  (admin changes only), with each provider's pinned API version and webhook URL.
+- **Hosted pages.** Every provider's own page is used, with a redirect: no provider script on the site's pages, so
+  they stay private and cacheable. Stripe's Payment Element and PayPal's JS SDK on the form itself are a possible
+  later addition, as are refunds from the control panel and a choice of provider for visitors.
+- **Recorded responses.** No provider account was connected while building this. `PaymentsTest` plays each
+  provider's API back from responses shaped as their API references show (`tests/Support/FakeProvider.php`), with
+  the provider's state changed by the test: paid, declined, expired, refunded in part and in full, a different
+  amount, repeated, late and forged notifications, subscriptions. `PaymentsWebTest` posts notifications over HTTP on
+  both versions. For end-to-end runs, put sandbox keys in environment variables and set the providers up on the dev
+  site.
+- **Checks.** `tests/browser/payments-check.mjs <site> <admin>` uses the Payments screen and adds a payment to a copy
+  of the contact form in the builder, then sends the form as a visitor. Stripe's variables are left unset, so the
+  payment stops before any request and the form says so; the submission's page shows it, with the reason. It raises
+  the limit of payments per connection while it runs and puts the screen's settings back at the end.
 
 ## Repository
 

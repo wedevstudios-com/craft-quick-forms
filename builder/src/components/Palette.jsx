@@ -6,7 +6,7 @@ import { drag } from '../drag.js';
 const ICONS = {
   text: 'T', textarea: '¶', email: '@', number: '#', phone: '☎', website: '⌁', date: '▦',
   dropdown: '▾', radios: '◉', checkboxes: '☑', consent: '✓', hidden: '◌', heading: 'H', paragraph: '≡',
-  calculation: '=', group: '▤', repeater: '⧉', table: '⊞',
+  calculation: '=', group: '▤', repeater: '⧉', table: '⊞', payment: '¤',
 };
 
 /**

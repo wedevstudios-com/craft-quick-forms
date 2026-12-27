@@ -22,6 +22,7 @@ use wedevstudios\quickforms\exports\JsonWriter;
 use wedevstudios\quickforms\exports\Writer;
 use wedevstudios\quickforms\exports\XlsxWriter;
 use wedevstudios\quickforms\helpers\Compat;
+use wedevstudios\quickforms\helpers\Money;
 use wedevstudios\quickforms\helpers\Permissions;
 use wedevstudios\quickforms\models\Form;
 use wedevstudios\quickforms\Plugin;
@@ -285,6 +286,11 @@ final class Exports extends Component
         if ($plugin->getInbox()->steps($form) !== []) {
             $columns[] = ['key' => 'approval', 'label' => Craft::t('quick-forms', 'Approval')];
         }
+        if ($plugin->getPayments()->fieldOf($form->document) !== null) {
+            $columns[] = ['key' => 'payment', 'label' => Craft::t('quick-forms', 'Payment')];
+            $columns[] = ['key' => 'paymentAmount', 'label' => Craft::t('quick-forms', 'Payment amount')];
+            $columns[] = ['key' => 'paymentReference', 'label' => Craft::t('quick-forms', 'Payment reference')];
+        }
         foreach ($plugin->getDocuments()->fieldsOf($form->document) as $field) {
             $type = $plugin->getFieldTypes()->of($field);
             if ($type::hasValue()) {
@@ -306,6 +312,7 @@ final class Exports extends Component
         $plugin = Plugin::getInstance();
         $answers = $submission->getAnswers();
         $cells = [];
+        $payment = null;
         foreach ($columns as $column) {
             if (isset($column['field'])) {
                 $field = $column['field'];
@@ -328,6 +335,9 @@ final class Exports extends Component
                 'status' => self::textCell((string)(Plugin::getInstance()->getStatuses()->of($submission->statusUid)['name'] ?? '')),
                 'assignee' => self::textCell($submission->assigneeId !== null ? (string)($plugin->getInbox()->userNames([$submission->assigneeId])[$submission->assigneeId] ?? '') : ''),
                 'approval' => self::textCell((string)$submission->approvalState),
+                'payment' => self::textCell($submission->paymentState !== null ? (Payments::stateLabels()[$submission->paymentState] ?? $submission->paymentState) : ''),
+                'paymentAmount' => self::paymentAmountCell($payment ??= $plugin->getPayments()->forSubmission((int)$submission->id) ?? []),
+                'paymentReference' => self::textCell((string)(($payment ??= $plugin->getPayments()->forSubmission((int)$submission->id) ?? [])['providerPaymentId'] ?? $payment['providerId'] ?? '')),
                 default => self::textCell(''),
             };
         }
@@ -584,6 +594,25 @@ final class Exports extends Component
             Craft::t('quick-forms', '“{name}” has {count, plural, =1{one submission} other{# submissions}}.', ['name' => $profile['name'], 'count' => (int)$export['total']]),
             Craft::t('quick-forms', 'Download it here, signed in, within {days} days: {url}', ['days' => self::KEEP_SCHEDULED_DAYS, 'url' => UrlHelper::cpUrl("quick-forms/exports/{$export['id']}/download")]),
         ], (int)$form->id);
+    }
+
+    /**
+     * @return array{text: string, number: float|null, value: mixed}
+     */
+    /**
+     * A payment's amount: a number for spreadsheets, with its currency in the text and in JSON.
+     *
+     * @param array<string, mixed> $payment
+     * @return array{text: string, number: float|null, value: mixed}
+     */
+    private static function paymentAmountCell(array $payment): array
+    {
+        if ($payment === [] || !Money::isCurrency((string)$payment['currency'])) {
+            return self::textCell('');
+        }
+        $decimal = Money::decimal((int)$payment['amount'], Money::digits((string)$payment['currency']));
+
+        return ['text' => "$decimal {$payment['currency']}", 'number' => (float)$decimal, 'value' => ['amount' => $decimal, 'currency' => (string)$payment['currency']]];
     }
 
     /**

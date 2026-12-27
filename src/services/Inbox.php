@@ -739,6 +739,10 @@ final class Inbox extends Component
                     ? Craft::t('quick-forms', '“{step}” approved by {who}', ['step' => $details['step'] ?? '', 'who' => $who])
                     : Craft::t('quick-forms', '“{step}” rejected by {who}', ['step' => $details['step'] ?? '', 'who' => $who]),
                 'resent' => Craft::t('quick-forms', 'Notifications sent again by {who}', ['who' => $who]),
+                'paid' => Craft::t('quick-forms', '{amount} paid with {provider}', ['amount' => $details['amount'] ?? '', 'provider' => $details['provider'] ?? '']),
+                'paymentFailed' => Craft::t('quick-forms', 'Payment of {amount} with {provider} failed', ['amount' => $details['amount'] ?? '', 'provider' => $details['provider'] ?? '']),
+                'paymentCancelled' => Craft::t('quick-forms', 'Payment of {amount} with {provider} cancelled', ['amount' => $details['amount'] ?? '', 'provider' => $details['provider'] ?? '']),
+                'paymentRefunded' => Craft::t('quick-forms', '{amount} refunded with {provider}', ['amount' => $details['amount'] ?? '', 'provider' => $details['provider'] ?? '']),
                 default => (string)$row['action'],
             };
             $items[] = ['date' => new DateTime((string)$row['dateCreated'], new \DateTimeZone('UTC')), 'kind' => (string)$row['action'], 'text' => $text];

@@ -3,12 +3,14 @@
 namespace wedevstudios\quickforms\controllers;
 
 use Craft;
+use craft\helpers\DateTimeHelper;
 use craft\web\Response;
 use wedevstudios\quickforms\elements\Submission;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\helpers\Permissions;
 use wedevstudios\quickforms\Plugin;
 use wedevstudios\quickforms\services\Inbox;
+use wedevstudios\quickforms\services\Payments;
 use wedevstudios\quickforms\services\Uploads;
 use wedevstudios\quickforms\web\Access;
 use wedevstudios\quickforms\web\assets\cp\CpAsset;
@@ -322,6 +324,7 @@ class SubmissionsController extends BaseController
                     : [],
                 'canDecide' => $inbox->canApprove($submission, $user),
             ] : null,
+            'payment' => self::payment($submission),
             'details' => array_filter([
                 'page' => $meta['page'] ?? null,
                 'ip' => $meta['ip'] ?? null,
@@ -332,6 +335,39 @@ class SubmissionsController extends BaseController
                 'sender' => $submission->userId !== null ? ($inbox->userNames([$submission->userId])[$submission->userId] ?? null) : null,
                 'notSpam' => isset($meta['notSpam']),
             ], static fn($value) => $value !== null && $value !== false && $value !== []),
+        ];
+    }
+
+    /**
+     * A submission's payment, as its page shows it.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function payment(Submission $submission): ?array
+    {
+        $payments = Plugin::getInstance()->getPayments();
+        $payment = $submission->id !== null ? $payments->forSubmission((int)$submission->id) : null;
+        if ($payment === null) {
+            return null;
+        }
+        $described = $payments->describe($payment);
+        $payer = trim(implode(' · ', array_filter([(string)$payment['payerName'], (string)$payment['payerEmail']])));
+
+        return $described + [
+            'id' => (int)$payment['id'],
+            'color' => match ($payment['state']) {
+                Payments::PAID => 'green',
+                Payments::PENDING, Payments::NEW => 'orange',
+                Payments::REFUNDED => 'grey',
+                default => 'red',
+            },
+            'reference' => $payment['providerPaymentId'] ?? $payment['providerId'],
+            'subscription' => $payment['subscriptionId'],
+            'subscriptionStatus' => $payment['subscriptionStatus'],
+            'payer' => $payer !== '' ? $payer : null,
+            'datePaid' => $payment['datePaid'] !== null ? DateTimeHelper::toDateTime($payment['datePaid']) ?: null : null,
+            'error' => $payment['error'],
+            'canCheck' => $payment['providerId'] !== null && $payments->isEnabled((string)$payment['gateway']),
         ];
     }
 }
