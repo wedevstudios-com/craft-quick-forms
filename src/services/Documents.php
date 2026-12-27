@@ -41,7 +41,7 @@ class Documents extends Component
         'honeypot', 'minSeconds', 'proofOfWork', 'rateLimit', 'contentRules', 'acceptWithoutScript', 'spamResponse',
         'captcha', 'spamService', 'savePartials', 'captureUtm', 'captureParameters', 'pdfTemplate',
         'approvalSteps', 'approvedStatus', 'rejectedStatus', 'allowEditing', 'editDays', 'publicSubmissions', 'publicFields',
-        'showResults', 'resultsMinimum',
+        'showResults', 'resultsMinimum', 'agentTool', 'aiFields', 'aiSpam', 'aiRouteField', 'aiRouteCategories',
     ];
 
     /** The URL parameters `captureUtm` keeps. */
@@ -144,6 +144,16 @@ class Documents extends Component
             // Polls: what everyone has answered so far, shown after a post once enough people have.
             'showResults' => ['type' => 'bool', 'default' => false],
             'resultsMinimum' => ['type' => 'int', 'min' => 1, 'max' => 1000, 'default' => 5],
+            // AI agents in the visitor's browser (WebMCP): the form says it's a tool they may fill in. They never
+            // send it themselves; the visitor does.
+            'agentTool' => ['type' => 'bool', 'default' => false],
+            'agentDescription' => ['type' => 'text', 'max' => 500, 'default' => '', 'translatable' => true],
+            // AI, when an admin has turned it on: the fields whose answers may go to it (handles, by commas), and
+            // what it does with them as each post comes in.
+            'aiFields' => ['type' => 'string', 'max' => 2000, 'default' => ''],
+            'aiSpam' => ['type' => 'bool', 'default' => false],
+            'aiRouteField' => ['type' => 'string', 'max' => 64, 'default' => ''],
+            'aiRouteCategories' => ['type' => 'string', 'max' => 2000, 'default' => ''],
         ];
     }
 
@@ -257,6 +267,7 @@ class Documents extends Component
                 break;
             }
         }
+        $errors += $this->checkAi($normalized);
         $errors += Plugin::getInstance()->getLogic()->check($normalized, is_array($document['rules'] ?? null) ? $document['rules'] : []);
         $errors += Plugin::getInstance()->getNotifications()->check($normalized, $document['notifications'] ?? null);
         $errors += Plugin::getInstance()->getIntegrations()->check($normalized, $document['integrations'] ?? null);
@@ -477,6 +488,35 @@ class Documents extends Component
             ...Schema::normalize(FieldType::COMMON, $field),
             'settings' => $settings,
         ];
+    }
+
+    /**
+     * The AI settings: listed fields that exist, and a hidden field for the category a post gets.
+     *
+     * @param array<string, mixed> $document Normalised
+     * @return array<string, string>
+     */
+    private function checkAi(array $document): array
+    {
+        $settings = $document['settings'];
+        $errors = [];
+        $unknown = array_filter(Ai::handles($settings['aiFields']), fn(string $handle): bool => $this->fieldByHandle($document, $handle) === null);
+        if ($unknown !== []) {
+            $errors['settings.aiFields'] = Craft::t('quick-forms', 'These fields don’t exist: {handles}', ['handles' => implode(', ', $unknown)]);
+        }
+        if ($settings['aiRouteField'] !== '') {
+            $field = $this->fieldByHandle($document, $settings['aiRouteField']);
+            if ($field === null || $field['type'] !== 'hidden') {
+                $errors['settings.aiRouteField'] = Craft::t('quick-forms', 'Choose a hidden field of the form.');
+            } elseif (Ai::categories($settings['aiRouteCategories']) === []) {
+                $errors['settings.aiRouteCategories'] = Craft::t('quick-forms', 'Give the categories, separated by commas.');
+            }
+        }
+        if (count(array_filter(array_map(trim(...), explode(',', $settings['aiRouteCategories'])))) > Ai::MAX_CATEGORIES) {
+            $errors['settings.aiRouteCategories'] = Craft::t('quick-forms', 'Give {max} categories at most.', ['max' => Ai::MAX_CATEGORIES]);
+        }
+
+        return $errors;
     }
 
     /**

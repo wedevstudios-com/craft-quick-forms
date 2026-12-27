@@ -496,6 +496,53 @@ class Install extends Migration
         $this->addForeignKey(null, Table::CONSENTS, ['formId'], Table::FORMS, ['id'], 'SET NULL');
         $this->addForeignKey(null, Table::CONSENTS, ['submissionId'], Table::SUBMISSIONS, ['id'], 'SET NULL');
 
+        // Form health: each incident opens once, is emailed once, and resolves when what caused it has gone. Only one
+        // incident per key is open at a time; resolved ones stay as the history.
+        $this->createTable(Table::ALERTS, [
+            'id' => $this->primaryKey(),
+            'key' => $this->string(100)->notNull(),
+            'kind' => $this->string(20)->notNull(),
+            'formId' => $this->integer(),
+            'details' => $this->json()->notNull(),
+            'dateOpened' => $this->dateTime()->notNull(),
+            'dateResolved' => $this->dateTime(),
+            'dateNotified' => $this->dateTime(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createIndex(null, Table::ALERTS, ['key', 'dateResolved']);
+        $this->createIndex(null, Table::ALERTS, ['dateOpened']);
+        $this->addForeignKey(null, Table::ALERTS, ['formId'], Table::FORMS, ['id'], 'CASCADE');
+
+        // A few values the plugin keeps for itself: when the scheduler last ran, and the version whose checks were seen.
+        $this->createTable(Table::STATE, [
+            'id' => $this->primaryKey(),
+            'name' => $this->string(100)->notNull(),
+            'value' => $this->text(),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createIndex(null, Table::STATE, ['name'], true);
+
+        // AI calls by day, user and site, against the caps. 0 is no user (work the site does itself, such as spam
+        // scoring) or no site, so the unique index holds on every database.
+        $this->createTable(Table::AI_USAGE, [
+            'id' => $this->primaryKey(),
+            'day' => $this->date()->notNull(),
+            'userId' => $this->integer()->notNull()->defaultValue(0),
+            'siteId' => $this->integer()->notNull()->defaultValue(0),
+            'feature' => $this->string(20)->notNull(),
+            'calls' => $this->integer()->notNull()->defaultValue(0),
+            'inputTokens' => $this->integer()->notNull()->defaultValue(0),
+            'outputTokens' => $this->integer()->notNull()->defaultValue(0),
+            'dateCreated' => $this->dateTime()->notNull(),
+            'dateUpdated' => $this->dateTime()->notNull(),
+            'uid' => $this->uid(),
+        ]);
+        $this->createIndex(null, Table::AI_USAGE, ['day', 'userId', 'siteId', 'feature'], true);
+
         Plugin::getInstance()->getStatuses()->installDefaults();
 
         return true;

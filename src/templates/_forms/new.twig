@@ -2,6 +2,9 @@
 {% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
 {% import '_includes/forms.twig' as forms %}
 <div class="qf qf-screen">
+  {% if aiOn %}
+    <p><a href="{{ cpUrl('quick-forms/forms/new-ai') }}">{{ 'Or describe the form, and AI drafts it'|t('quick-forms') }}</a></p>
+  {% endif %}
   {{ forms.textField({
     label: 'Name'|t('quick-forms'),
     id: 'name',

@@ -394,6 +394,68 @@
           maxlength: 500,
           errors: errors['settings.pdfTemplate'] ?? null,
         }) }}
+        {{ forms.lightswitchField({
+          label: 'Let AI agents in the browser fill it in'|t('quick-forms'),
+          instructions: 'Marks the form as a tool that AI agents in visitors’ browsers may fill in for them (WebMCP), with each field’s instructions. The visitor still sends it. Submissions say when the browser reported an agent.'|t('quick-forms'),
+          id: 'agentTool',
+          name: 'settings[agentTool]',
+          on: settings.agentTool,
+        }) }}
+        {{ forms.textareaField({
+          label: 'What the form is for, for agents'|t('quick-forms'),
+          instructions: 'One or two sentences. Without it, agents get the form’s description, or its name.'|t('quick-forms'),
+          id: 'agentDescription',
+          name: 'settings[agentDescription]',
+          value: settings.agentDescription,
+          maxlength: 500,
+          rows: 2,
+          errors: errors['settings.agentDescription'] ?? null,
+        }) }}
+      {% elseif section == 'ai' %}
+        {% if not ai.on %}
+          <p class="warning has-icon"><span class="icon" aria-hidden="true"></span><span>{{ 'AI is off. These settings do nothing until an admin turns it on in the Quick Forms settings.'|t('quick-forms') }}</span></p>
+        {% endif %}
+        {% if ai.fields %}
+          {{ forms.checkboxGroupField({
+            label: 'Fields AI may read'|t('quick-forms'),
+            instructions: 'Answers go to the AI provider only from these fields, for screening posts and for summaries. Leave out anything personal that AI doesn’t need. Encrypted fields, files, signatures and payments never go.'|t('quick-forms'),
+            id: 'aiFields',
+            name: 'settings[aiFields]',
+            options: ai.fields,
+            values: settings.aiFields|split(',')|map(h => h|trim)|filter(h => h),
+            errors: errors['settings.aiFields'] ?? null,
+          }) }}
+        {% else %}
+          <p>{{ 'This form has no fields whose answers AI could read.'|t('quick-forms') }}</p>
+        {% endif %}
+        {% if ai.encrypted %}
+          <p class="light">{{ 'Encrypted, so never sent: {fields}'|t('quick-forms', {fields: ai.encrypted|join(', ')}) }}</p>
+        {% endif %}
+        {{ forms.lightswitchField({
+          label: 'Screen posts for spam'|t('quick-forms'),
+          instructions: 'After the other spam checks pass, AI reads the listed fields and can put the post in the spam folder. If AI can’t answer within a few seconds, the post goes through.'|t('quick-forms'),
+          id: 'aiSpam',
+          name: 'settings[aiSpam]',
+          on: settings.aiSpam,
+        }) }}
+        {{ forms.selectField({
+          label: 'Field for the category'|t('quick-forms'),
+          instructions: 'AI puts one of the categories below in this hidden field, which notification and integration conditions can then use. Without an answer from AI, it stays empty.'|t('quick-forms'),
+          id: 'aiRouteField',
+          name: 'settings[aiRouteField]',
+          options: [{label: 'None'|t('quick-forms'), value: ''}]|merge(ai.hidden),
+          value: settings.aiRouteField,
+          errors: errors['settings.aiRouteField'] ?? null,
+        }) }}
+        {{ forms.textField({
+          label: 'Categories'|t('quick-forms'),
+          instructions: 'Separated by commas, such as {example}.'|t('quick-forms', {example: 'Sales, Support, Billing'}),
+          id: 'aiRouteCategories',
+          name: 'settings[aiRouteCategories]',
+          value: settings.aiRouteCategories,
+          maxlength: 2000,
+          errors: errors['settings.aiRouteCategories'] ?? null,
+        }) }}
       {% elseif section == 'inbox' %}
         <h2>{{ 'Approval steps'|t('quick-forms') }}</h2>
         <p class="light">{{ 'New submissions wait for each step in turn. Its approvers get an email and approve or reject it in the inbox; one rejection ends it. Admins can decide any step. Up to {max} steps.'|t('quick-forms', {max: maxSteps}) }}</p>

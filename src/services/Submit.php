@@ -49,6 +49,25 @@ final class Submit extends Component
     }
 
     /**
+     * Checks answers against the whole form as a post would be, without the spam checks and without storing or
+     * sending anything: the errors by field handle, and whether the form's rules let it be sent.
+     *
+     * @param array<string, mixed> $input Answers by field handle
+     * @return array{errors: array<string, string>, submit: bool}
+     */
+    public function dryRun(Form $form, array $input, Site $site): array
+    {
+        $translations = Plugin::getInstance()->getTranslations();
+        $document = $translations->apply($form->document, $translations->forSite($form->id, $site));
+
+        return Compat::withLanguage($site->language, function() use ($document, $input): array {
+            [$logic, $errors] = $this->check($document, $this->answers($document, $input));
+
+            return ['errors' => array_map(static fn(array $messages): string => implode(' ', $messages), array_filter((array)$this->byHandle($document, $errors), 'is_array')), 'submit' => (bool)$logic['submit']];
+        });
+    }
+
+    /**
      * What a form's script asks for besides sending it, by `qf[do]`, as a status code and JSON:
      *
      * - `validate`: the errors on one page (`qf[page]`), before the visitor goes on;
@@ -346,6 +365,20 @@ final class Submit extends Component
         // The checks on valid answers, which may ask a service. A stamp is used up here, so a visitor can fix
         // errors and send the form again, but a post can't be sent twice.
         $reasons = $spam->late($form, $document, $values, $input, $site, $ip, captchaRequired: $captchaForStamp);
+        // AI, when the form asks for it: spam, and a category for routing, from the fields the form lists for AI
+        // only. A category never comes from the browser.
+        $routeField = $settings['aiRouteField'] !== '' ? $plugin->getDocuments()->fieldByHandle($document, $settings['aiRouteField']) : null;
+        if ($routeField !== null) {
+            $values[$routeField['uid']] = '';
+        }
+        if ($reasons === [] && $editing === null && ($settings['aiSpam'] || $routeField !== null)) {
+            $screen = $plugin->getAi()->screen($form, $document, $values, $site);
+            if ($screen['spam']) {
+                $reasons[] = ['reason' => 'ai', 'detail' => $screen['reason']];
+            } elseif ($routeField !== null && $screen['category'] !== null) {
+                $values[$routeField['uid']] = $screen['category'];
+            }
+        }
         if (!$spam->claim($stamp['nonce'])) {
             $reasons[] = ['reason' => 'replay'];
         }
@@ -367,7 +400,7 @@ final class Submit extends Component
         $submission = null;
         if ($settings['storeData']) {
             [$values, $uploads] = $plugin->getUploads()->prepare($form, $document, $values);
-            $submission = $this->store($form, $document, $values, $site, $logic['status'], $this->parameters($settings, $qf), $plan !== null ? Payments::NEW : null);
+            $submission = $this->store($form, $document, $values, $site, $logic['status'], $this->parameters($settings, $qf), $plan !== null ? Payments::NEW : null, ($qf['agent'] ?? null) === '1' && $settings['agentTool']);
             $plugin->getUploads()->attach($uploads, (int)$submission->id);
             $plugin->getPrivacy()->recordConsents($submission, $document, $submission->getAnswers());
             try {
@@ -433,11 +466,10 @@ final class Submit extends Component
     /**
      * @param array<string, mixed> $document
      * @param array<string, mixed> $values
-     */
-    /**
      * @param array<string, string> $parameters URL parameters to keep with it
+     * @param bool $agent Whether the visitor's browser said an AI agent sent it (WebMCP): only as true as the browser
      */
-    private function store(Form $form, array $document, array $values, Site $site, ?string $statusUid, array $parameters, ?string $paymentState = null): Submission
+    private function store(Form $form, array $document, array $values, Site $site, ?string $statusUid, array $parameters, ?string $paymentState = null, bool $agent = false): Submission
     {
         $plugin = Plugin::getInstance();
         $request = Craft::$app->getRequest();
@@ -450,6 +482,9 @@ final class Submit extends Component
         }
         if ($parameters !== []) {
             $meta['parameters'] = $parameters;
+        }
+        if ($agent) {
+            $meta['agent'] = true;
         }
         // A quiz's score, from the answers to the fields that showed, so lists and results needn't work it out.
         if ($plugin->getResults()->scores($document)) {

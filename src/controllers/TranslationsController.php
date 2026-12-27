@@ -60,6 +60,7 @@ class TranslationsController extends BaseController
                 'fallback' => $fallback,
                 'errors' => $errors ?? [],
                 'sourceLanguage' => Craft::$app->getSites()->getPrimarySite()->language,
+                'aiOn' => Plugin::getInstance()->getAi()->isFor(),
             ]);
     }
 

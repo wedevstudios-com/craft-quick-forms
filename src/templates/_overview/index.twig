@@ -1,0 +1,174 @@
+{# The section's overview: what needs attention, and how the forms did over the last days. #}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% set formatter = craft.app.formatter %}
+<div class="qf qf-screen qf-overview">
+  {% if checksPending %}
+    <p class="qf-callout" role="status">
+      {{ 'Quick Forms was installed or updated. See whether everything your forms need is in place.'|t('quick-forms') }}
+      <a href="{{ cpUrl('quick-forms/health') }}">{{ 'Run the checks'|t('quick-forms') }}</a>
+    </p>
+  {% endif %}
+
+  {% if seesFigures %}
+    <h2 class="visually-hidden">{{ 'The last {days} days'|t('quick-forms', {days: days}) }}</h2>
+    <ul class="qf-tiles">
+      <li class="qf-tile">
+        <span class="qf-tile__label">{{ 'Forms sent'|t('quick-forms') }}</span>
+        <span class="qf-tile__value">{{ figures.sent|number }}</span>
+        <span class="qf-tile__note">
+          {% if figures.change is null %}
+            {{ 'In the last {days} days'|t('quick-forms', {days: days}) }}
+          {% else %}
+            {{ (figures.change >= 0 ? '{change} more than the {days} days before' : '{change} fewer than the {days} days before')|t('quick-forms', {change: formatter.asPercent(figures.change|abs, 0), days: days}) }}
+          {% endif %}
+        </span>
+      </li>
+      <li class="qf-tile">
+        <span class="qf-tile__label">{{ 'Spam caught'|t('quick-forms') }}</span>
+        <span class="qf-tile__value">{{ figures.spam|number }}</span>
+        <span class="qf-tile__note">{{ 'None of it made a submission.'|t('quick-forms') }}{% if canSpam %} <a href="{{ cpUrl('quick-forms/spam') }}">{{ 'Spam folder'|t('quick-forms') }}</a>{% endif %}</span>
+      </li>
+      <li class="qf-tile">
+        <span class="qf-tile__label">{{ 'Emails'|t('quick-forms') }}</span>
+        <span class="qf-tile__value">{{ figures.emails.sent|number }}</span>
+        <span class="qf-tile__note">
+          {{ '{failed, plural, =0{None failed} =1{One failed} other{# failed}}'|t('quick-forms', {failed: figures.emails.failed}) }}
+          · <a href="{{ cpUrl('quick-forms/emails') }}">{{ 'Email log'|t('quick-forms') }}</a>
+        </span>
+      </li>
+      <li class="qf-tile">
+        <span class="qf-tile__label">{{ 'Started, not finished'|t('quick-forms') }}</span>
+        <span class="qf-tile__value">{{ figures.started|number }}</span>
+        <span class="qf-tile__note">
+          {% if figures.finishRate is null %}
+            {{ 'Nobody started a form.'|t('quick-forms') }}
+          {% else %}
+            {{ '{rate} of people who start finish.'|t('quick-forms', {rate: formatter.asPercent(figures.finishRate, 0)}) }}
+          {% endif %}
+        </span>
+      </li>
+    </ul>
+  {% endif %}
+
+  <div class="qf-overview__grid{% if not seesFigures %} qf-overview__grid--one{% endif %}">
+    <section class="qf-attention" aria-labelledby="qf-attention-heading">
+      <h2 id="qf-attention-heading">
+        {{ 'Needs attention'|t('quick-forms') }}
+        {% if attention|length %}<span class="qf-attention__count">{{ attention|length }}</span>{% endif %}
+      </h2>
+      {% if attention is empty %}
+        <p>{{ 'Nothing needs attention: emails and integrations go out, no form has gone quiet, and the scheduler runs.'|t('quick-forms') }}</p>
+      {% else %}
+        <ul class="qf-attention__list">
+          {% for item in attention %}
+            <li class="qf-attention__item">
+              <span class="qf-attention__mark qf-attention__mark--{{ item.kind in ['emails', 'deliveries'] ? 'red' : 'amber' }}" aria-hidden="true"></span>
+              <div>
+                <p class="qf-attention__title">{{ item.title }}</p>
+                <p class="light">{{ item.text }}</p>
+              </div>
+              {% if item.actionUrl %}<a class="btn small" href="{{ item.actionUrl }}">{{ item.actionLabel }}</a>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if canSettings %}
+        <p><a href="{{ cpUrl('quick-forms/health') }}">{{ 'Form health: checks and past alerts'|t('quick-forms') }}</a></p>
+      {% endif %}
+    </section>
+    {% if seesFigures %}
+      <section aria-labelledby="qf-days-heading">
+        <h2 id="qf-days-heading">{{ 'Forms sent by day'|t('quick-forms') }}</h2>
+        {% set most = max(1, max(figures.days|map(day => day.sent))) %}
+        <table class="data fullwidth qf-results">
+          <caption class="visually-hidden">{{ 'Forms sent each day of the last {days} days'|t('quick-forms', {days: days}) }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'Day'|t('quick-forms') }}</th>
+              <th scope="col">{{ 'Sent'|t('quick-forms') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for day in figures.days %}
+              <tr>
+                <th scope="row">{{ day.label }} <span class="light">{{ day.date|date('short') }}</span></th>
+                <td class="qf-results__count">
+                  <span>{{ day.sent|number }}</span>
+                  <progress class="qf-results__bar" max="{{ most }}" value="{{ day.sent }}" aria-hidden="true"></progress>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    {% endif %}
+  </div>
+
+  {% if seesFigures %}
+    <section aria-labelledby="qf-deliveries-heading">
+      <h2 id="qf-deliveries-heading">{{ 'Deliveries'|t('quick-forms') }}</h2>
+      <table class="data fullwidth">
+        <caption class="visually-hidden">{{ 'Emails and integration calls of the last {days} days'|t('quick-forms', {days: days}) }}</caption>
+        <thead>
+          <tr>
+            <th scope="col"><span class="visually-hidden">{{ 'What'|t('quick-forms') }}</span></th>
+            <th scope="col">{{ 'Done'|t('quick-forms') }}</th>
+            <th scope="col">{{ 'Failed'|t('quick-forms') }}</th>
+            <th scope="col">{{ 'Waiting'|t('quick-forms') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row"><a href="{{ cpUrl('quick-forms/emails') }}">{{ 'Emails'|t('quick-forms') }}</a></th>
+            <td>{{ figures.emails.sent|number }}</td>
+            <td>{% if figures.emails.failed %}<a href="{{ cpUrl('quick-forms/emails', {state: 'failed'}) }}">{{ figures.emails.failed|number }}</a>{% else %}0{% endif %}</td>
+            <td>{{ figures.emails.waiting|number }}</td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="{{ cpUrl('quick-forms/integrations') }}">{{ 'Integration calls'|t('quick-forms') }}</a></th>
+            <td>{{ figures.calls.done|number }}</td>
+            <td>{{ figures.calls.failed|number }}</td>
+            <td>{{ figures.calls.retrying|number }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  {% endif %}
+
+  <section aria-labelledby="qf-forms-heading">
+    <h2 id="qf-forms-heading">{{ 'Forms'|t('quick-forms') }}</h2>
+    {% if figures.forms is empty %}
+      <p class="qf-empty">{{ 'No forms yet.'|t('quick-forms') }} <a href="{{ cpUrl('quick-forms/forms') }}">{{ 'Make one'|t('quick-forms') }}</a></p>
+    {% else %}
+      <table class="data fullwidth">
+        <caption class="visually-hidden">{{ 'Forms, with their figures for the last {days} days'|t('quick-forms', {days: days}) }}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ 'Form'|t('quick-forms') }}</th>
+            <th scope="col">{{ 'Status'|t('quick-forms') }}</th>
+            {% if seesFigures %}
+              <th scope="col">{{ 'Sent'|t('quick-forms') }}</th>
+              <th scope="col">{{ 'Finish rate'|t('quick-forms') }}</th>
+              <th scope="col">{{ 'Spam caught'|t('quick-forms') }}</th>
+              <th scope="col">{{ 'Last submission'|t('quick-forms') }}</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in figures.forms %}
+            <tr>
+              <th scope="row"><a href="{{ cpUrl('quick-forms/forms/' ~ row.id) }}">{{ row.name }}</a> <code class="light">{{ row.handle }}</code></th>
+              <td><span class="qf-state qf-state--{{ row.status == 'enabled' ? 'done' : 'skipped' }}">{{ (row.status == 'enabled' ? 'Live' : 'Off')|t('quick-forms') }}</span></td>
+              {% if seesFigures %}
+                <td>{{ row.sent|number }}</td>
+                <td>{{ row.finishRate is null ? '–' : formatter.asPercent(row.finishRate, 0) }}</td>
+                <td>{{ row.spam|number }}</td>
+                <td>{{ row.last ? row.last|timestamp('short') : '–' }}</td>
+              {% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </section>
+</div>

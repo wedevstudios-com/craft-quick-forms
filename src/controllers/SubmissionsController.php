@@ -334,6 +334,7 @@ class SubmissionsController extends BaseController
                 'version' => $submission->formVersion,
                 'sender' => $submission->userId !== null ? ($inbox->userNames([$submission->userId])[$submission->userId] ?? null) : null,
                 'notSpam' => isset($meta['notSpam']),
+                'agent' => ($meta['agent'] ?? false) === true,
             ], static fn($value) => $value !== null && $value !== false && $value !== []),
         ];
     }

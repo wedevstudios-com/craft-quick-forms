@@ -3,6 +3,7 @@
 namespace wedevstudios\quickforms\models;
 
 use craft\base\Model;
+use wedevstudios\quickforms\ai\HttpGenerator;
 
 /**
  * Quick Forms' settings, kept in project config under `plugins.quick-forms.settings`. A site can fix any of
@@ -130,6 +131,40 @@ final class Settings extends Model
     /** And payment pages one form can open in an hour, from everyone. */
     public int $paymentsPerForm = 100;
 
+    /** Whether AI assistants on Craft's MCP server may make and change forms, as far as their user may. */
+    public bool $mcpWriteTools = false;
+
+    /** Whether AI assistants may read submissions' answers (never those of encrypted fields). */
+    public bool $mcpAnswers = false;
+
+    /** Whether people with the permission may use AI: building, translating and summarizing, and screening. */
+    public bool $aiEnabled = false;
+
+    /** Who answers on Craft 5, one of {@see HttpGenerator::PROVIDERS}. Craft 6 has AI settings of its own. */
+    public string $aiProvider = '';
+
+    /** The address of the API of a service that isn't in the list. */
+    public string $aiUrl = '';
+
+    /** The environment variable that has the key. */
+    public string $aiKey = '$QUICK_FORMS_AI_KEY';
+
+    /** The model's name, as the service calls it. */
+    public string $aiModel = '';
+
+    /** How often each user can ask in a day, and everyone of a site (visitors' screenings too) in a month. */
+    public int $aiUserLimit = 50;
+    public int $aiSiteLimit = 2000;
+
+    /** How many people must have answered a field before its answers are summarized. */
+    public int $aiSummaryMinimum = 10;
+
+    /** The settings only admins may change: they send data to services outside the site. */
+    public const ADMIN_ONLY = [
+        'aiEnabled', 'aiProvider', 'aiUrl', 'aiKey', 'aiModel', 'aiUserLimit', 'aiSiteLimit', 'aiSummaryMinimum',
+        'mcpWriteTools', 'mcpAnswers',
+    ];
+
     /** The settings that are keys, which the settings screen shows as environment variable fields. */
     public const KEYS = [
         'turnstileSiteKey', 'turnstileSecretKey', 'recaptchaSiteKey', 'recaptchaSecretKey', 'hcaptchaSiteKey',
@@ -157,7 +192,14 @@ final class Settings extends Model
             [['encryptionKey', 'previousEncryptionKeys'], 'match', 'pattern' => '/^(\$[A-Z_][A-Z0-9_]*)?$/', 'message' => \Craft::t('quick-forms', 'Use an environment variable, such as {example}, so the key isn’t stored in project config.', ['example' => '$QF_ENCRYPTION_KEY'])],
             [['deletedUserSubmissions'], 'in', 'range' => ['keep', 'delete']],
             [['attachmentLimit'], 'number', 'min' => 0.1, 'max' => 50],
-            [['sendDigest'], 'boolean'],
+            [['sendDigest', 'mcpWriteTools', 'mcpAnswers', 'aiEnabled'], 'boolean'],
+            [['aiProvider'], 'in', 'range' => ['', ...HttpGenerator::PROVIDERS]],
+            [['aiKey'], 'match', 'pattern' => '/^\$\w+$/', 'message' => \Craft::t('quick-forms', 'Enter the name of an environment variable, such as {example}. The key itself would end up in your project config files.', ['example' => '$QUICK_FORMS_AI_KEY'])],
+            [['aiUrl', 'aiModel'], 'string', 'max' => 200],
+            [['aiUrl'], 'match', 'pattern' => '#^(https://[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(/[^\s?\#]*)?)?$#i', 'message' => \Craft::t('quick-forms', 'Enter an address that starts with https://, such as {example}.', ['example' => 'https://ai.example.com/v1'])],
+            [['aiUrl'], 'required', 'when' => static fn(self $model): bool => $model->aiProvider === HttpGenerator::COMPATIBLE],
+            [['aiUserLimit', 'aiSiteLimit'], 'integer', 'min' => 1, 'max' => 1000000],
+            [['aiSummaryMinimum'], 'integer', 'min' => 3, 'max' => 10000],
             [['alertRecipients'], 'string', 'max' => 1000],
             [['alertRecipients'], 'validateRecipients'],
             [['dkimSelectors'], 'match', 'pattern' => '/^[A-Za-z0-9._\-\s,]*$/', 'message' => \Craft::t('quick-forms', 'Give selectors separated by commas, such as {example}.', ['example' => 's1, mail'])],

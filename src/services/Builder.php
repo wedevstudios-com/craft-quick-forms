@@ -75,6 +75,8 @@ class Builder extends Component
             'language' => Craft::$app->language,
             'messages' => $this->messages(),
             'maxBytes' => Documents::MAX_BYTES,
+            // "Ask AI", when an admin has turned AI on and the user may use it.
+            'ai' => Plugin::getInstance()->getAi()->isFor(),
         ];
     }
 
@@ -334,7 +336,7 @@ class Builder extends Component
             $value = match (true) {
                 in_array($field['type'], Notifications::ADDRESS_TYPES, true) => 'someone@example.com',
                 $type::valueKind() === 'text' => Craft::t('quick-forms', 'An answer to “{label}”', ['label' => $field['label'] ?? $field['handle']]),
-                $type::valueKind() === 'number' => 42,
+                $type::valueKind() === 'number' => self::sampleNumber($field['settings'] ?? []),
                 $type::valueKind() === 'date' => (new \DateTime())->format('Y-m-d'),
                 $type::valueKind() === 'choice' => $options[0] ?? null,
                 $type::valueKind() === 'list' => array_slice($options, 0, 1),
@@ -347,6 +349,24 @@ class Builder extends Component
         }
 
         return $values;
+    }
+
+    /**
+     * 42, or the nearest number the field takes.
+     *
+     * @param array<string, mixed> $settings
+     */
+    private static function sampleNumber(array $settings): int|float
+    {
+        $number = 42;
+        if (is_numeric($settings['max'] ?? null) && $number > $settings['max']) {
+            $number = $settings['max'] + 0;
+        }
+        if (is_numeric($settings['min'] ?? null) && $number < $settings['min']) {
+            $number = $settings['min'] + 0;
+        }
+
+        return $number;
     }
 
     /**
@@ -640,6 +660,18 @@ class Builder extends Component
             $messages[$message] = Craft::t('quick-forms', $message);
         };
         // BUILDER MESSAGES START
+        $t('AI gave no answer. Try again in a moment.');
+        $t('Applied. Undo takes it back.');
+        $t('Apply');
+        $t('Ask');
+        $t('Ask AI');
+        $t('Ask AI to change the form');
+        $t('Asking AI. This can take up to a minute.');
+        $t('Discard');
+        $t('Nothing would change.');
+        $t('Such as “Add a phone number after the email, and make the message optional.” Nothing changes until you apply it, and Undo takes it back.');
+        $t('The form changed while AI was answering. Ask again.');
+        $t('What should change?');
         $t('A link in “{name}” says only “here” or “more”. Say where it goes.');
         $t('“{name}” asks for an answer a second time, which is harder for some people. Remove it; people can check their answers on a summary page instead.');
         $t('“{name}” has a choice without words.');

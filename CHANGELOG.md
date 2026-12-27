@@ -161,4 +161,22 @@
 - A Results screen for each form: how people answered each choice field and rating so far, with averages and the
   spread of quiz scores. Polls can show the results to visitors after they send the form, once a set number of
   people have, as counts and percentages only.
+- Form health: an Overview screen with each form's submissions, finish rate, spam and deliveries over 30 days, and
+  alerts, sent once to the alert addresses and resolved by themselves, when emails or integration calls fail, a
+  form gets far fewer submissions than usual, the scheduler stops, or the sender's domain has neither SPF nor
+  DMARC. A small "Needs attention" dashboard widget, a check screen that opens after each upgrade, and
+  `php craft quick-forms/health/check` and `quick-forms/health/test-submit <form>` for monitoring.
+- A spam folder screen with why each post was caught.
+- Tools for AI assistants through Craft's MCP server, on Craft 5 and Craft 6: list and read forms, the field types,
+  figures, what needs attention and results; creating and changing forms, and reading answers, only when an admin
+  turns them on. Each tool runs as the user, with their permissions.
+- Forms can let AI agents in visitors' browsers fill them in (WebMCP), with a description for agents; submissions
+  say when the browser reported an agent.
+- AI, off until an admin turns it on, through Craft's AI settings on Craft 6 or the site's own key on Craft 5
+  (OpenAI, Gemini, Mistral or a service with an OpenAI-compatible API): draft a form from a description, a PDF or a
+  screenshot; change a form by asking in the builder, applied as one step that Undo takes back; fill in a
+  translation's empty boxes; sum up written answers once enough people have answered; and screen posts for spam
+  and sort them into categories in a hidden field. Nothing is saved until someone accepts it. Only fields on a
+  form's list for AI are sent, never encrypted fields, files, signatures or payments, and there are limits per
+  user per day and per site per month. A "Use AI" permission.
 

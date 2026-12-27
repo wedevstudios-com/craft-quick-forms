@@ -53,7 +53,8 @@ async function check(name, selector) {
   }
 }
 
-const queue = [section];
+// The screen for drafting with AI is linked only while AI is on.
+const queue = [section, `${section}/forms/new-ai`];
 const seen = new Set();
 let checked = 0;
 while (queue.length > 0) {

@@ -24,6 +24,7 @@ use RuntimeException;
 use Twig\Extension\ExtensionInterface;
 use wedevstudios\quickforms\compat\craft5\Cache as Craft5Cache;
 use wedevstudios\quickforms\compat\craft5\Mail as Craft5Mail;
+use wedevstudios\quickforms\compat\craft5\Mcp as Craft5Mcp;
 use wedevstudios\quickforms\compat\craft5\Migrations as Craft5Migrations;
 use wedevstudios\quickforms\compat\craft5\QueueJob as Craft5QueueJob;
 use wedevstudios\quickforms\compat\craft5\TemplateRoots as Craft5TemplateRoots;
@@ -36,6 +37,7 @@ use wedevstudios\quickforms\compat\craft6\Headers;
 use wedevstudios\quickforms\compat\craft6\IndexColumns;
 use wedevstudios\quickforms\compat\craft6\Locale;
 use wedevstudios\quickforms\compat\craft6\Mail as Craft6Mail;
+use wedevstudios\quickforms\compat\craft6\Mcp;
 use wedevstudios\quickforms\compat\craft6\Migrations;
 use wedevstudios\quickforms\compat\craft6\Ordering;
 use wedevstudios\quickforms\compat\craft6\QueueJob;
@@ -873,6 +875,52 @@ final class Compat
         $token = $request->getBodyParam($request->csrfParam);
 
         return is_string($token) && $token !== '' && $request->validateCsrfToken($token);
+    }
+
+    /**
+     * The plugin's AI tasks in Craft 6's AI settings, where admins choose which provider and model does each.
+     * Craft 5 has no AI settings: the plugin's own settings name the service and key.
+     */
+    public static function registerAiTasks(): void
+    {
+        if (self::isCraft6() && class_exists(\CraftCms\Cms\Ai\AiTasks::class)) {
+            \wedevstudios\quickforms\compat\craft6\ai\TaskGenerator::register();
+        }
+    }
+
+    /**
+     * Adds a class of MCP tools to Craft's MCP server, showing assistants only the methods `$shows` allows.
+     *
+     * @param class-string $class
+     * @param callable(string): bool $shows
+     */
+    public static function registerMcpCapability(string $class, callable $shows): void
+    {
+        if (self::isCraft6()) {
+            Mcp::register($class, $shows);
+        } else {
+            Craft5Mcp::register($class, $shows);
+        }
+    }
+
+    /**
+     * Runs a callback with another current site and its language, as when a console command shows a form, and
+     * restores the request's site.
+     *
+     * @template T
+     * @param callable(): T $callback
+     * @return T
+     */
+    public static function withSite(\craft\models\Site $site, callable $callback): mixed
+    {
+        $sites = Craft::$app->getSites();
+        $previous = $sites->getCurrentSite();
+        $sites->setCurrentSite($site);
+        try {
+            return self::withLanguage($site->language, $callback);
+        } finally {
+            $sites->setCurrentSite($previous);
+        }
     }
 
     /**

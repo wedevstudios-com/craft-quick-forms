@@ -42,7 +42,30 @@
       </form>
     </div>
 
-    <form method="post" action="{{ screenUrl }}" accept-charset="UTF-8">
+    {% if aiOn %}
+      <div class="qf-ai-translate" data-qf-ai-translate
+        data-url="{{ actionUrl('quick-forms/ai/translate') }}"
+        data-csrf-name="{{ craft.app.request.csrfParam }}"
+        data-csrf-value="{{ craft.app.request.csrfToken }}"
+        data-form="#qf-translations-form"
+        data-form-id="{{ form.id }}"
+        data-target="{{ target }}"
+        data-text-busy="{{ 'Asking AI. This can take up to a minute.'|t('quick-forms') }}"
+        data-text-none="{{ 'Every box has a translation already.'|t('quick-forms') }}"
+        data-text-failed="{{ 'AI gave no answer. Try again in a moment.'|t('quick-forms') }}"
+        data-text-done="{{ 'AI filled {count} boxes. Read them and change what needs it, then save.'|t('quick-forms') }}"
+        data-text-undone="{{ 'The boxes AI filled are empty again.'|t('quick-forms') }}">
+        <h2>{{ 'Translate with AI'|t('quick-forms') }}</h2>
+        <p class="light">{{ 'AI fills the empty boxes. Nothing is saved until you save.'|t('quick-forms') }}</p>
+        <p>
+          <button type="button" class="btn" data-qf-ai-fill>{{ 'Fill the empty boxes'|t('quick-forms') }}</button>
+          <button type="button" class="btn" data-qf-ai-undo hidden>{{ 'Undo'|t('quick-forms') }}</button>
+        </p>
+        <p role="status" data-qf-ai-status></p>
+      </div>
+    {% endif %}
+
+    <form method="post" action="{{ screenUrl }}" accept-charset="UTF-8" id="qf-translations-form">
       {{ actionInput('quick-forms/translations/save') }}
       {{ csrfInput() }}
       {{ hiddenInput('formId', form.id) }}

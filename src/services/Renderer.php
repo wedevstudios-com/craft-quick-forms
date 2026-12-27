@@ -232,6 +232,11 @@ final class Renderer extends Component
                 'class' => $classes['form'] ?: null,
                 'data-qf' => true,
                 'data-qf-form' => $form->uid,
+                // A form AI agents in the browser may fill in (WebMCP). Never `toolautosubmit`: the visitor sends it.
+                'toolname' => $formSettings['agentTool'] ? $form->handle : null,
+                'tooldescription' => $formSettings['agentTool']
+                    ? (trim((string)$formSettings['agentDescription']) ?: (trim((string)$formSettings['description']) ?: (string)$document['name']))
+                    : null,
                 'data-qf-context' => Compat::contextUrl($form->uid),
                 'data-qf-classes' => Json::encode(array_intersect_key($classes, array_flip([
                     'fieldInvalid', 'error', 'inputInvalid', 'summary', 'summaryLink', 'success', 'visuallyHidden',
@@ -322,6 +327,10 @@ final class Renderer extends Component
             'aria-invalid' => $invalid,
             'aria-label' => $ariaLabel,
             'data-qf-control' => true,
+            // For AI agents in the browser (WebMCP), which read the label when there's no more to say.
+            'toolparamdescription' => ($this->document['settings']['agentTool'] ?? false) && $instructions !== ''
+                ? rtrim((string)$field['label'], '.?:') . '. ' . $instructions
+                : null,
         ];
 
         $options = [];

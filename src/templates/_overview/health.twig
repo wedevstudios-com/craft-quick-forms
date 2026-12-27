@@ -1,0 +1,93 @@
+{# Form health: the checks after an upgrade, the scheduler, the sender's domain, and the alerts of the last month. #}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% set formatter = craft.app.formatter %}
+<div class="qf qf-screen qf-health">
+  <section aria-labelledby="qf-checks-heading">
+    <h2 id="qf-checks-heading">{{ 'Checks for version {version}'|t('quick-forms', {version: version}) }}</h2>
+    <p class="light">{{ 'Whether everything your forms need is in place. They run each time this screen opens; it opens after each upgrade.'|t('quick-forms') }}</p>
+    <ul class="qf-checks">
+      {% for check in checks %}
+        <li class="qf-check qf-check--{{ check.ok is null ? 'none' : (check.ok ? 'ok' : 'problem') }}">
+          <span class="qf-check__mark" aria-hidden="true">{{ check.ok is null ? '–' : (check.ok ? '✓' : '!') }}</span>
+          <div>
+            <p class="qf-check__name">
+              {{ check.name }}
+              <span class="visually-hidden">: {{ (check.ok is null ? 'nothing to check' : (check.ok ? 'fine' : 'needs attention'))|t('quick-forms') }}</span>
+            </p>
+            <p class="light">{{ check.text }}</p>
+          </div>
+          {% if check.url %}<a class="btn small" href="{{ check.url }}">{{ 'Fix it'|t('quick-forms') }}</a>{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+    <form method="post" action="{{ cpUrl('quick-forms/health') }}">
+      {{ csrfInput() }}
+      {{ actionInput('quick-forms/health/run') }}
+      <button type="submit" class="btn">{{ 'Run the alert checks now'|t('quick-forms') }}</button>
+    </form>
+  </section>
+
+  <section id="scheduler" aria-labelledby="qf-scheduler-heading">
+    <h2 id="qf-scheduler-heading">{{ 'The scheduler'|t('quick-forms') }}</h2>
+    <p>
+      {% if ranAt %}
+        {{ 'It last ran {date}.'|t('quick-forms', {date: formatter.asRelativeTime(ranAt)}) }}
+      {% else %}
+        {{ 'It hasn’t run yet.'|t('quick-forms') }}
+      {% endif %}
+      {{ 'It sends emails whose job was lost, deletes old submissions and spam, checks payments that wait, runs scheduled exports, and looks for problems.'|t('quick-forms') }}
+    </p>
+    {% if isCraft6 %}
+      <p>{{ 'Craft runs it with its own scheduler. Run this from cron every minute on the server:'|t('quick-forms') }}</p>
+      <pre class="qf-code" tabindex="0"><code>* * * * * php craft schedule:run</code></pre>
+    {% else %}
+      <p>{{ 'Run this from cron every five minutes on the server:'|t('quick-forms') }}</p>
+      <pre class="qf-code" tabindex="0"><code>*/5 * * * * php craft quick-forms/schedule</code></pre>
+    {% endif %}
+    <p>{{ 'To watch a form from your monitoring, run this command. It fails when the form can’t be sent or something needs attention:'|t('quick-forms') }}</p>
+    <pre class="qf-code" tabindex="0"><code>php craft quick-forms/health/test-submit &lt;handle&gt;</code></pre>
+  </section>
+
+  <section id="sender" aria-labelledby="qf-sender-heading">
+    <h2 id="qf-sender-heading">{{ 'The sender’s domain'|t('quick-forms') }}</h2>
+    {% if sender %}
+      <p><strong>{{ sender.domain }}</strong>: {{ sender.summary }}</p>
+      {% if sender.notes is not empty %}
+        <ul class="qf-list">
+          {% for note in sender.notes %}<li>{{ note }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+    {% else %}
+      <p>{{ 'The site has no address to send email from. Set one in Settings → Email.'|t('quick-forms') }}</p>
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="qf-history-heading">
+    <h2 id="qf-history-heading">{{ 'Alerts of the last 30 days'|t('quick-forms') }}</h2>
+    {% if history is empty %}
+      <p class="qf-empty">{{ 'None.'|t('quick-forms') }}</p>
+    {% else %}
+      <table class="data fullwidth">
+        <caption class="visually-hidden">{{ 'Alerts of the last 30 days'|t('quick-forms') }}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ 'Opened'|t('quick-forms') }}</th>
+            <th scope="col">{{ 'What'|t('quick-forms') }}</th>
+            <th scope="col">{{ 'Emailed'|t('quick-forms') }}</th>
+            <th scope="col">{{ 'Resolved'|t('quick-forms') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in history %}
+            <tr>
+              <th scope="row" class="qf-history__date">{{ item.dateOpened|timestamp('short') }}</th>
+              <td><strong>{{ item.title }}</strong><div class="light">{{ item.text }}</div></td>
+              <td>{{ (item.notified ? 'Yes' : 'No')|t('quick-forms') }}</td>
+              <td>{{ item.dateResolved ? item.dateResolved|timestamp('short') : ('Still open'|t('quick-forms')) }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </section>
+</div>

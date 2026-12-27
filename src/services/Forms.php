@@ -28,6 +28,8 @@ class Forms extends Component
     public const SOURCE_IMPORT = 'import';
     public const SOURCE_RESTORE = 'restore';
     public const SOURCE_DUPLICATE = 'duplicate';
+    public const SOURCE_MCP = 'mcp';
+    public const SOURCE_AI = 'ai';
 
     public const STATUSES = ['enabled', 'disabled'];
 

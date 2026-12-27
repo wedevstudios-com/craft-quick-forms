@@ -46,6 +46,7 @@ Notes for working on the plugin. Not shipped (see `.gitattributes`).
 | Payments in a browser: the settings screen (a key typed in refused, the webhook URL), a payment added in the builder (the providers not set up, a choice that isn't an amount, a fixed amount), the form's amount, a payment that can't start and the message where the form was, the submission's payment, with axe | `QF_DEV_PASSWORD=… node tests/browser/payments-check.mjs http://localhost:8080 qf-admin` |
 | The privacy centre in a browser: the screen and its retention table, a search that never puts the address in the URL, the ZIP export, the erase dialog from the keyboard refusing a different address and then erasing, the starter forms' links, with axe | `QF_DEV_PASSWORD=… node tests/browser/privacy-check.mjs http://localhost:8080 qf-admin` |
 | The survey one question at a time, by keyboard alone: Enter and Next, a required question, Back, a rule adding a question, the count across pages, the score and the poll's results, with axe on each step | `node tests/browser/conversation-check.mjs http://localhost:8080` |
+| AI in the control panel, with AI's answers made up in the browser: the builder's "Ask AI" panel (apply, one Undo, discard, an answer to a form that changed meanwhile), a translation's empty boxes filled and undone, a summary, with axe; asks no provider and saves nothing | `QF_DEV_PASSWORD=… node tests/browser/ai-check.mjs http://localhost:8080 qf-admin [formId]` |
 | A front end in one page, with only the JavaScript client, draws `fixtureHeadless` from the public GraphQL schema alone and sends it: a submit without a token refused, errors by field, the wait and the proof of work | `node tests/browser/headless-check.mjs http://localhost:8080` (Craft 6: port 8081) |
 | The index and exports with 100,000 submissions, against their budgets (skipped without the variable) | `QF_BENCH=1 vendor/bin/pest tests/Bench`, and the same with `php tests/pest-craft6` |
 | Real delivery over SMTP into Mailpit, through each way a site sends (skipped without the variable) | `QF_MAILPIT=127.0.0.1:1126:8126 vendor/bin/pest --filter=MailDelivery`, and the same with `php tests/pest-craft6` |
@@ -726,6 +727,45 @@ Tested in `tests/Integration/MailDeliveryTest.php`, against a Mailpit container
   submissions at a time by ID, leaving out the trash; visitors' results are cached for two minutes by form version,
   with the post just sent added, and show only once `resultsMinimum` submissions exist. The control panel's Results
   screen needs "View submissions" and counts afresh.
+
+## Form health, assistants and AI (phase 13)
+
+- **Health.** `services\Health` keeps open problems in `quickforms_alerts` (one row per kind and subject, opened
+  once and resolved once) and small values in `quickforms_state`. `check()` runs on every scheduler run: failed
+  emails and integration calls of the last day, and the scheduler itself (late after an hour, also checked when the
+  overview, the health screen or the widget opens). The slow checks run at most hourly: quiet forms (a form that usually gets at least
+  seven submissions in the days looked at, now getting at most a fifth of its rate of the 28 days ending a week ago,
+  well again from half) and the sender's SPF and DMARC. A new problem is emailed once to `alertRecipients`
+  (`Alerts`); a resolved one isn't. `checks()` is the after-upgrade screen (tables, keys, volumes, payments,
+  integrations, templates, live forms that render); after each install or update the overview points admins to
+  it until they've seen it. `Overview` gives the figures, from
+  the plugin's own rows. `console\controllers\HealthController` exits 1 when something needs attention;
+  `test-submit` runs `Submit::dryRun()`, which checks answers as a post would and stores nothing.
+- **MCP.** `mcp\Tools` holds every tool, with Craft 5's and Craft 6's `RequiresPermission` attributes side by side
+  (each PHPStan config ignores the other's missing class). `compat\craft5\Mcp` and `compat\craft6\Mcp` register
+  the class and hide a tool from a user without its permission or setting (`Tools::shows()`); `run()` checks the
+  permission again, so a hidden tool called anyway is refused. `mcpWriteTools` and `mcpAnswers` are off by default
+  and admin-only (`Settings::ADMIN_ONLY`). Forms made or changed by a tool are versions with the source `mcp`.
+  `AssistantsTest` lists the tools for users with each permission.
+- **WebMCP.** With `agentTool` on, the form gets `toolname` and `tooldescription`, and fields with instructions get
+  `toolparamdescription`; never `toolautosubmit`, so the visitor sends it. The script answers an agent's submit
+  with `respondWith()` and sends `qf[agent]=1`, kept as `meta.agent` only for such forms.
+- **AI.** `services\Ai` is the only way to a provider. `problem()` says why AI can't be used (off first), and
+  `ask()` checks it, the "Use AI" permission and the limits (under a mutex, in `quickforms_ai_usage` by day, user,
+  site and feature), then calls the `ai\Generator`: `compat\craft6\ai\TaskGenerator` (Craft 6's AI tasks
+  `quick-forms:build`, `:screen` and `:summarize`, registered with `AiTasks`) or `ai\HttpGenerator` (Craft 5, with
+  the key from an environment variable; a compatible service's address must be HTTPS on a public address, pinned as
+  integration calls are). Calls that failed for reasons outside the request (setup, key, model, quota, busy) aren't
+  counted. Forms go out and come back as an `ai\Outline` with a strict JSON schema; `Outline::apply()` keeps the
+  UIDs, settings and option values of fields that stay, keeps fields an outline can't describe, and checks the
+  result with `Documents::check()`. Drafts and changes are only shown; saving is the person's (`AiController`, a
+  new version with the source `ai`, the form off). `allowedFields()` is the allow-list for anything with answers
+  (screening, summaries): the form's `aiFields`, never encrypted fields, files, signatures, payments or fields with
+  fields inside. Screening runs after the other spam checks, for 15 seconds at most, and lets the post through
+  without an answer. `AiTest` covers all of it with `Support\FakeGenerator`, and the request shapes of each
+  provider with recorded HTTP.
+- `cp.js` starts the inbox at once and listens on the document for the AI buttons, as Craft 6 puts a bridged
+  screen's HTML in the page after the script has run.
 
 ## Repository
 

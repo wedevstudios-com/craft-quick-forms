@@ -1187,3 +1187,33 @@
 .qfb-i-actions .btn + .btn {
   margin-left: 4px;
 }
+
+/* Asking AI for a change */
+.qfb-ai {
+  position: relative;
+  margin: 0 0 14px;
+  padding: 14px 44px 14px 16px;
+  border: 1px solid var(--qfb-hair);
+  border-radius: 8px;
+  background: var(--qfb-bg);
+}
+.qfb-ai h2 {
+  margin: 0 0 8px;
+  font-size: 1.1em;
+}
+.qfb-ai label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: bold;
+}
+.qfb-ai p {
+  margin: 6px 0;
+}
+.qfb-ai__result ul {
+  margin: 0 0 10px;
+  padding-left: 1.4em;
+  list-style: disc;
+}
+.qfb-ai__result .btn + .btn {
+  margin-left: 6px;
+}

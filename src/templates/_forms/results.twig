@@ -42,6 +42,28 @@
     {% endif %}
   {% endif %}
 
+  {% if summaryFields %}
+    <h2>{{ 'Written answers'|t('quick-forms') }}</h2>
+    <p class="light">{{ 'AI can sum up what people wrote, once {min} people have answered. It reads the newest answers of fields on the form’s list for AI, and nothing is saved.'|t('quick-forms', {min: summaryMinimum}) }}</p>
+    {% for field in summaryFields %}
+      <h3 id="qf-summary-{{ field.handle }}-title">{{ field.label }}</h3>
+      <p>
+        <button type="button" class="btn" data-qf-ai-summary
+          aria-controls="qf-summary-{{ field.handle }}"
+          aria-describedby="qf-summary-{{ field.handle }}-title"
+          data-url="{{ actionUrl('quick-forms/ai/summarize') }}"
+          data-csrf-name="{{ craft.app.request.csrfParam }}"
+          data-csrf-value="{{ craft.app.request.csrfToken }}"
+          data-form-id="{{ form.id }}"
+          data-handle="{{ field.handle }}"
+          data-text-busy="{{ 'Asking AI. This can take up to a minute.'|t('quick-forms') }}"
+          data-text-failed="{{ 'AI gave no answer. Try again in a moment.'|t('quick-forms') }}"
+          data-text-from="{{ 'From the newest {count} answers. Written by AI: check it before you share it.'|t('quick-forms') }}">{{ 'Summarize with AI'|t('quick-forms') }}</button>
+      </p>
+      <div id="qf-summary-{{ field.handle }}" class="qf-ai-summary" role="status" hidden></div>
+    {% endfor %}
+  {% endif %}
+
   {% if results.fields is empty %}
     <p class="light">{{ 'This form has no choice fields or ratings to count. Answers to other fields are in the submissions.'|t('quick-forms') }}</p>
   {% endif %}

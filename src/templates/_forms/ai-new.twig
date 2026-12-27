@@ -1,0 +1,72 @@
+{# A new form drafted by AI from a description, and a PDF or a screenshot of a form people fill in now. Nothing is saved until the draft is accepted. #}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% import '_includes/forms.twig' as forms %}
+{% set request = craft.app.request %}
+<div class="qf qf-screen qf-ai">
+  {% if problem %}
+    <p class="warning has-icon"><span class="icon" aria-hidden="true"></span><span>{{ problem }}</span></p>
+  {% endif %}
+  {% if errors[''] is defined %}
+    <p class="error" role="alert">{{ errors[''] }}</p>
+  {% endif %}
+  <p>{{ 'Describe the form, and AI drafts it. You read the draft before anything is saved, and the form starts off. Don’t put personal data in the description: it goes to the AI provider.'|t('quick-forms') }}</p>
+  <form method="post" action="" accept-charset="UTF-8" enctype="multipart/form-data">
+    {{ actionInput('quick-forms/ai/draft') }}
+    {{ csrfInput() }}
+    {{ forms.textField({
+      label: 'Name'|t('quick-forms'),
+      id: 'name',
+      name: 'name',
+      value: request.getBodyParam('name'),
+      required: true,
+      maxlength: 255,
+      errors: errors.name ?? null,
+    }) }}
+    {{ forms.textField({
+      label: 'Handle'|t('quick-forms'),
+      instructions: 'How templates and the API name the form. Letters, digits and underscores, starting with a letter.'|t('quick-forms'),
+      id: 'handle',
+      name: 'handle',
+      class: 'code',
+      value: request.getBodyParam('handle'),
+      required: true,
+      maxlength: 64,
+      errors: errors.handle ?? null,
+    }) }}
+    {{ forms.textareaField({
+      label: 'What the form is for'|t('quick-forms'),
+      instructions: 'Who fills it in, what you need to know, and anything it must ask, such as “A booking form for our cooking classes: the class, the date, how many people, and any allergies.”'|t('quick-forms'),
+      id: 'description',
+      name: 'description',
+      value: request.getBodyParam('description'),
+      rows: 6,
+      maxlength: 4000,
+    }) }}
+    {% if readsPdf or readsImages %}
+      {{ forms.field({
+        label: 'A form you use now'|t('quick-forms'),
+        instructions: (readsPdf
+          ? 'Optional. A PDF, or a screenshot as PNG, JPEG or WebP, of 10 MB at most. AI copies its questions.'
+          : 'Optional. A screenshot as PNG, JPEG or WebP, of 10 MB at most. AI copies its questions. The AI provider doesn’t read PDFs here.')|t('quick-forms'),
+        id: 'file',
+        errors: errors.file is defined ? [errors.file] : null,
+      }, tag('input', {
+        type: 'file',
+        id: 'file',
+        name: 'file',
+        accept: (readsPdf ? 'application/pdf,' : '') ~ 'image/png,image/jpeg,image/webp',
+        'aria-describedby': 'file-instructions',
+      })) }}
+    {% endif %}
+    {{ forms.selectField({
+      label: 'Keep answers for'|t('quick-forms'),
+      instructions: 'Older submissions are deleted, with their files. You can change this later in the form’s settings.'|t('quick-forms'),
+      id: 'retention',
+      name: 'retention',
+      options: retentionOptions,
+      value: request.getBodyParam('retention') ?? retentionDefault,
+    }) }}
+    <p><button type="submit" class="btn submit"{% if problem %} disabled{% endif %}>{{ 'Draft the form'|t('quick-forms') }}</button></p>
+    <p class="light">{{ 'Drafting can take up to a minute.'|t('quick-forms') }}</p>
+  </form>
+</div>

@@ -147,6 +147,6 @@ it('opens the section on each of its screens, and sends people to the first they
             ->and($response->getHeaderLine('Location'))->toEndWith('/admin/quick-forms/submissions');
     });
     asUser([Permissions::VIEW_FORMS], function(string $name) {
-        expect(Web::cp($name, 'quick-forms')->getHeaderLine('Location'))->toEndWith('/admin/quick-forms/forms');
+        expect(Web::cp($name, 'quick-forms')->getHeaderLine('Location'))->toEndWith('/admin/quick-forms/overview');
     });
 });

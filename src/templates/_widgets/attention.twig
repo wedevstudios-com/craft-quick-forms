@@ -1,0 +1,17 @@
+{# The dashboard widget: open items of form health, each with its one action. #}
+{% if items is empty %}
+  <p>{{ 'Nothing needs attention.'|t('quick-forms') }} <a href="{{ cpUrl('quick-forms/overview') }}">{{ 'Overview'|t('quick-forms') }}</a></p>
+{% else %}
+  <ul class="bullets">
+    {% for item in items %}
+      <li>
+        <strong>{{ item.title }}</strong>
+        {% if item.actionUrl %}<br><a href="{{ item.actionUrl }}">{{ item.actionLabel }}</a>{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+  <p>
+    {% if more %}{{ 'And {num, plural, =1{one more} other{# more}}.'|t('quick-forms', {num: more}) }} {% endif %}
+    <a href="{{ cpUrl('quick-forms/overview') }}">{{ 'Overview'|t('quick-forms') }}</a>
+  </p>
+{% endif %}

@@ -364,7 +364,7 @@ class Emails extends Component
             $this->forget($id);
         }
         if (!$sent && in_array($row['kind'], [self::KIND_NOTIFICATION], true)) {
-            Plugin::getInstance()->getAlerts()->failed($row);
+            Plugin::getInstance()->getAlerts()->failed();
         }
     }
 

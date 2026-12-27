@@ -214,6 +214,7 @@
           <dd><ul class="qf-sub__params">{% for name, value in details.parameters %}<li><code>{{ name }}</code> {{ value }}</li>{% endfor %}</ul></dd>
         {% endif %}
         {% if details.notSpam is defined %}<dt>{{ 'Spam folder'|t('quick-forms') }}</dt><dd>{{ 'Let out of the spam folder'|t('quick-forms') }}</dd>{% endif %}
+        {% if details.agent is defined %}<dt>{{ 'Filled in by'|t('quick-forms') }}</dt><dd>{{ 'An AI agent in the visitor’s browser, as the browser reported'|t('quick-forms') }}</dd>{% endif %}
         <dt>{{ 'ID'|t('app') }}</dt><dd>{{ submission.id }}</dd>
       </dl>
     </aside>

@@ -488,3 +488,220 @@ html.qf-panel-open {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* The overview: four figures, what needs attention beside the days, then deliveries and forms. */
+.qf-overview > section,
+.qf-overview__grid {
+  margin-bottom: 24px;
+}
+.qf-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+.qf-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline-color, #e3e5e8);
+  border-radius: 6px;
+}
+.qf-tile__label {
+  color: var(--light-text-color, #596673);
+  font-weight: 600;
+}
+.qf-tile__value {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.qf-tile__note {
+  color: var(--light-text-color, #596673);
+}
+.qf-overview__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.qf-overview__grid--one {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 900px) {
+  .qf-overview__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.qf-attention__count {
+  display: inline-block;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #fbe1e1;
+  color: #8a1414;
+  font-size: 12px;
+  text-align: center;
+  vertical-align: 2px;
+}
+.qf-attention__list {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.qf-attention__item {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--hairline-color, #e3e5e8);
+}
+.qf-attention__item > div {
+  flex: 1;
+}
+.qf-attention__item p {
+  margin: 0;
+}
+.qf-attention__title {
+  font-weight: 600;
+}
+.qf-attention__mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: #b36b00;
+}
+.qf-attention__mark--red {
+  background: #cf1124;
+}
+
+/* Form health: the checks after an upgrade. */
+.qf-health > section {
+  margin-bottom: 32px;
+}
+.qf-checks {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.qf-check {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--hairline-color, #e3e5e8);
+}
+.qf-check > div {
+  flex: 1;
+}
+.qf-check p {
+  margin: 0;
+}
+.qf-check__name {
+  font-weight: 600;
+}
+.qf-check__mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-weight: 700;
+}
+.qf-check--ok .qf-check__mark {
+  background: #d9f2e1;
+  color: #0e5a2a;
+}
+.qf-check--problem .qf-check__mark {
+  background: #fbe1e1;
+  color: #8a1414;
+}
+.qf-check--none .qf-check__mark {
+  background: var(--gray-050, #f3f7fc);
+}
+.qf-code {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: var(--gray-050, #f3f7fc);
+  overflow-x: auto;
+}
+/* The block scrolls, as it takes the focus; Craft 5 would make the code inside scroll instead. */
+.qf .qf-code > code {
+  display: inline;
+  overflow: visible;
+  white-space: pre;
+}
+.qf-list {
+  margin: 0 0 12px 1.5em;
+  list-style: disc;
+}
+
+/* The spam folder. */
+.qf .qf-spam__preview {
+  font-weight: normal;
+  max-width: 480px;
+}
+.qf-spam__reasons {
+  margin: 0;
+  padding-left: 1.2em;
+  list-style: disc;
+}
+.qf-spam__actions {
+  white-space: nowrap;
+}
+.qf-spam__actions form {
+  display: inline-block;
+  margin: 0 4px 4px 0;
+}
+.qf .qf-history__date {
+  font-weight: normal;
+  white-space: nowrap;
+}
+/* Links among other text are underlined, so they don't rely on color alone. */
+.qf-tile__note a,
+.qf-overview th[scope="row"] a,
+.qf-check a {
+  text-decoration: underline;
+}
+.qf .qf-tools th[scope="row"] {
+  font-weight: normal;
+}
+.qf-tools {
+  margin-bottom: 16px;
+}
+
+/* AI: the draft of a new form, translations and summaries */
+.qf-ai__fields {
+  margin: 0 0 16px;
+  padding-left: 1.6em;
+  list-style: decimal;
+}
+.qf-ai__fields li {
+  margin: 0 0 8px;
+}
+.qf-ai__actions .btn + .btn {
+  margin-left: 6px;
+}
+.qf-ai-translate {
+  margin: 0 0 20px;
+  padding: 12px 16px;
+  border: 1px solid #e3e5e8;
+  border-radius: 6px;
+}
+.qf-ai-translate h2 {
+  margin-top: 0;
+}
+.qf-ai-summary {
+  margin: 0 0 20px;
+  padding: 10px 16px;
+  border-left: 3px solid #606d7b;
+  background: #f3f7fc;
+}

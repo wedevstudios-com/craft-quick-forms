@@ -12,6 +12,7 @@ use craft\events\RegisterComponentTypesEvent;
 use craft\events\RegisterUrlRulesEvent;
 use craft\events\RegisterUserPermissionsEvent;
 use craft\helpers\UrlHelper;
+use craft\services\Dashboard;
 use craft\services\Elements;
 use craft\services\Gc;
 use craft\services\ProjectConfig;
@@ -23,7 +24,9 @@ use wedevstudios\quickforms\elements\Submission;
 use wedevstudios\quickforms\helpers\ClassEvents;
 use wedevstudios\quickforms\helpers\Compat;
 use wedevstudios\quickforms\helpers\Permissions;
+use wedevstudios\quickforms\mcp\Tools;
 use wedevstudios\quickforms\models\Settings;
+use wedevstudios\quickforms\services\Ai;
 use wedevstudios\quickforms\services\Alerts;
 use wedevstudios\quickforms\services\Builder;
 use wedevstudios\quickforms\services\Deliveries;
@@ -38,10 +41,12 @@ use wedevstudios\quickforms\services\FormFiles;
 use wedevstudios\quickforms\services\Forms;
 use wedevstudios\quickforms\services\Funnel;
 use wedevstudios\quickforms\services\Headless;
+use wedevstudios\quickforms\services\Health;
 use wedevstudios\quickforms\services\Inbox;
 use wedevstudios\quickforms\services\Integrations;
 use wedevstudios\quickforms\services\Logic;
 use wedevstudios\quickforms\services\Notifications;
+use wedevstudios\quickforms\services\Overview;
 use wedevstudios\quickforms\services\Payments;
 use wedevstudios\quickforms\services\Pdfs;
 use wedevstudios\quickforms\services\Placeholders;
@@ -61,6 +66,7 @@ use wedevstudios\quickforms\services\Translations;
 use wedevstudios\quickforms\services\Uploads;
 use wedevstudios\quickforms\web\twig\Extension;
 use wedevstudios\quickforms\web\twig\Variable;
+use wedevstudios\quickforms\widgets\NeedsAttention;
 use yii\base\Event;
 
 /**
@@ -113,6 +119,9 @@ class Plugin extends BasePlugin
                 'renderer' => Renderer::class,
                 'results' => Results::class,
                 'headless' => Headless::class,
+                'ai' => Ai::class,
+                'health' => Health::class,
+                'overview' => Overview::class,
                 'translationFiles' => TranslationFiles::class,
                 'scanner' => Scanner::class,
                 'senderCheck' => SenderCheck::class,
@@ -139,6 +148,11 @@ class Plugin extends BasePlugin
         }
 
         $this->registerPermissions();
+        ClassEvents::on(Dashboard::class, Dashboard::EVENT_REGISTER_WIDGET_TYPES, static function(RegisterComponentTypesEvent $event): void {
+            $event->types[] = NeedsAttention::class;
+        });
+        Compat::registerMcpCapability(Tools::class, Tools::shows(...));
+        Compat::registerAiTasks();
         $this->registerElementTypes();
         $this->registerCpRoutes();
         Compat::registerSiteRoutes();
@@ -159,6 +173,7 @@ class Plugin extends BasePlugin
      */
     public function runScheduled(): array
     {
+        $this->getHealth()->schedulerRan();
         $emails = $this->getEmails()->sweep();
         $digest = $this->getAlerts()->digest();
 
@@ -179,6 +194,9 @@ class Plugin extends BasePlugin
             'spam' => $this->getSpam()->deleteExpired(),
             'drafts' => $this->getDrafts()->deleteExpired(),
             'uploads' => $this->getUploads()->deleteAbandoned(),
+            'aiUsage' => $this->getAi()->purge(),
+            // Last, so it sees what the rest did.
+            'incidentsOpened' => count($this->getHealth()->check()),
         ];
     }
 
@@ -220,6 +238,21 @@ class Plugin extends BasePlugin
     public function getResults(): Results
     {
         return $this->get('results');
+    }
+
+    public function getAi(): Ai
+    {
+        return $this->get('ai');
+    }
+
+    public function getHealth(): Health
+    {
+        return $this->get('health');
+    }
+
+    public function getOverview(): Overview
+    {
+        return $this->get('overview');
     }
 
     public function getHeadless(): Headless
@@ -405,10 +438,14 @@ class Plugin extends BasePlugin
     {
         $items = [];
         if (Permissions::can(Permissions::VIEW_FORMS)) {
+            $items['overview'] = ['label' => Craft::t(self::HANDLE, 'Overview'), 'url' => 'quick-forms/overview'];
             $items['forms'] = ['label' => Craft::t(self::HANDLE, 'Forms'), 'url' => 'quick-forms/forms'];
         }
         if (Permissions::can(Permissions::VIEW_SUBMISSIONS)) {
             $items['submissions'] = ['label' => Craft::t(self::HANDLE, 'Submissions'), 'url' => 'quick-forms/submissions'];
+        }
+        if (Permissions::can(Permissions::MANAGE_SPAM)) {
+            $items['spam'] = ['label' => Craft::t(self::HANDLE, 'Spam folder'), 'url' => 'quick-forms/spam'];
         }
         if (Permissions::can(Permissions::VIEW_SUBMISSIONS)) {
             $items['emails'] = ['label' => Craft::t(self::HANDLE, 'Emails'), 'url' => 'quick-forms/emails'];
@@ -450,9 +487,13 @@ class Plugin extends BasePlugin
             UrlManager::EVENT_REGISTER_CP_URL_RULES,
             static function(RegisterUrlRulesEvent $event): void {
                 $event->rules['quick-forms'] = 'quick-forms/section/index';
+                $event->rules['quick-forms/overview'] = 'quick-forms/overview/index';
+                $event->rules['quick-forms/health'] = 'quick-forms/health/index';
+                $event->rules['quick-forms/spam'] = 'quick-forms/spam/index';
                 $event->rules['quick-forms/forms'] = 'quick-forms/forms/index';
                 $event->rules['quick-forms/forms/trash'] = 'quick-forms/forms/trash';
                 $event->rules['quick-forms/forms/new'] = 'quick-forms/forms/new';
+                $event->rules['quick-forms/forms/new-ai'] = 'quick-forms/ai/new';
                 $event->rules['quick-forms/forms/<formId:\\d+>'] = 'quick-forms/builder/edit';
                 $event->rules['quick-forms/forms/<formId:\\d+>/settings'] = 'quick-forms/forms/settings';
                 $event->rules['quick-forms/forms/<formId:\\d+>/settings/<section:[a-z]+>'] = 'quick-forms/forms/settings';

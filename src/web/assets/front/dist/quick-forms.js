@@ -327,7 +327,12 @@ function enhance(form) {
     event.preventDefault();
     // A module can take the post over: the pages of a form go on to the next one instead.
     if (form.dispatchEvent(new CustomEvent('qf:submit', { cancelable: true }))) {
-      send(form, config, start);
+      // The browser says when an AI agent sent the form for someone (WebMCP), and takes the outcome back for it.
+      const agent = event.agentInvoked === true;
+      const sent = send(form, config, start, agent);
+      if (agent && typeof event.respondWith === 'function') {
+        event.respondWith(sent);
+      }
     }
   });
   // Counted without cookies, for the form's funnel.
@@ -358,13 +363,17 @@ function enhance(form) {
 }
 
 /**
+ * Sends the form, and says how it went: what the page shows, for an agent that sent it.
+ *
  * @param {HTMLFormElement} form
  * @param {{context: string, classes: Record<string, string>, text: Record<string, string>}} config
  * @param {() => Promise<object|null>} start
+ * @param {boolean} agent
+ * @returns {Promise<{success: boolean, message: string, errors?: object}>}
  */
-async function send(form, config, start) {
+async function send(form, config, start, agent = false) {
   if (form.dataset.qfBusy) {
-    return;
+    return { success: false, message: config.text.sending ?? '' };
   }
   form.dataset.qfBusy = '1';
   const button = form.querySelector('[type="submit"]');
@@ -389,6 +398,9 @@ async function send(form, config, start) {
     if (context?.csrf?.name) {
       data.set(context.csrf.name, context.csrf.value);
     }
+    if (agent) {
+      data.set('qf[agent]', '1');
+    }
     // Modules (a captcha, for one) can add to the post, make it wait for them, or stop it with a message.
     const pending = [];
     let stopped = null;
@@ -397,7 +409,7 @@ async function send(form, config, start) {
     }));
     if (stopped !== null) {
       showErrors(form, config, stopped, {});
-      return;
+      return { success: false, message: stopped };
     }
     await Promise.all(pending);
     // Not `form.action`: the form has an input named `action`, which that property would return.
@@ -414,14 +426,16 @@ async function send(form, config, start) {
     if (result.success) {
       if (typeof result.redirect === 'string' && result.redirect !== '') {
         window.location.assign(result.redirect);
-        return;
+        return { success: true, message: result.message ?? '' };
       }
       showSuccess(form, config, result.message ?? '', result.results ?? null);
-      return;
+      return { success: true, message: result.message ?? '' };
     }
     showErrors(form, config, result.message ?? config.text.failed ?? '', result.errors ?? {});
+    return { success: false, message: result.message ?? config.text.failed ?? '', errors: result.errors ?? {} };
   } catch {
     showErrors(form, config, config.text.failed ?? '', {});
+    return { success: false, message: config.text.failed ?? '' };
   } finally {
     delete form.dataset.qfBusy;
     button?.removeAttribute('aria-disabled');

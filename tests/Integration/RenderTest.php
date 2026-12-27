@@ -238,3 +238,40 @@ it('splits a message into paragraphs of lines', function() {
     expect(Renderer::paragraphs("  One\r\ntwo  \n \n\nThree\n"))->toBe([['One', 'two'], ['Three']])
         ->and(Renderer::paragraphs(''))->toBe([]);
 });
+
+it('marks a form for AI agents in the browser only when it says so, and never sends it for them', function() {
+    $document = Forms::withField(1, ['instructions' => 'We reply here.']);
+    Plugin::getInstance()->getForms()->save($document, 'console');
+    $dom = renderForm();
+    expect($dom->one('//form')->hasAttribute('toolname'))->toBeFalse()
+        ->and($dom->id('qf-contact-email')->hasAttribute('toolparamdescription'))->toBeFalse();
+
+    $document['settings']['agentTool'] = true;
+    $document['settings']['agentDescription'] = 'Sends a message to our team.';
+    Plugin::getInstance()->getForms()->save($document, 'console');
+    Plugin::getInstance()->set('renderer', Renderer::class);
+    $dom = renderForm();
+    $form = $dom->one('//form');
+    expect($form->getAttribute('toolname'))->toBe('contact')
+        ->and($form->getAttribute('tooldescription'))->toBe('Sends a message to our team.')
+        ->and($form->hasAttribute('toolautosubmit'))->toBeFalse()
+        ->and($dom->id('qf-contact-email')->getAttribute('toolparamdescription'))->toBe('Email. We reply here.')
+        // A label says enough by itself.
+        ->and($dom->id('qf-contact-firstName')->hasAttribute('toolparamdescription'))->toBeFalse();
+});
+
+it('keeps that an agent filled a submission in, only for forms that let agents', function() {
+    $send = static function(wedevstudios\quickforms\models\Form $form): ?array {
+        $result = Plugin::getInstance()->getSubmit()->submit($form, [
+            'firstName' => 'Ada', 'lastName' => 'Lovelace', 'email' => 'ada@example.com', 'topic' => 'support', 'message' => 'Hello.', 'agree' => '1',
+            'qf' => ['agent' => '1'] + wedevstudios\quickforms\tests\Support\Visitor::qf($form),
+        ], Craft::$app->getSites()->getPrimarySite());
+
+        return $result->submission?->getMeta();
+    };
+    $form = Forms::save('contact');
+    expect($send($form))->not->toHaveKey('agent');
+
+    $form = Forms::save('agents', ['settings' => ['submitLabel' => 'Send', 'agentTool' => true]]);
+    expect($send($form)['agent'] ?? null)->toBeTrue();
+});

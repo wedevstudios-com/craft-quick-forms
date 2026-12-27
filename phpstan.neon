@@ -18,3 +18,8 @@ parameters:
         # Craft's own APIs return untyped arrays (rules, config, element sources); requiring value types on
         # every override adds noise without catching bugs.
         - identifier: missingType.iterableValue
+        # The tools carry Craft 6's permission attribute beside Craft 5's; PHP ignores an attribute whose class
+        # isn't there, and phpstan.craft6.neon checks it on Craft 6.
+        - identifier: attribute.notFound
+          message: '#CraftCms\\Cms\\Mcp\\Attributes\\RequiresPermission#'
+          path: src/mcp/Tools.php

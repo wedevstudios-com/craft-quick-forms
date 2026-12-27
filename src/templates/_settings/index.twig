@@ -167,7 +167,7 @@
   }) }}
   {{ forms.autosuggestField({
     label: 'Who gets alerts'|t('quick-forms'),
-    instructions: 'Addresses, separated by commas, or an environment variable that holds them. They hear when an email can’t be sent, once an hour at most.'|t('quick-forms'),
+    instructions: 'Addresses, separated by commas, or an environment variable that holds them. They hear once about each problem: emails or integration calls that fail, a form that goes quiet, a scheduler that stops.'|t('quick-forms'),
     id: 'alertRecipients',
     name: 'settings[alertRecipients]',
     value: settings.alertRecipients,
@@ -192,6 +192,145 @@
     disabled: readOnly,
     errors: settings.getErrors('dkimSelectors'),
   }) }}
+
+  <hr>
+  <h2 id="assistants">{{ 'AI assistants'|t('quick-forms') }}</h2>
+  <p>{{ 'Assistants your users connect to Craft’s MCP server get these tools. Each runs as that user, with their permissions, and only tools for what the user may do show.'|t('quick-forms') }}</p>
+  <table class="data fullwidth qf-tools">
+    <caption class="visually-hidden">{{ 'Tools for AI assistants'|t('quick-forms') }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ 'Tool'|t('quick-forms') }}</th>
+        <th scope="col">{{ 'Changes something'|t('quick-forms') }}</th>
+        <th scope="col">{{ 'Shown'|t('quick-forms') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for tool in tools %}
+        <tr>
+          <th scope="row">{{ tool.title }} <code class="light">{{ tool.name }}</code></th>
+          <td>{{ (tool.writes ? 'Yes' : 'No')|t('quick-forms') }}</td>
+          <td>{{ (tool.on ? 'Yes' : 'No')|t('quick-forms') }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {{ forms.lightswitchField({
+    label: 'Let assistants make and change forms'|t('quick-forms'),
+    instructions: 'Forms they make start off. Every change is a new version in the form’s history, marked as an assistant’s, and the user still needs the permissions for it.'|t('quick-forms'),
+    id: 'mcpWriteTools',
+    name: 'settings[mcpWriteTools]',
+    on: settings.mcpWriteTools,
+    disabled: readOnly or not isAdmin,
+  }) }}
+  {{ forms.lightswitchField({
+    label: 'Let assistants read answers'|t('quick-forms'),
+    instructions: 'Off: they see submissions’ dates and statuses only. On: their answers too, except encrypted fields, which assistants never get. Answers may hold personal data that then goes to the assistant’s AI provider.'|t('quick-forms'),
+    id: 'mcpAnswers',
+    name: 'settings[mcpAnswers]',
+    on: settings.mcpAnswers,
+    disabled: readOnly or not isAdmin,
+  }) }}
+
+  {% if not isAdmin %}
+    <p class="light">{{ 'Only admins can change what assistants and AI may do, as it sends data to services outside the site.'|t('quick-forms') }}</p>
+  {% endif %}
+
+  <hr>
+  <h2 id="ai">{{ 'AI'|t('quick-forms') }}</h2>
+  <p>{{ 'With AI on, people with the “Use AI” permission can draft forms from a description, a PDF or a screenshot, change them by asking, translate them, and summarize what people wrote. Nothing is saved until someone accepts it. Forms can also ask AI to screen each post for spam and sort it into categories, with only the fields they list.'|t('quick-forms') }}</p>
+  {{ forms.lightswitchField({
+    label: 'Turn AI on'|t('quick-forms'),
+    instructions: 'Off, nothing goes to an AI provider.'|t('quick-forms'),
+    id: 'aiEnabled',
+    name: 'settings[aiEnabled]',
+    on: settings.aiEnabled,
+    disabled: readOnly or not isAdmin,
+  }) }}
+  {% if isCraft6 %}
+    <p>{{ 'Craft’s AI settings choose the provider and model for each of the plugin’s tasks: building and translating forms, screening submissions, and summarizing answers.'|t('quick-forms') }}</p>
+  {% else %}
+    {{ forms.selectField({
+      label: 'AI provider'|t('quick-forms'),
+      id: 'aiProvider',
+      name: 'settings[aiProvider]',
+      options: [{label: 'None'|t('quick-forms'), value: ''}]|merge(aiProviders|map((label, value) => {label: label, value: value})),
+      value: settings.aiProvider,
+      disabled: readOnly or not isAdmin,
+      errors: settings.getErrors('aiProvider'),
+    }) }}
+    {{ forms.textField({
+      label: 'Address of the API'|t('quick-forms'),
+      instructions: 'Only for another service, such as {example}. It must be on the public internet.'|t('quick-forms', {example: '`https://ai.example.com/v1`'}),
+      id: 'aiUrl',
+      name: 'settings[aiUrl]',
+      class: 'code',
+      value: settings.aiUrl,
+      maxlength: 200,
+      disabled: readOnly or not isAdmin,
+      errors: settings.getErrors('aiUrl'),
+    }) }}
+    {{ forms.autosuggestField({
+      label: 'API key'|t('quick-forms'),
+      instructions: 'The environment variable that holds the key, so the key isn’t stored in project config.'|t('quick-forms'),
+      id: 'aiKey',
+      name: 'settings[aiKey]',
+      value: settings.aiKey,
+      suggestEnvVars: true,
+      disabled: readOnly or not isAdmin,
+      errors: settings.getErrors('aiKey'),
+    }) }}
+    {{ forms.textField({
+      label: 'Model'|t('quick-forms'),
+      instructions: 'The model’s name, as the provider calls it. It must answer in JSON to a schema; for PDFs and screenshots, it must read them too.'|t('quick-forms'),
+      id: 'aiModel',
+      name: 'settings[aiModel]',
+      class: 'code',
+      value: settings.aiModel,
+      maxlength: 200,
+      disabled: readOnly or not isAdmin,
+      errors: settings.getErrors('aiModel'),
+    }) }}
+  {% endif %}
+  {{ forms.textField({
+    label: 'Questions per user per day'|t('quick-forms'),
+    id: 'aiUserLimit',
+    name: 'settings[aiUserLimit]',
+    type: 'number',
+    min: 1,
+    value: settings.aiUserLimit,
+    disabled: readOnly or not isAdmin,
+    size: 8,
+    errors: settings.getErrors('aiUserLimit'),
+  }) }}
+  {{ forms.textField({
+    label: 'Questions per site per month'|t('quick-forms'),
+    instructions: 'Everyone’s together, with the screening of posts. Once a site reaches it, posts go through without screening until the month ends.'|t('quick-forms'),
+    id: 'aiSiteLimit',
+    name: 'settings[aiSiteLimit]',
+    type: 'number',
+    min: 1,
+    value: settings.aiSiteLimit,
+    disabled: readOnly or not isAdmin,
+    size: 8,
+    errors: settings.getErrors('aiSiteLimit'),
+  }) }}
+  {{ forms.textField({
+    label: 'Answers a summary needs'|t('quick-forms'),
+    instructions: 'Fewer answers say too much about the few people who gave them.'|t('quick-forms'),
+    id: 'aiSummaryMinimum',
+    name: 'settings[aiSummaryMinimum]',
+    type: 'number',
+    min: 3,
+    value: settings.aiSummaryMinimum,
+    disabled: readOnly or not isAdmin,
+    size: 8,
+    errors: settings.getErrors('aiSummaryMinimum'),
+  }) }}
+  <p class="light">
+    {{ 'This month on this site: {num, plural, =1{one question} other{# questions}}, {tokens, number} tokens.'|t('quick-forms', {num: aiUsage.site, tokens: aiUsage.tokens}) }}
+    {% if settings.aiEnabled and aiProblem %}{{ 'Not working yet: {problem}'|t('quick-forms', {problem: aiProblem}) }}{% endif %}
+  </p>
 
   <hr>
   <h2>{{ 'Spam protection'|t('quick-forms') }}</h2>

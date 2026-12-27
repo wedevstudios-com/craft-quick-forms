@@ -252,6 +252,42 @@ final class Spam extends Component
     }
 
     /**
+     * How many posts the spam folder holds, of one form or all.
+     */
+    public function total(?int $formId = null): int
+    {
+        return (int)(new Query())->from(Table::SPAM)->where($formId !== null ? ['formId' => $formId] : [])->count();
+    }
+
+    /**
+     * Why a post was caught, for people.
+     */
+    public static function reasonLabel(string $reason, ?string $detail = null): string
+    {
+        return match ($reason) {
+            'honeypot' => Craft::t('quick-forms', 'Filled in the hidden field'),
+            'stamp' => Craft::t('quick-forms', 'Its start stamp was forged'),
+            'noScript' => Craft::t('quick-forms', 'Sent without running the page’s script'),
+            'tooFast' => Craft::t('quick-forms', 'Sent too fast ({seconds} s)', ['seconds' => (string)$detail]),
+            'proofOfWork' => Craft::t('quick-forms', 'Didn’t solve the proof of work'),
+            'blockedIp' => Craft::t('quick-forms', 'A blocked IP address'),
+            'replay' => Craft::t('quick-forms', 'Sent a second time'),
+            'blockedWord' => Craft::t('quick-forms', 'A blocked word'),
+            'blockedEmail' => Craft::t('quick-forms', 'A blocked email address'),
+            'blockedDomain' => Craft::t('quick-forms', 'A blocked domain'),
+            'links' => Craft::t('quick-forms', 'Too many links'),
+            'gibberish' => Craft::t('quick-forms', 'Random letters'),
+            'captcha' => Craft::t('quick-forms', 'Failed the captcha'),
+            'service' => Craft::t('quick-forms', 'Called spam by {service}', ['service' => (string)$detail]),
+            'marked' => Craft::t('quick-forms', 'Marked as spam by a person'),
+            'ai' => $detail !== null && $detail !== ''
+                ? Craft::t('quick-forms', 'Called spam by AI: {reason}', ['reason' => $detail])
+                : Craft::t('quick-forms', 'Called spam by AI'),
+            default => $detail !== null && $detail !== '' ? "$reason ($detail)" : $reason,
+        };
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     public function one(int $id): ?array

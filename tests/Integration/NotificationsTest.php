@@ -217,7 +217,7 @@ describe('delivery', function() {
             ->and(Plugin::getInstance()->getEmails()->one($stuck)['state'])->toBe(Emails::FAILED);
     });
 
-    it('tries a refused email three times, then tells the people who get alerts, once an hour', function() {
+    it('tries a refused email three times, then tells the people who get alerts, once until mail goes out again', function() {
         Plugin::getInstance()->getSettings()->alertRecipients = 'ops@example.com, $QF_NOT_SET';
         $form = notifiedForm([notification()]);
         sendContact($form);

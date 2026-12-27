@@ -267,6 +267,8 @@ final class BuilderController extends BaseController
         $sources = [
             Forms::SOURCE_CONSOLE => Craft::t('quick-forms', 'Console'),
             Forms::SOURCE_IMPORT => Craft::t('quick-forms', 'Import'),
+            Forms::SOURCE_MCP => Craft::t('quick-forms', 'AI assistant'),
+            Forms::SOURCE_AI => Craft::t('quick-forms', 'Drafted with AI'),
         ];
 
         return $this->asJson([

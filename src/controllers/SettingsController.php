@@ -52,6 +52,12 @@ final class SettingsController extends BaseController
                 'readOnly' => $readOnly,
                 'services' => self::services(),
                 'volumes' => self::volumes(),
+                'tools' => \wedevstudios\quickforms\mcp\Tools::list(),
+                'isAdmin' => (bool)$this->user()->admin,
+                'isCraft6' => \wedevstudios\quickforms\helpers\Compat::isCraft6(),
+                'aiProviders' => \wedevstudios\quickforms\ai\HttpGenerator::names(),
+                'aiUsage' => Plugin::getInstance()->getAi()->usage((int)Craft::$app->getSites()->getCurrentSite()->id),
+                'aiProblem' => ($problem = Plugin::getInstance()->getAi()->problem()) !== null ? \wedevstudios\quickforms\errors\AiException::explain($problem) : null,
             ]);
         if (!$readOnly) {
             $screen->action('quick-forms/settings/save');
@@ -69,9 +75,11 @@ final class SettingsController extends BaseController
         $posted = (array)$this->request->getBodyParam('settings', []);
         // Craft keeps only the settings it's given, so every one is here: what was posted, else what's set now.
         $current = $plugin->getSettings();
+        // Settings that send data to services outside the site stay as they are for anyone but an admin.
+        $isAdmin = (bool)$this->user()->admin;
         $settings = [];
         foreach ($current->getAttributes() as $name => $value) {
-            if (!array_key_exists($name, $posted)) {
+            if (!array_key_exists($name, $posted) || (!$isAdmin && in_array($name, Settings::ADMIN_ONLY, true))) {
                 $settings[$name] = $value;
                 continue;
             }

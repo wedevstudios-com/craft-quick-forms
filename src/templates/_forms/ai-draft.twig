@@ -1,0 +1,32 @@
+{# What AI drafted, to read before it's saved. "Create this form" saves it, switched off, and opens the builder. #}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% set request = craft.app.request %}
+<div class="qf qf-screen qf-ai">
+  <h2>{{ document.name }}</h2>
+  {% if note %}
+    <p><strong>{{ 'AI says:'|t('quick-forms') }}</strong> {{ note }}</p>
+  {% endif %}
+  <p class="light">{{ 'Read the draft. AI can get things wrong: check every question before the form goes live.'|t('quick-forms') }}</p>
+  {% for page in outline.pages %}
+    {% if outline.pages|length > 1 %}<h3>{{ page.label }}</h3>{% endif %}
+    <ol class="qf-ai__fields">
+      {% for field in page.fields %}
+        <li>
+          <strong>{{ field.label }}</strong>
+          <span class="light">· {{ types[field.type] ?? field.type }}{% if field.required %} · {{ 'Required'|t('quick-forms') }}{% endif %}</span>
+          {% if field.instructions %}<br><span class="light">{{ field.instructions }}</span>{% endif %}
+          {% if field.options %}<br>{{ 'Choices: {choices}'|t('quick-forms', {choices: field.options|join(', ')}) }}{% endif %}
+          {% if field.text %}<br>{{ field.text }}{% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+  {% endfor %}
+  <form method="post" action="" accept-charset="UTF-8" class="qf-ai__actions">
+    {{ actionInput('quick-forms/ai/create') }}
+    {{ csrfInput() }}
+    {{ hiddenInput('document', json) }}
+    {{ hiddenInput('retention', request.getBodyParam('retention', '')) }}
+    <button type="submit" class="btn submit">{{ 'Create this form'|t('quick-forms') }}</button>
+    <a class="btn" href="{{ cpUrl('quick-forms/forms/new-ai') }}">{{ 'Start again'|t('quick-forms') }}</a>
+  </form>
+</div>

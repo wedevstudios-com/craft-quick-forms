@@ -31,6 +31,7 @@ final class Permissions
 
     public const MANAGE_SETTINGS = 'quick-forms:managesettings';
     public const MANAGE_PRIVACY = 'quick-forms:manageprivacy';
+    public const USE_AI = 'quick-forms:useai';
 
     /** @var array<string, string>|null Each nested permission's parent. */
     private static ?array $parents = null;
@@ -74,6 +75,10 @@ final class Permissions
                     self::EXPORT_SUBMISSIONS => ['label' => $t('Export submissions')],
                     self::MANAGE_SPAM => ['label' => $t('Review the spam folder')],
                 ],
+            ],
+            self::USE_AI => [
+                'label' => $t('Use AI'),
+                'info' => $t('Drafting and changing forms from a description, translating them, and summarizing answers, with the other permissions each needs, once an admin has turned AI on.'),
             ],
             self::MANAGE_SETTINGS => [
                 'label' => $t('Manage Quick Forms settings'),

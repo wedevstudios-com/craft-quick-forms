@@ -1,0 +1,86 @@
+{# The spam folder: caught posts, newest first, each with why it was caught, to let through or delete. #}
+{% do view.registerAssetBundle('wedevstudios\\quickforms\\web\\assets\\cp\\CpAsset') %}
+{% set here = cpUrl('quick-forms/spam', {form: form.id ?? null, page: page > 1 ? page : null}|filter(v => v)) %}
+<div class="qf qf-screen">
+  <p class="qf-intro">{{ 'Posts the spam checks caught. They made no submission and sent no email. Let a real one through with “Not spam”: it becomes a submission, and its notifications go. Posts are deleted after {days, plural, =1{a day} other{# days}}.'|t('quick-forms', {days: days}) }}</p>
+
+  <form method="get" class="qf-filters" action="{{ cpUrl('quick-forms/spam') }}">
+    <div class="qf-filter">
+      <label for="qf-spam-form">{{ 'Form'|t('quick-forms') }}</label>
+      <div class="select">
+        <select id="qf-spam-form" name="form">
+          <option value="">{{ 'All forms'|t('quick-forms') }}</option>
+          {% for option in forms %}
+            <option value="{{ option.id }}"{% if form and option.id == form.id %} selected{% endif %}>{{ option.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <button type="submit" class="btn">{{ 'Show'|t('quick-forms') }}</button>
+  </form>
+
+  {% if posts is empty %}
+    <p class="qf-empty">{{ (form ? 'Nothing from this form is in the spam folder.' : 'The spam folder is empty.')|t('quick-forms') }}</p>
+  {% else %}
+    <p class="light">{{ '{num, plural, =1{One post} other{# posts}}'|t('quick-forms', {num: total}) }}</p>
+    <table class="data fullwidth qf-spam">
+      <caption class="visually-hidden">{{ 'Caught posts'|t('quick-forms') }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ 'Caught'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'What was sent'|t('quick-forms') }}</th>
+          <th scope="col">{{ 'Why'|t('quick-forms') }}</th>
+          <th scope="col"><span class="visually-hidden">{{ 'Actions'|t('quick-forms') }}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for post in posts %}
+          <tr>
+            <td>
+              {{ post.date ? post.date|timestamp('short') : '—' }}
+              <div class="light">{{ post.form.name ?? 'A deleted form'|t('quick-forms') }}</div>
+            </td>
+            <th scope="row" class="qf-spam__preview">
+              {% for answer in post.preview %}
+                <div><span class="light">{{ answer.label }}:</span> {{ answer.text }}</div>
+              {% else %}
+                <span class="light">{{ 'No answers'|t('quick-forms') }}</span>
+              {% endfor %}
+            </th>
+            <td>
+              <ul class="qf-spam__reasons">
+                {% for reason in post.reasons %}<li>{{ reason }}</li>{% endfor %}
+              </ul>
+            </td>
+            <td class="qf-spam__actions">
+              {% if post.form %}
+                <form method="post" action="{{ here }}">
+                  {{ csrfInput() }}
+                  {{ actionInput('quick-forms/spam/not-spam') }}
+                  {{ redirectInput(here) }}
+                  {{ hiddenInput('id', post.id) }}
+                  <button type="submit" class="btn small">{{ 'Not spam'|t('quick-forms') }}</button>
+                </form>
+              {% endif %}
+              <form method="post" action="{{ here }}">
+                {{ csrfInput() }}
+                {{ actionInput('quick-forms/spam/delete') }}
+                {{ redirectInput(here) }}
+                {{ hiddenInput('ids[]', post.id) }}
+                <button type="submit" class="btn small">{{ 'Delete'|t('quick-forms') }}</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if pages > 1 %}
+      <nav class="qf-pager" aria-label="{{ 'Pages of caught posts'|t('quick-forms') }}">
+        {% set query = {form: form.id ?? null}|filter(v => v) %}
+        {% if page > 1 %}<a class="btn" href="{{ cpUrl('quick-forms/spam', query|merge({page: page - 1})) }}">{{ 'Newer'|t('quick-forms') }}</a>{% endif %}
+        <span>{{ 'Page {page} of {pages}'|t('quick-forms', {page: page, pages: pages}) }}</span>
+        {% if page < pages %}<a class="btn" href="{{ cpUrl('quick-forms/spam', query|merge({page: page + 1})) }}">{{ 'Older'|t('quick-forms') }}</a>{% endif %}
+      </nav>
+    {% endif %}
+  {% endif %}
+</div>

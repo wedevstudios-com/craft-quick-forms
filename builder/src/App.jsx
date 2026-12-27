@@ -11,6 +11,7 @@ import { renameField } from './notifications.js';
 import { renameInIntegrations } from './integrations.js';
 import { pruneRules } from './rules.js';
 import { init, isDirty, reducer } from './state.js';
+import { AiPanel } from './components/AiPanel.jsx';
 import { Canvas } from './components/Canvas.jsx';
 import { CheckPanel } from './components/CheckPanel.jsx';
 import { HistoryDialog, PreviewDialog } from './components/Dialogs.jsx';
@@ -41,6 +42,7 @@ export function App({ config }) {
   const [notice, setNotice] = useState(null);
   const [saving, setSaving] = useState(false);
   const [dialog, setDialog] = useState(null);
+  const [aiOpen, setAiOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
   const [focusRequest, setFocusRequest] = useState(null);
   const [freshHandles, setFreshHandles] = useState(() => new Set());
@@ -366,6 +368,7 @@ export function App({ config }) {
         <button type="button" class="btn" onClick={() => setDialog('rules')}>{t('Form rules')}{(doc.rules ?? []).some((rule) => ['submit', 'redirect', 'status'].includes(rule.target)) ? <span class="qfb-count">{(doc.rules ?? []).filter((rule) => ['submit', 'redirect', 'status'].includes(rule.target)).length}</span> : null}</button>
         <button type="button" class="btn" onClick={() => setDialog('preview')}>{t('Preview')}</button>
         <button type="button" class="btn" onClick={() => setDialog('history')}>{t('History')}</button>
+        {config.ai && <button type="button" class="btn" aria-expanded={aiOpen ? 'true' : 'false'} aria-controls="qfb-ai" onClick={() => setAiOpen(!aiOpen)}>{t('Ask AI')}</button>}
         <button type="button" class={`btn${findings.length > 0 ? ' qfb-has-findings' : ''}`} aria-expanded={checkOpen ? 'true' : 'false'} aria-controls="qfb-check" onClick={() => setCheckOpen(!checkOpen)}>
           {t('Accessibility check')} <span class="qfb-count">{findings.length}</span>
         </button>
@@ -402,6 +405,15 @@ export function App({ config }) {
           )}
           <button type="button" class="qfb-notice__close" onClick={() => setNotice(null)} aria-label={t('Close')}>×</button>
         </div>
+      )}
+
+      {aiOpen && (
+        <AiPanel
+          config={config}
+          doc={doc}
+          onApply={(changed) => { dispatch({ type: 'edit', doc: changed, selected: null, page: 0 }); announce(t('Applied. Undo takes it back.')); }}
+          onClose={() => { setAiOpen(false); setFocusRequest({ selector: '[aria-controls="qfb-ai"]' }); }}
+        />
       )}
 
       {checkOpen && (

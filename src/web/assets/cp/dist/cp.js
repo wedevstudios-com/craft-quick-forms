@@ -367,3 +367,119 @@
   window.QuickForms = window.QuickForms || {};
   window.QuickForms.exportProgress = exportProgress;
 })();
+
+/*
+ * Quick Forms: AI on the translations and results screens. Translations fill the empty boxes for people to read
+ * and save, with an Undo; summaries show under their field. Nothing is saved here.
+ */
+(function () {
+  'use strict';
+
+  async function ask(box, data) {
+    const body = new FormData();
+    body.append(box.dataset.csrfName, box.dataset.csrfValue);
+    for (const [name, value] of Object.entries(data)) {
+      if (Array.isArray(value)) {
+        value.forEach((item) => body.append(`${name}[]`, item));
+      } else {
+        body.append(name, value);
+      }
+    }
+    try {
+      const response = await fetch(box.dataset.url, { method: 'POST', body, credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      const json = await response.json();
+      return json && typeof json === 'object' ? json : {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  // What each translation box filled, for its Undo.
+  const filled = new WeakMap();
+
+  async function translate(box) {
+    const form = document.querySelector(box.dataset.form);
+    const fill = box.querySelector('[data-qf-ai-fill]');
+    const undo = box.querySelector('[data-qf-ai-undo]');
+    const status = box.querySelector('[data-qf-ai-status]');
+    const boxes = form ? Array.from(form.querySelectorAll('[name^="texts["]')).filter((input) => input.value.trim() === '') : [];
+    if (boxes.length === 0) {
+      status.textContent = box.dataset.textNone;
+      return;
+    }
+    fill.disabled = true;
+    status.textContent = box.dataset.textBusy;
+    const keys = boxes.map((input) => input.name.slice(6, -1));
+    const data = await ask(box, { formId: box.dataset.formId, target: box.dataset.target, keys });
+    fill.disabled = false;
+    if (!data.success) {
+      status.textContent = data.message || box.dataset.textFailed;
+      return;
+    }
+    const before = [];
+    for (const input of boxes) {
+      const text = data.texts[input.name.slice(6, -1)];
+      if (typeof text === 'string') {
+        before.push([input, input.value]);
+        input.value = text;
+      }
+    }
+    filled.set(box, before);
+    undo.hidden = before.length === 0;
+    status.textContent = box.dataset.textDone.replace('{count}', String(before.length));
+  }
+
+  function untranslate(box) {
+    (filled.get(box) || []).forEach(([input, value]) => { input.value = value; });
+    filled.delete(box);
+    box.querySelector('[data-qf-ai-undo]').hidden = true;
+    box.querySelector('[data-qf-ai-status]').textContent = box.dataset.textUndone;
+    box.querySelector('[data-qf-ai-fill]').focus();
+  }
+
+  async function summarize(button) {
+    const out = document.getElementById(button.getAttribute('aria-controls'));
+    button.disabled = true;
+    out.hidden = false;
+    out.textContent = button.dataset.textBusy;
+    const data = await ask(button, { formId: button.dataset.formId, handle: button.dataset.handle });
+    button.disabled = false;
+    out.textContent = '';
+    if (!data.success) {
+      out.textContent = data.message || button.dataset.textFailed;
+      return;
+    }
+    const text = document.createElement('p');
+    text.textContent = data.summary;
+    out.append(text);
+    if (data.points.length) {
+      const list = document.createElement('ul');
+      list.className = 'bullets';
+      data.points.forEach((point) => {
+        const item = document.createElement('li');
+        item.textContent = point;
+        list.append(item);
+      });
+      out.append(list);
+    }
+    const note = document.createElement('p');
+    note.className = 'light';
+    note.textContent = button.dataset.textFrom.replace('{count}', String(data.count));
+    out.append(note);
+  }
+
+  // One listener on the document: Craft 6 puts a screen's HTML in the page after this script has run.
+  document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const fill = target?.closest('[data-qf-ai-fill]');
+    const undo = target?.closest('[data-qf-ai-undo]');
+    const summary = target?.closest('[data-qf-ai-summary]');
+    if (fill && !fill.disabled) {
+      translate(fill.closest('[data-qf-ai-translate]'));
+    } else if (undo) {
+      untranslate(undo.closest('[data-qf-ai-translate]'));
+    } else if (summary && !summary.disabled) {
+      summarize(summary);
+    }
+  });
+})();

@@ -85,6 +85,7 @@ final class FormsController extends BaseController
                 'starters' => Plugin::getInstance()->getStarters()->all(),
                 'retentionOptions' => self::retentionOptions(),
                 'defaultRetention' => (string)Plugin::getInstance()->getSettings()->defaultRetentionDays,
+                'aiOn' => Plugin::getInstance()->getAi()->isFor(),
             ]);
     }
 
@@ -93,7 +94,7 @@ final class FormsController extends BaseController
      *
      * @return array<int, array{label: string, value: string}>
      */
-    private static function retentionOptions(): array
+    public static function retentionOptions(): array
     {
         $t = static fn(string $message, array $params = []): string => Craft::t('quick-forms', $message, $params);
         $options = [];
@@ -195,6 +196,7 @@ final class FormsController extends BaseController
                 'approverUsers' => $section === 'inbox' ? self::approverUsers(($document ?? $form->document)['settings']['approvalSteps'] ?? []) : [],
                 'statuses' => array_values(Plugin::getInstance()->getStatuses()->all()),
                 'maxSteps' => Inbox::MAX_STEPS,
+                'ai' => $section === 'ai' ? self::aiChoices($document ?? $form->document) : null,
             ]);
     }
 
@@ -216,6 +218,10 @@ final class FormsController extends BaseController
         $posted = (array)$this->request->getBodyParam('settings', []);
         foreach ($sections[$section]['settings'] as $name) {
             if (array_key_exists($name, $posted)) {
+                // Fields chosen with checkboxes are kept as handles, separated by commas.
+                if ($name === 'aiFields' && is_array($posted[$name])) {
+                    $posted[$name] = implode(', ', array_filter($posted[$name], 'is_string'));
+                }
                 $document['settings'][$name] = self::cast($schema[$name], $posted[$name], $document['settings'][$name]);
             }
         }
@@ -364,6 +370,37 @@ final class FormsController extends BaseController
      *
      * @return array<string, array{label: string, advanced: bool, settings: string[]}>
      */
+    /**
+     * What the AI section offers: the fields whose answers could go to AI, and the hidden fields for a category.
+     *
+     * @param array<string, mixed> $document
+     * @return array{on: bool, fields: list<array{label: string, value: string}>, hidden: list<array{label: string, value: string}>, encrypted: string[]}
+     */
+    private static function aiChoices(array $document): array
+    {
+        $plugin = Plugin::getInstance();
+        // Every field that could be listed, whatever the list says now.
+        $all = $plugin->getAi()->allowedFields(['settings' => ['aiFields' => implode(',', array_column($plugin->getDocuments()->fieldsOf($document), 'handle'))]] + $document);
+        $encrypted = array_flip($plugin->getEncryption()->fieldsOf($document));
+        $hidden = [];
+        $locked = [];
+        foreach ($plugin->getDocuments()->fieldsOf($document) as $uid => $field) {
+            if ($field['type'] === 'hidden') {
+                $hidden[] = ['label' => "{$field['label']} ({$field['handle']})", 'value' => $field['handle']];
+            }
+            if (isset($encrypted[$uid])) {
+                $locked[] = (string)$field['label'];
+            }
+        }
+
+        return [
+            'on' => $plugin->getSettings()->aiEnabled,
+            'fields' => array_values(array_map(static fn(array $field): array => ['label' => "{$field['label']} ({$field['handle']})", 'value' => $field['handle']], $all)),
+            'hidden' => $hidden,
+            'encrypted' => $locked,
+        ];
+    }
+
     private static function sections(): array
     {
         $t = static fn(string $message): string => Craft::t('quick-forms', $message);
@@ -373,9 +410,10 @@ final class FormsController extends BaseController
             'after' => ['label' => $t('After sending'), 'advanced' => false, 'settings' => ['submitLabel', 'successMessage', 'errorMessage', 'afterSubmit', 'redirectEntry', 'redirectUrl']],
             'pages' => ['label' => $t('Pages and saving'), 'advanced' => false, 'settings' => ['display', 'nextLabel', 'backLabel', 'showProgress', 'showSummary', 'allowResume', 'resumeDays', 'saveLabel']],
             'spam' => ['label' => $t('Spam protection'), 'advanced' => true, 'settings' => ['honeypot', 'minSeconds', 'proofOfWork', 'rateLimit', 'contentRules', 'acceptWithoutScript', 'spamResponse', 'spamMessage', 'captcha', 'spamService']],
-            'privacy' => ['label' => $t('Data and privacy'), 'advanced' => true, 'settings' => ['retentionDays', 'retentionUntil', 'storeData', 'storeIp', 'savePartials', 'captureUtm', 'captureParameters', 'pdfTemplate']],
+            'privacy' => ['label' => $t('Data and privacy'), 'advanced' => true, 'settings' => ['retentionDays', 'retentionUntil', 'storeData', 'storeIp', 'savePartials', 'captureUtm', 'captureParameters', 'pdfTemplate', 'agentTool', 'agentDescription']],
             'inbox' => ['label' => $t('Inbox'), 'advanced' => true, 'settings' => ['approvalSteps', 'approvedStatus', 'rejectedStatus', 'allowEditing', 'editDays', 'publicSubmissions', 'publicFields']],
             'results' => ['label' => $t('Scores and results'), 'advanced' => true, 'settings' => ['scoring', 'showResults', 'resultsMinimum']],
+            'ai' => ['label' => $t('AI'), 'advanced' => true, 'settings' => ['aiFields', 'aiSpam', 'aiRouteField', 'aiRouteCategories']],
         ];
     }
 
